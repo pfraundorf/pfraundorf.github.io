@@ -53856,7 +53856,21 @@ function buildJail() { const F = JF;
     op("x", 5.6, 2.6, 0.9, F3, 2.1, { door: true, int: true }); op("x", 5.6, 7.0, 0.9, F3, 2.1, { door: true, int: true }); op("x", 8.1, 1.6, 0.9, F3, 2.1, { door: true, int: true }); op("z", 4.9, 10.6, 0.9, F3, 2.1, { door: true, int: true });
     wallLine(F, 5.6, T, 5.6, HZ - T, F3, ceil, TI, MAT.plaster, 0xe8e0cc, MAT.plaster, KC); wallLine(F, 8.1, T, 8.1, HZ - T, F3, ceil, TI, MAT.plaster, KC, MAT.plaster, 0xe8e0cc);
     wallLine(F, T, 4.9, 5.6, 4.9, F3, ceil, TI, MAT.plaster, KC, MAT.plaster, KC); wallLine(F, 8.1, 4.9, HX - T, 4.9, F3, ceil, TI, MAT.plaster, KC, MAT.plaster, KC);
-    for (const [x, z] of [[1.6, 1.5], [2.6, 1.3], [11.8, 7.9]]) { box(F, MAT.plain, x, F3 + 0.28, z, 0.9, 0.55, 0.5, 0x5a4a32); box(F, MAT.plain, x, F3 + 0.56, z, 0.92, 0.03, 0.52, 0x3a2e22); }
+    // 1964 (the family's recollection): the third floor left pretty much empty, but for a small bumper-pool table in the front room on the
+    // east side. The table is a typical one of the 1960s (about 4 1/2 by 3 ft, a pocket at each end guarded by bumpers, two in the middle)
+    { const bx = 3.0, bz = 2.75, W = 1.45, D = 1.0, top = F3 + 0.79, WD = 0x5a3a22, felt = top - 0.03;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(F, MAT.plain, bx + sx * (W / 2 - 0.12), F3 + 0.3, bz + sz * (D / 2 - 0.12), 0.09, 0.6, 0.09, WD);
+      box(F, MAT.plain, bx, F3 + 0.64, bz, W, 0.16, D, WD); box(F, MAT.cloth, bx, felt - 0.015, bz, W - 0.2, 0.03, D - 0.2, 0x2a7a46);
+      const ball = (x, z, col) => put(MAT.plain, new THREE.SphereGeometry(0.027, 10, 8), F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, felt + 0.027, z)), col);
+      const bump = (x, z) => { cyl(F, MAT.plain, x, felt + 0.025, z, 0.028, 0.028, 0.05, 0x1a1a1a, 10); cyl(F, MAT.plain, x, felt + 0.052, z, 0.02, 0.02, 0.006, 0xe8e4d8, 10); };
+      for (const s of [-1, 1]) { box(F, MAT.plain, bx, top - 0.02, bz + s * (D / 2 - 0.05), W, 0.08, 0.1, WD); box(F, MAT.plain, bx + s * (W / 2 - 0.05), top - 0.02, bz, 0.1, 0.08, D - 0.2, WD);
+        box(F, MAT.cloth, bx, top + 0.01, bz + s * (D / 2 - 0.115), W - 0.2, 0.04, 0.03, 0x1e5a34); box(F, MAT.cloth, bx + s * (W / 2 - 0.115), top + 0.01, bz, 0.03, 0.04, D - 0.2, 0x1e5a34);
+        cyl(F, MAT.plain, bx + s * 0.48, felt + 0.002, bz, 0.05, 0.05, 0.006, 0x0a0a0a, 14);
+        for (const [dx, dz] of [[0.36, 0.08], [0.36, -0.08], [0.47, 0.13], [0.47, -0.13]]) bump(bx + s * dx, bz + dz); bump(bx, bz + s * 0.1);
+        for (let k = 0; k < 5; k++) ball(bx + s * (0.12 + 0.07 * (k % 3)) + 0.03 * Math.sin(k * 2.1 + s), bz + s * (0.22 - 0.1 * k) + 0.02 * Math.cos(k * 3.3), s > 0 ? 0xf4f2ea : 0xc8281e); }
+      // two short cues in a rack on the east wall
+      box(F, MAT.plain, T + 0.04, F3 + 1.35, 2.1, 0.04, 0.06, 0.4, WD); box(F, MAT.plain, T + 0.04, F3 + 0.12, 2.1, 0.06, 0.04, 0.4, WD);
+      for (const z of [1.98, 2.22]) { cyl(F, MAT.plain, T + 0.07, F3 + 0.72, z, 0.006, 0.013, 1.25, 0xd8b078, 8); cyl(F, MAT.plain, T + 0.07, F3 + 0.2, z, 0.013, 0.014, 0.2, 0x2a1a12, 8); } }
     JLIGHTS.push(light(F, 6.85, ceil - 0.15, 4.9, 1.0, 11)); }
   // ---- the basement (1964, the family's marked-up plan): two-foot stone walls throughout, a rough floor. Under the house: the hall between
   // stone walls, with the stair down under the main stair and a doorway near the front on each side; the kitchen store room on the west
@@ -53979,7 +53993,7 @@ function buildJail() { const F = JF;
   floorRect(F, RX0 + T, 21.15, RX1 - T, RZ1 - T, J1); floorRect(F, RX0 + T, 21.15, RX1 - T, RZ1 - T, J2);
   const SECT = [];
   for (const [y0, k] of [[J1, 0], [J2, 1]]) for (const side of [-1, 1]) { const back = side < 0 ? 5.55 : 5.85, front = back + side * 2.3, grate = front + side * 1.65, z0 = 21.15, zb = 22.35, cw = (RZ1 - T - zb) / 5, steel = k === 0 ? "TOOL-PROOF STEEL" : "BESSEMER STEEL";
-    SECT.push({ y0, side, name: k === 0 ? (side > 0 ? "the section for \"hardened\" prisoners" : "the section for ordinary prisoners") : (side > 0 ? "the juvenile section" : "the women's section") });
+    SECT.push({ y0, side, name: k === 0 ? (side > 0 ? "the section for \"hardened\" prisoners" : "the section for ordinary prisoners") : (side > 0 ? "the juvenile section" : "the section once kept for women") });
     lattice(F, "x", grate, z0, RZ1 - T, y0, y0 + 2.45, { doors: [{ c: 22.5, w: 0.8, open: !(k === 1 && side > 0), side: -side }] });
     for (let c = 0; c <= 5; c++) { const za = c === 0 ? z0 : zb + cw * (c - 1), zz = c === 0 ? zb : zb + cw * c; plateWall(F, "z", zz, Math.min(back, front), Math.max(back, front), y0, y0 + 2.3); box(F, MAT.steel, (back + front) / 2, y0 + 2.31, (za + zz) / 2, 2.3, 0.03, zz - za, CELLGREY);
       const open = c === 0 || (c + k + (side > 0 ? 1 : 0)) % 4 === 0; lattice(F, "x", front, za, zz, y0, y0 + 2.3, { doors: [{ c: za + (c === 0 ? 0.55 : 0.5), w: 0.62, open, side }], col: 0x3a4240 });
@@ -54002,8 +54016,71 @@ function buildJail() { const F = JF;
   for (let k = 0; k < 8; k++) box(F, MAT.steel, PX0 + T + 0.2, J2 + 0.95, 15.8 + k * 0.42, 0.4, 1.9, 0.4, 0x6a7a6e); for (let k = 0; k < 3; k++) box(F, MAT.plank, X0 - 0.35, J2 + 0.6 + k * 0.55, 17.5, 0.6, 0.03, 3.2, 0xa88a60); box(F, MAT.cloth, X0 - 0.35, J2 + 0.75, 17.5, 0.5, 0.25, 2.8, 0x6a6a5a);
   // ---- the little building to the north marked JAIL on the Sanborn, with a one-storey kitchen; a frame shed between ----
   { const K = JAIL.kitchen.map(([x, z]) => { const dx = x - JO[0], dz = z - JO[1]; return [dx * JUX + dz * JUZ, -dx * JUZ + dz * JUX]; }), kx0 = Math.min(...K.map(p => p[0])), kx1 = Math.max(...K.map(p => p[0])), kz0 = Math.min(...K.map(p => p[1])), kz1 = Math.max(...K.map(p => p[1])), km = 23.0;
-    box(F, MAT.fbrick, (kx0 + kx1) / 2, 3.3, (km + kz1) / 2, kx1 - kx0, 6.9, kz1 - km, 0xd8c0b0); box(F, MAT.tin, (kx0 + kx1) / 2, 6.85, (km + kz1) / 2, kx1 - kx0 + 0.3, 0.2, kz1 - km + 0.3, 0x5a5c5a); solidBox(F, kx0, km, kx1, kz1, -1, 7);
-    box(F, MAT.fbrick, (kx0 + kx1) / 2, 1.8, (kz0 + km) / 2, kx1 - kx0, 3.9, km - kz0, 0xd8c0b0); box(F, MAT.tin, (kx0 + kx1) / 2, 3.8, (kz0 + km) / 2, kx1 - kx0 + 0.3, 0.2, km - kz0 + 0.3, 0x5a5c5a); solidBox(F, kx0, kz0, kx1, km, -1, 4); box(F, MAT.brick, kx1 - 0.6, 4.6, kz0 + 1.2, 0.6, 1.8, 0.6, 0xe8c8b8);
+    box(F, MAT.tin, (kx0 + kx1) / 2, 6.85, (km + kz1) / 2, kx1 - kx0 + 0.3, 0.2, kz1 - km + 0.3, 0x5a5c5a); box(F, MAT.tin, (kx0 + kx1) / 2, 3.8, (kz0 + km) / 2, kx1 - kx0 + 0.3, 0.2, km - kz0 + 0.3, 0x5a5c5a);
+    // 1964 (the family's recollection): the front half of the ground floor (the one-storey part) the kitchen for the prisoners, run by two
+    // cooks feeding some 60 to 70 people a day, with a large stove on the east wall; the back half and the upstairs the women's jail. The
+    // family never went into the women's jail, so its rooms here are imagined: a matron's day room with the stair, three cells upstairs.
+    { const KF = 0.15, KC = 3.45, UF = 3.6, UC = 6.5, BR = 0xf0e0d6, KW = 0xe2e8d6, WJ = 0xe8e2d2, xe = kx0 + T / 2, xw = kx1 - T / 2, zs = kz0 + T / 2, zn = kz1 - T / 2;
+      const ix0 = kx0 + T, ix1 = kx1 - T, iz0 = kz0 + T, iz1 = kz1 - T, kb = km - T / 2, wb = km + T / 2, HOLE = [24.65, 23.5, 25.55, 27.5];
+      const kDoor = op("z", zs, 22.3, 0.95, KF, 2.1, { door: true, out: -1 }), wDoor = op("x", xe, 27.3, 0.95, KF, 2.1, { door: true, out: -1 }), iDoor = op("z", km, 21.9, 0.9, KF, 2.1, { door: true, int: true });
+      const kWin = [op("z", zs, 24.5, 0.9, 1.0, 1.4, { out: -1 }), op("x", xw, 18.6, 0.9, 1.0, 1.4), op("x", xw, 21.6, 0.9, 1.0, 1.4), op("x", xe, 17.9, 0.8, 1.1, 1.3, { out: -1 })];
+      const wWin = [op("x", xe, 24.6, 0.8, 1.2, 1.2, { out: -1, in: -1, base: 0 }), op("z", zn, 22.6, 0.8, 1.2, 1.2, { base: 0 }), op("z", zn, 24.2, 0.7, UF + 1.0, 1.2, { base: 0 }), op("x", xw, 25.6, 0.7, UF + 1.0, 1.2, { base: 0 }),
+        ...[24.1, 25.8, 27.5].map(c => op("x", xe, c, 0.6, UF + 1.1, 1.1, { out: -1, in: -1, base: 0 }))];
+      const W = (ax, az, bx, bz, y0, y1, inP, inCol, inMat = MAT.plaster) => inP ? wallLine(F, ax, az, bx, bz, y0, y1, T, inMat, inCol, MAT.brick, BR, true, false) : wallLine(F, ax, az, bx, bz, y0, y1, T, MAT.brick, BR, inMat, inCol, true, false);
+      W(kx0, zs, kx1, zs, -0.15, 3.75, true, KW); W(kx0, zn, kx1, zn, -0.15, 6.8, false, WJ);
+      W(xe, iz0, xe, wb, -0.15, 3.75, true, KW); W(xe, wb, xe, iz1, -0.15, 6.8, true, WJ); W(xw, iz0, xw, wb, -0.15, 3.75, false, KW); W(xw, wb, xw, iz1, -0.15, 6.8, false, WJ);
+      wallLine(F, ix0, km, ix1, km, -0.15, 3.75, T, MAT.plaster, WJ, MAT.plaster, KW, true, false); W(kx0, km, kx1, km, 3.75, 6.8, true, WJ);
+      for (const o of kWin) windowAt(F, o, 0, T, 0xf0ece0, 0xf0ece0); for (const o of wWin) barredWindow(F, o, T);
+      windowAt(F, kDoor, 0, T); doorLeaf(F, kDoor, KF, T, 0x5a6a5a, 1, true); windowAt(F, wDoor, 0, T); doorLeaf(F, wDoor, KF, T, 0x4a4a42, 1, true);
+      box(F, MAT.plain, iDoor.c, KF + 1.03, km, 0.86, 2.06, 0.05, 0x6a5a48); box(F, MAT.steel, iDoor.c + 0.3, KF + 1.0, km - 0.04, 0.08, 0.16, 0.04, 0x50585a); wallSeg(F, iDoor.c - 0.45, km, iDoor.c + 0.45, km, KF - 0.6, KF + 2.1);
+      // floors, the stoops at the two doors, ceilings, the upper floor with the stairwell
+      slab(F, MAT.lino, 0xb0a890, ix0, iz0, ix1, kb, KF, 0.3); floorRect(F, ix0, iz0, ix1, kb, KF); slab(F, MAT.conc, 0xb8b2a2, ix0, wb, ix1, iz1, KF, 0.3); floorRect(F, ix0, wb, ix1, iz1, KF);
+      box(F, MAT.stone, kDoor.c, KF - 0.05, zs, 0.95, 0.1, T, 0xc8c0b0); box(F, MAT.conc, kDoor.c, KF / 2, kz0 - 0.45, 1.5, KF, 0.9, 0xc4bcac); floorRect(F, kDoor.c - 0.75, kz0 - 0.9, kDoor.c + 0.75, iz0 + 0.02, KF);
+      box(F, MAT.stone, xe, KF - 0.05, wDoor.c, T, 0.1, 0.95, 0xc8c0b0); box(F, MAT.conc, kx0 - 0.45, KF / 2, wDoor.c, 0.9, KF, 1.5, 0xc4bcac); floorRect(F, kx0 - 0.9, wDoor.c - 0.75, ix0 + 0.02, wDoor.c + 0.75, KF);
+      box(F, MAT.plaster, (ix0 + ix1) / 2, KC + 0.02, (iz0 + kb) / 2, ix1 - ix0, 0.04, kb - iz0, 0xf2eee4); box(F, MAT.plaster, (ix0 + ix1) / 2, UC + 0.02, (wb + iz1) / 2, ix1 - ix0, 0.04, iz1 - wb, 0xf0ece2);
+      slab(F, MAT.plank, 0x9a8462, ix0, wb, ix1, iz1, UF, 0.22, [HOLE]); slab(F, MAT.plaster, 0xf0ece2, ix0, wb, ix1, iz1, UF - 0.22, 0.03, [HOLE]); floorRect(F, ix0, wb, ix1, iz1, UF, { holes: [HOLE] });
+      stairs(F, 25.1, 0.9, 23.55, 27.5, KF, UF, MAT.plank, 0x8a6a48);
+      for (let k = 0; k <= 6; k++) cyl(F, MAT.plain, 24.67, UF + 0.47, 23.5 + 4.0 * k / 6, 0.02, 0.02, 0.94, 0x4a3020, 6); box(F, MAT.plain, 24.67, UF + 0.95, 25.5, 0.06, 0.06, 4.0, 0x4a3020); wallSeg(F, 24.67, 23.5, 24.67, 27.5, UF, UF + 1.0);
+      box(F, MAT.plain, 25.1, UF + 0.95, 23.5, 0.9, 0.06, 0.06, 0x4a3020); wallSeg(F, 24.67, 23.5, 25.55, 23.5, UF, UF + 1.0);
+      // the kitchen. On the east wall the large stove (the family's recollection), and on it the two giant stainless steel pots in which every
+      // Wednesday the cooks made ham hocks and beans; a hood over it into a chimney. The work table, the sink, the shelves and the
+      // refrigerator are typical of an institutional kitchen of the time, placed by guess
+      { const sx = 21.78, sz = 20.0, sy = KF + 0.88;
+        box(F, MAT.steel, sx, KF + 0.43, sz, 1.05, 0.86, 2.6, 0x3a3c3e); box(F, MAT.iron, sx, sy, sz, 1.07, 0.04, 2.62, 0x1e2022);
+        for (const z of [18.95, 20.0, 21.05]) { box(F, MAT.plain, 22.315, KF + 0.42, z, 0.02, 0.56, 0.9, 0x6a6e70); box(F, MAT.plain, 22.35, KF + 0.67, z, 0.03, 0.03, 0.6, 0xb8bcbc); }
+        for (const z of [19.35, 20.65]) { const py = sy + 0.02; cyl(F, MAT.plain, sx + 0.05, py + 0.31, z, 0.34, 0.32, 0.62, 0xd4d8d8, 22); cyl(F, MAT.plain, sx + 0.05, py + 0.635, z, 0.35, 0.35, 0.03, 0xc8cccc, 22);
+          cyl(F, MAT.plain, sx + 0.05, py + 0.67, z, 0.03, 0.03, 0.05, 0x2a2a2a, 8); for (const s of [-1, 1]) box(F, MAT.plain, sx + 0.05, py + 0.52, z + s * 0.36, 0.14, 0.04, 0.06, 0xb8bcbc); }
+        cyl(F, MAT.plain, sx + 0.1, sy + 0.12, 21.6, 0.16, 0.15, 0.2, 0xa0a4a4, 14); box(F, MAT.plain, 22.0, sy + 0.24, 21.6, 0.5, 0.02, 0.03, 0x6a4a2e);
+        box(F, MAT.plain, sx - 0.05, KF + 2.25, sz, 1.0, 0.45, 2.8, 0xa8acac); cyl(F, MAT.plain, 21.5, (KF + 2.45 + KC) / 2, sz, 0.15, 0.15, KC - KF - 2.45, 0x8a8e8e, 12);
+        box(F, MAT.brick, kx0 + 0.6, 4.6, sz, 0.6, 1.8, 0.6, 0xe8c8b8);
+        // the work table down the middle, steel-topped; a coffee urn, a stack of trays, pans
+        box(F, MAT.plain, 23.7, KF + 0.88, sz, 0.8, 0.04, 3.2, 0xc8ccca); box(F, MAT.plain, 23.7, KF + 0.25, sz, 0.76, 0.03, 3.1, 0x9a9e9e);
+        for (const dx of [-0.35, 0.35]) for (const dz of [-1.5, 1.5]) cyl(F, MAT.plain, 23.7 + dx, KF + 0.44, sz + dz, 0.02, 0.02, 0.88, 0x8a8e8e, 6);
+        cyl(F, MAT.plain, 23.7, KF + 1.12, 21.4, 0.17, 0.17, 0.44, 0xc0c4c4, 16); for (let k = 0; k < 12; k++) box(F, MAT.plain, 23.65, KF + 0.92 + k * 0.012, 18.85, 0.4, 0.01, 0.52, 0xb0b4b4);
+        box(F, MAT.plain, 23.75, KF + 0.915, 19.9, 0.4, 0.03, 0.6, 0xc8a878); cyl(F, MAT.plain, 23.65, KF + 0.96, 20.5, 0.15, 0.13, 0.12, 0x9a9e9e, 14);
+        // the sink under the west window, the refrigerator in the corner, sacks of dried beans, shelves on the back wall
+        box(F, MAT.plain, 25.27, KF + 0.85, 18.6, 0.55, 0.06, 1.4, 0xc0c4c4); for (const dz of [-0.33, 0.33]) box(F, MAT.plain, 25.25, KF + 0.7, 18.6 + dz, 0.45, 0.26, 0.6, 0x9a9e9e);
+        for (const dz of [-0.33, 0.33]) box(F, MAT.plain, 25.48, KF + 1.0, 18.6 + dz, 0.03, 0.22, 0.03, 0xb8bcbc); for (const dz of [-0.65, 0.65]) cyl(F, MAT.plain, 25.27, KF + 0.4, 18.6 + dz, 0.02, 0.02, 0.8, 0x8a8e8e, 6);
+        box(F, MAT.plain, 25.22, KF + 0.92, 22.42, 0.62, 1.84, 0.62, 0xeeeee6); box(F, MAT.plain, 24.9, KF + 1.2, 22.6, 0.03, 0.3, 0.04, 0xb8bcbc);
+        for (const [x, z] of [[25.2, 20.3], [24.9, 20.1], [25.2, 19.85]]) cyl(F, MAT.cloth, x, KF + 0.3, z, 0.2, 0.24, 0.6, 0xd8ccae, 10);
+        for (const y of [0.9, 1.4, 1.9]) box(F, MAT.plank, 23.6, KF + y, kb - 0.2, 2.0, 0.03, 0.36, 0xb89a72);
+        for (let k = 0; k < 5; k++) cyl(F, MAT.plain, 22.8 + k * 0.4, KF + 1.0, kb - 0.2, 0.15, 0.13, 0.17, 0xa8acac, 12); for (let k = 0; k < 4; k++) box(F, MAT.plain, 22.9 + k * 0.5, KF + 1.5, kb - 0.2, 0.4, 0.12, 0.3, 0xb8bcbc);
+        JLIGHTS.push(light(F, 23.4, KC - 0.15, 20.0, 1.0, 9)); }
+      // the women's jail (imagined): below, the matron's day room with her desk, a table and benches, the stair along the west wall; above, three
+      // cells behind a lattice front on the east side, a corridor and the stairwell on the west
+      box(F, MAT.plain, 22.0, KF + 0.76, 23.6, 1.2, 0.04, 0.6, 0x6a4a2e); for (const dx of [-0.55, 0.55]) box(F, MAT.plain, 22.0 + dx, KF + 0.38, 23.6, 0.06, 0.76, 0.56, 0x5a3a22);
+      box(F, MAT.plain, 22.0, KF + 0.42, 24.25, 0.42, 0.04, 0.42, 0x5a3a22); box(F, MAT.plain, 22.0, KF + 0.7, 24.45, 0.42, 0.5, 0.04, 0x5a3a22); box(F, MAT.plain, 21.7, KF + 0.81, 23.65, 0.22, 0.06, 0.18, 0x1a1a1a);
+      box(F, MAT.plain, 23.0, KF + 0.75, 25.6, 0.8, 0.04, 1.8, 0x8a6a48); for (const dx of [-0.6, 0.6]) box(F, MAT.plain, 23.0 + dx, KF + 0.42, 25.6, 0.3, 0.04, 1.6, 0x7a5a3a);
+      for (const dz of [-0.8, 0.8]) box(F, MAT.plain, 23.0, KF + 0.37, 25.6 + dz, 0.06, 0.74, 0.06, 0x5a3a22);
+      JLIGHTS.push(light(F, 23.0, UF - 0.4, 25.8, 0.9, 8));
+      lattice(F, "x", 23.75, wb, iz1, UF, UC, { sp: 0.13, hs: 0.5, doors: [{ c: 24.1, w: 0.7 }, { c: 25.8, w: 0.7, open: true, side: 1 }, { c: 27.5, w: 0.7 }] });
+      for (const z of [24.95, 26.65]) plateWall(F, "z", z, ix0, 23.75, UF, UC, 0xc4c8c0);
+      for (const [c0, c1] of [[wb, 24.95], [24.95, 26.65], [26.65, iz1]]) { const cz = c0 + 0.43;
+        box(F, MAT.iron, 22.3, UF + 0.33, cz, 1.9, 0.05, 0.7, IRON); for (const dx of [-0.9, 0.9]) for (const dz of [-0.3, 0.3]) box(F, MAT.iron, 22.3 + dx, UF + 0.17, cz + dz, 0.04, 0.33, 0.04, IRON);
+        box(F, MAT.cloth, 22.3, UF + 0.41, cz, 1.85, 0.12, 0.66, 0xd8d4c4); box(F, MAT.cloth, 22.5, UF + 0.48, cz, 1.3, 0.03, 0.7, 0x6a6a7a);
+        cyl(F, MAT.plain, 21.55, UF + 0.2, c1 - 0.32, 0.19, 0.17, 0.4, 0xf2f2ee, 12); box(F, MAT.plain, 22.45, UF + 0.82, c1 - 0.2, 0.42, 0.14, 0.32, 0xf2f2ee); }
+      box(F, MAT.plain, 24.2, UF + 0.42, 28.0, 0.42, 0.04, 0.42, 0x5a3a22); box(F, MAT.plain, 24.2, UF + 0.7, 28.2, 0.42, 0.5, 0.04, 0x5a3a22);
+      JLIGHTS.push(light(F, 24.2, UC - 0.15, 25.8, 0.9, 8)); }
     const S = JAIL.shed.map(([x, z]) => { const dx = x - JO[0], dz = z - JO[1]; return [dx * JUX + dz * JUZ, -dx * JUZ + dz * JUX]; }), sx0 = Math.min(...S.map(p => p[0])), sx1 = Math.max(...S.map(p => p[0])), sz0 = Math.min(...S.map(p => p[1])), sz1 = Math.max(...S.map(p => p[1]));
     // 1964 (the family): where the Sanborn's frame shed stood, between the jail and the kitchen building, a place to park a car (gravel)
     box(F, MAT.conc, (sx0 + sx1) / 2, 0.02, (sz0 + sz1 + 1.2) / 2, sx1 - sx0, 0.06, sz1 - sz0 + 1.2, 0xa89c88);
@@ -54280,12 +54357,16 @@ const wl = (F, X, Z, y = null) => { const w = toWorld(F, X, 0, Z); return [w.x, 
 function person(L, name, info, o) { if (PEOPLE.length >= 240) return null; const p = { L, name, info, i: PEOPLE.length, t0: hash(PEOPLE.length, 3) * 50, ...o }; crowd.look(p.i, L); PEOPLE.push(p); return p; }
 function placePeople() { const F = JF, J = (X, Z, y) => wl(F, X, Z, y), ry = F.ry;
   person(looks(1, "jailer"), "At the radio", "The desk sergeant on duty at the strip along the office barrier, by the radio set for the county deputies and the \"night-riders\" (the family's recollection). Who held the job in July 1964 is not yet put in; he is typical.", { pos: J(11.2, 2.35, F1 + 0.47), h: ry, kind: "sit" });
-  person(looks(2, "cook", { dressC: 0xc8d8e8 }), "In the kitchen", "At the range under the peephole into the bullpen. In many county jails of the time the sheriff's or jailer's family lived in the house and cooked the prisoners' meals, the county paying so much a meal. Who cooked here in 1964 is not yet put in.", { pos: J(3.2, 7.85, F1), h: ry, kind: "knead" });
+  person(looks(2, "cook", { dressC: 0xc8d8e8 }), "In the kitchen", "At the range under the peephole into the bullpen, the family's own kitchen. The prisoners' meals were not cooked here but in the jail kitchen across the yard, by two cooks of its own (the family's recollection). Who is cooking here is not put in.", { pos: J(3.2, 7.85, F1), h: ry, kind: "knead" });
+  person(looks(4, "cook", { dressC: 0xf0f0ea }), "A jail cook", "One of the two very talented cooks who ran the prisoners' kitchen, feeding 60 to 70 people every day, here at the big stove with the two stainless steel pots of the Wednesday ham hocks and beans (the family's recollection). Their names and looks are not put in.", { pos: J(22.75, 19.35, 0.15), h: ry - Math.PI / 2, kind: "knead" });
+  person(looks(5, "cook", { dressC: 0xe8ecf0 }), "A jail cook", "The other of the two cooks of the prisoners' kitchen (the family's recollection), at the work table. Their names and looks are not put in.", { pos: J(24.5, 20.6, 0.15), h: ry - Math.PI / 2, kind: "knead" });
+  person(looks(164, "woman", { dressC: 0x3a4a5a }), "The matron", "At her desk in the women's jail. Whoever kept the women's jail in 1964 is not known to the family, who never went in; the matron, like the rooms, is imagined.", { pos: J(22.0, 24.2, 0.17), h: ry + Math.PI, kind: "sit" });
+  person(looks(151, "woman", { dressC: 0x8a9aaa }), null, null, { pos: J(22.6, 23.95, 3.6 + 0.06), h: ry, kind: "sit" });
   person(looks(162, "woman", { dressC: 0xa8b8c8 }), "A visitor", "On the visitors' side of the visiting room, talking to a prisoner through the mesh. Visitors came in from the jail yard by the door in the back wall at the west corner; prisoners came straight in from the jail (the family's recollection). The counter and mesh are typical, not described.", { pos: J(11.4, 6.9, F1 + 0.02), h: ry - Math.PI / 2, kind: "sit" });
   person(looks(163, "inmate"), null, null, { pos: J(9.55, 6.9, F1 + 0.02), h: ry + Math.PI / 2, kind: "sit" });
   person(looks(3, "deputy"), "A deputy", "A sheriff's deputy in a khaki uniform (typical; the county's uniforms of 1964 were not looked up).", { pos: J(6.6, 4.0, F1), h: ry + 0.4, kind: "talk" });
   person(looks(170, "man"), "A trustee on his stump", "One of the \"regulars\" (the family's recollection): good workers when sober, but out on the street they would often get drunk and land in the county jail for a few days, and at least three of them had a thick stack of booking cards from all their visits. As trustees they did odd jobs about the jail, and this one often sat on the stump beside the garage doors. Who he was is not put in; his looks are typical.", { pos: J(13.3, PH.Z0 - 0.75, PH.GF + 0.47), h: ry + Math.PI, kind: "sit" });
-  for (const [i, c] of CELLS.entries()) { if (PEOPLE.length > 16 || hash(i, 41) > 0.38) continue; if (c.era === 1904 && c.k === 1 && c.side > 0) continue; const sit = hash(i, 42) < 0.6, women = c.era === 1904 && c.k === 1 && c.side < 0, L = women ? looks(150 + i, "woman", { dressC: 0x8a9aaa }) : looks(100 + i, "inmate"); let x = c.x, z = c.z, h;
+  for (const [i, c] of CELLS.entries()) { if (PEOPLE.length > 16 || hash(i, 41) > 0.38) continue; if (c.era === 1904 && c.k === 1 && c.side > 0) continue; const sit = hash(i, 42) < 0.6, women = false, L = women ? looks(150 + i, "woman", { dressC: 0x8a9aaa }) : looks(100 + i, "inmate"); let x = c.x, z = c.z, h;
     if (c.era === 1869) { if (sit) { x = c.x - 0.6; h = Math.PI / 2; } else h = c.sg > 0 ? Math.PI : 0; } else { if (sit) { z = c.z + 0.45; h = Math.PI; } else h = c.side > 0 ? Math.PI / 2 : -Math.PI / 2; }
     person(L, null, null, { pos: J(x, z, c.y + (sit ? 0.06 : 0)), h: h + ry, kind: sit ? "sit" : "talk" }); }
   person(looks(160, "woman", { dressC: 0xe8c0a0 }), "A visitor", "Talking to a prisoner through the conversation cage of 1904-05: two gratings with a space between, so nothing could be passed. Visitors came in from the yard by the south door.", { pos: J(-0.9, 16.5, J1 + 0.02), h: ry, kind: "sit" });
@@ -54402,14 +54483,16 @@ info(JP(6.5, 15.0, B0 + 1.9), "Under the jail of 1869", "Three rooms one behind 
 info(JP(3.0, 22.5, B0 + 1.9), "The solitary confinement cell", "Under the front of the 1904 addition, on its east side: the solitary confinement cell (the family's plan). Its size is as the sketch draws it; the iron door, the plank bunk, the bucket and where the door is are guesses.");
 info(JP(2.6, 28.5, B0 + 1.9), "The washing machines", "The jail's laundry, behind the solitary cell under the 1904 addition (the family's plan: \"washing machines\"). The number and kind of machines, the dryer, tub and table are typical of the 1960s and placed by guess.");
 info(JP(6.5, 33.2, 1.6), "Steps down to the jail's basement", "Steps down to a basement door in the back wall of the 1904 addition, leading into its open west side (the family's plan). The house has a door like it near the back of its west wall. The stone sides and pipe rail are guesses.");
-info(JP(6.85, 2.2, F3 + 1.9), "The third floor", "Rooms under the mansard, reached by a stair over the main one (the family's recollection). The 1960 history says this storey was left unfinished until about 1893. How the rooms were divided and used in 1964 is not yet described: the walls follow the floors below, a hall over the stair and two rooms each side.");
+info(JP(6.85, 2.2, F3 + 1.9), "The third floor", "Rooms under the mansard, reached by a stair over the main one (the family's recollection). The 1960 history says this storey was left unfinished until about 1893. In 1964 the family left it pretty much empty, except for a small bumper-pool table in the front room on the east side (the family's recollection). The walls follow the floors below, a hall over the stair and two rooms each side, a guess; the table is a typical one of the 1960s.");
 info(JP(6.7, 10.2, J1 + 1.9), "The jail of 1869: the cage", "From the 1960 history: the cells were enclosed by iron bars, inside a grated corridor; in 1878 the lower two feet of the grating were sheathed with No. 8 plate iron; a cage stood in front of the inner jail door, so the jailer could open one door at a time. A rock floor; furnace heat, then steam heat in 1893 (put in by Tuxhorn Brothers); electric light in 1895 (21 lights); plumbing in 1899. The Sanborn map marks 16-inch brick walls, two storeys, steam heat and electric light. Not known: how many cells, or their layout; six on each floor here is a guess.");
 info(JP(3.0, 15.0, J2 + 1.9), "The jail of 1869: upstairs", "The upper floor repeats the lower, reached by an iron stair. The history speaks of \"both halls\"; how the floors were arranged is not recorded.");
 info(JP(10.9, 22.6, J1 + 1.9), "The addition of 1904-05", "Built by the Pauly Jail Building Company of St. Louis (Charles Pauly & Son), with the contractor John Keller: brick on a concrete base, to the rear and the south side of the old jail. Twenty cells, ten of tool-proof steel and ten of Bessemer steel, of solid plate with grated fronts, on the \"side corridor system\" with the plumbing in the corridors; separate sections for women, juveniles, \"hardened\" and ordinary prisoners; four bathrooms; a laundry in the basement (not shown); a conversation cage; a storeroom of lockers; the cell doors worked by a lever in a steel casing. Steel plates naming the steel were still on the cells in 1960. Which section was where is not recorded: here the men are below, the women and juveniles above.");
 info(JP(1.0, 21.7, J1 + 1.9), "The locking lever", "In the Pauly system the cell doors of a row were locked and unlocked together from outside the corridor, by a lever in a steel casing, so the guard never had to reach in among the prisoners. Its exact form here is typical.");
 info(JP(-0.6, 17.0, J1 + 1.9), "The conversation cage", "Where prisoners talked with visitors (1904-05): two close gratings with a space between, so nothing could be handed through. Its place in the little south wing, and the visitors' door from the yard, are guesses.");
-info(JP(3.0, 26.0, J2 + 1.9), "The women's section", "The 1904-05 addition kept women apart from men. Upstairs on the south side here; where it really was is not recorded.");
-info(JP(23.4, 16.0, 2.6), "The prisoners' kitchen and the women's jail", "Sanborn sheet 4 shows, north of the jail, a small two-storey brick building marked JAIL with a one-storey KITCHEN. The family remembers it as the kitchen for the prisoners and the women's jail. Its rooms are not yet described.");
+info(JP(3.0, 26.0, J2 + 1.9), "The section once kept for women", "The 1904-05 addition kept women apart from men; here that section is put upstairs on the south side, though where it really was is not recorded. By 1964 the women were held in the women's jail in the building across the yard (the family's recollection), so men are shown here.");
+info(JP(23.4, 16.0, 2.6), "The prisoners' kitchen and the women's jail", "Sanborn sheet 4 shows, north of the jail, a small two-storey brick building marked JAIL with a one-storey KITCHEN. In 1964 (the family's recollection) the kitchen for the prisoners filled the front half of the ground floor, the one-storey part, and the back half and the upstairs were the women's jail. The doors and windows are placed by guess.");
+info(JP(23.4, 19.2, 0.15 + 2.2), "The prisoners' kitchen", "Two very talented cooks ran the jail kitchen, feeding on the order of 60 to 70 people every day. Every Wednesday was \"ham-hocks and beans\" day, cooked in two giant stainless steel pots on a large stove on the east wall; in the family's opinion you couldn't get more delicious food than that (the family's recollection). The stove, the two pots and the stove's place follow the family; the hood, the work table, the sink, the shelves, the refrigerator and the sacks of dried beans are typical of an institutional kitchen of the time, placed by guess. This is a Saturday, so the pots stand ready for next Wednesday.");
+info(JP(23.0, 26.5, 0.15 + 2.2), "The women's jail", "The back half of the ground floor and the whole upstairs of this building were the women's jail (the family's recollection). No one in the family ever went inside, so everything here is imagined: a matron's day room below with her desk, a table and benches and the stair, and upstairs three cells behind a barred front, each with a cot, a toilet and a basin.");
 info(JP(17.6, 14.0, 1.8), "The parking place", "Between the jail and the kitchen building was a place to park a car, nose-in toward Main Street; a second car could park behind it, though it blocked the first one in (the family's recollection). The frame shed the Sanborn of 1930-47 shows here was gone by 1964. The family's car was a black Chevrolet Biscayne, Chevrolet's plainest full-size model, with no frills but the 409 cubic inch V8 and the shift on the floor (the family's recollection); here it is drawn with the model's generic sedan shape. The gravel and the second car are guesses.");
 info(JP(29.0, 20.5, 2.0), "The basketball hoop", "Behind the kitchen and the women's jail lay an empty lot, and the family had a basketball hoop on the west side of the kitchen building for recreation (the family's recollection). The pole, the backboard and the worn patch of ground are typical, placed by guess.");
 if (COURT.F) info(toWorld(COURT.F, 0, 2.2, 6), "The Madison County Courthouse", "Of 1913-15, stone, three storeys and fireproof (Sanborn sheet 3, 1930), on the outline it still has today. The columns are typical of the courthouses of its time; its true front was not traced.");
@@ -54450,10 +54533,14 @@ const PLACES = [
   ["The jail of 1869: inside the cage", () => JP(6.7, 11.5, J1), JRY + Math.PI],
   ["The jail of 1869: upstairs", () => JP(3.0, 12.0, J2), JRY + Math.PI],
   ["The 1904 cell block: the side corridor", () => JP(11.0, 22.0, J1), JRY + Math.PI],
-  ["The 1904 cell block upstairs: the women's section", () => JP(0.8, 22.0, J2), JRY + Math.PI],
+  ["The 1904 cell block upstairs", () => JP(0.8, 22.0, J2), JRY + Math.PI],
   ["The conversation cage", () => JP(-1.6, 16.0, J1), JRY + Math.PI],
   ["Upstairs in the sheriff's house", () => JP(6.4, 7.8, F2), JRY],
   ["The third floor, under the mansard", () => JP(6.4, 8.6, F3), JRY],
+  ["The third floor: the bumper-pool table", () => JP(5.0, 4.4, F3), JRY + 0.9, -0.35],
+  ["The prisoners' kitchen: the stove and the bean pots", () => JP(24.6, 18.0, 0.15), JRY + Math.PI / 2 + 0.62, -0.2],
+  ["The women's jail: the matron's room", () => JP(22.6, 28.0, 0.15), JRY + 0.2, -0.1],
+  ["The women's jail: the cells upstairs", () => JP(24.25, 27.6, 3.6), JRY + 0.3, -0.1],
   ["The basement: the hall at the foot of the stair", () => JP(6.45, 1.0, B0), JRY + Math.PI],
   ["The basement: the tool storage", () => JP(4.5, 6.0, B0), JRY + Math.PI * 0.75],
   ["The basement: the kitchen store room", () => JP(9.3, 2.0, B0), JRY + Math.PI * 0.75 + 1.6],
