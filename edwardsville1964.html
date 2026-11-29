@@ -53319,7 +53319,8 @@ function looks(i, role, o = {}) { const h = k => hash(i * 13 + k, 91), pick = (A
   if (role === "woman") Object.assign(L, { leg: L.skin, short: true });
   if (role === "girl") Object.assign(L, { leg: L.skin, short: true });
   if (role === "boy") Object.assign(L, { shirt: pick([0xf4f2ec, 0xc83a3a, 0x3a5a9a, 0xe8d860, 0x6a9a6a], 24), leg: pick([0x2a3a5a, 0x3a4a6a, 0x6a6458], 25), short: true, hat: h(25) < 0.25 ? "flatcap" : null });
-  if (role === "deputy") Object.assign(L, { shirt: 0xb8a878, leg: 0x8a7a58, hat: "uniCap", hatC: 0x6a5a3a, short: true, tie: false });
+  // (the family's photograph of the office) a light blue uniform shirt with a shoulder patch; the dark trousers and cap are guessed
+  if (role === "deputy") Object.assign(L, { shirt: 0x8ab0dc, leg: 0x2a2e3a, hat: "uniCap", hatC: 0x2a2e3a, short: true, tie: false });
   if (role === "jailer") Object.assign(L, { shirt: 0xf4f2ec, leg: 0x4a4a4e, short: true, tie: h(3) < 0.5 });
   if (role === "inmate") Object.assign(L, { shirt: pick([0x6a7a8a, 0x8a9aaa, 0x5a6a7a, 0xb8b0a0], 26), leg: pick([0x2a3a5a, 0x4a4a4a, 0x3a4a6a], 27), short: h(28) < 0.5 });
   if (role === "cook") Object.assign(L, { role: "woman", leg: L.skin, apron: true, short: true });
@@ -53783,8 +53784,11 @@ function buildJail() { const F = JF;
   // over the portico taller, a window and not a door (the family doubts the portico's top was ever reached from inside)
   for (const x of [2.1, 4.45, 9.25, 11.6]) { op("z", T / 2, x, 0.95, F1 + 0.55, 2.3); op("z", T / 2, x, 0.95, F2 + 0.35, 2.05); }
   op("z", T / 2, 6.85, 1.3, F1, 2.85, { door: true }); op("z", T / 2, 6.85, 1.0, F2 + 0.05, 2.35);
-  for (const z of [2.6]) { op("x", T / 2, z, 1.0, F1 + 0.65, 2.3); op("x", HX - T / 2, z, 1.0, F1 + 0.65, 2.3); }
-  for (const z of [2.6, 6.8]) { op("x", T / 2, z, 1.0, F2 + 0.6, 2.2); op("x", HX - T / 2, z, 1.0, F2 + 0.6, 2.2); }
+  // (the office photographs of the family) the office's west window is centred behind the dispatcher's seat, nearer the front than the one above
+  op("x", T / 2, 2.6, 1.0, F1 + 0.65, 2.3); op("x", HX - T / 2, 1.65, 1.0, F1 + 0.65, 2.3);
+  // (the family's photographs of the boys' room) its two east windows are close together, the second just behind the back bed, so none in the
+  // small room behind; the west windows are guessed
+  for (const z of [2.6, 5.4]) op("x", T / 2, z, 1.0, F2 + 0.6, 2.2); for (const z of [2.6, 6.8]) op("x", HX - T / 2, z, 1.0, F2 + 0.6, 2.2);
   // 1964 (the family's plan): the kitchen's side door and steps on the east, the visitors' door at the back corner of the west side
   op("x", T / 2, 6.2, 0.95, F1, 2.4, { door: true });
   // the visitors' door in the back wall at the west corner, out onto the jail yard (the family)
@@ -53808,11 +53812,12 @@ function buildJail() { const F = JF;
   // into the raised office; none from the hall into the booking area. The doors from the booking area to the visitors' and the prisoners'
   // sides, kitchen to living room by the east wall, and at the back of the hall a door never opened, with a one-way mirror into the
   // prisoners' side
-  for (const y0 of [F1, F2]) { const ups = y0 === F2; op("x", 5.6, ups ? 3.6 : 3.0, 0.9, y0, 2.15, { door: true, int: true }); op("x", 5.6, ups ? 7.0 : 6.45, 0.9, y0, 2.15, { door: true, int: true }); op("x", 8.1, ups ? 1.6 : 0.95, ups ? 0.9 : 0.8, y0, 2.15, { door: true, int: true });
+  for (const y0 of [F1, F2]) { const ups = y0 === F2; op("x", 5.6, ups ? 3.6 : 3.0, 0.9, y0, 2.15, { door: true, int: true }); op("x", 5.6, ups ? 8.15 : 6.45, 0.9, y0, 2.15, { door: true, int: true }); op("x", 8.1, ups ? 1.6 : 0.95, ups ? 0.9 : 0.8, y0, 2.15, { door: true, int: true });
     // upstairs (the family): only doors from the hall, one into each of the four rooms
     if (ups) op("x", 8.1, 8.2, 0.85, y0, 2.15, { door: true, int: true }); else op("z", 4.9, 12.3, 0.9, y0, 2.15, { door: true, int: true }); if (!ups) { op("z", 4.9, 1.55, 0.85, y0, 2.15, { door: true, int: true }); op("z", 4.9, 8.85, 0.85, y0, 2.15, { door: true, int: true }); op("x", 8.1, 7.95, 0.85, y0, 2.1, { door: true, int: true }); }
     const top = ups ? 8.2 : F2 - 0.25; wallLine(F, 5.6, T, 5.6, HZ - T, y0, top, TI, MAT.hall, 0xffffff, MAT.plaster, ups ? 0xe8e0d0 : 0xd8e0d4); wallLine(F, 8.1, T, 8.1, HZ - T, y0, top, TI, MAT.plaster, ups ? 0xe4dcc8 : 0xe8e0c8, MAT.hall, 0xffffff);
-    wallLine(F, T, 4.9, 5.6, 4.9, y0, top, TI, MAT.plaster, ups ? 0xe8e0d0 : 0xe0e4d8, MAT.plaster, ups ? 0xdcd8e0 : 0xd8e0d4); wallLine(F, 8.1, 4.9, HX - T, 4.9, y0, top, TI, MAT.plaster, ups ? 0xe0d8c8 : 0xf0e8d0, MAT.plaster, ups ? 0xe4dcc8 : 0xe8e0c8); }
+    // upstairs (the family): the boys' room ran deeper than the master bedroom across the hall, leaving a small room behind it
+    const ez = ups ? 7.4 : 4.9; wallLine(F, T, ez, 5.6, ez, y0, top, TI, MAT.plaster, ups ? 0xe8e0d0 : 0xe0e4d8, MAT.plaster, ups ? 0xdcd8e0 : 0xd8e0d4); wallLine(F, 8.1, 4.9, HX - T, 4.9, y0, top, TI, MAT.plaster, ups ? 0xe0d8c8 : 0xf0e8d0, MAT.plaster, ups ? 0xe4dcc8 : 0xe8e0c8); }
   // (the 1906 bathroom in the south-west corner of the old plan is gone: by 1964 the bathroom was the north-west room, the family's plan)
   // 1964 (the family's recollection): stairs to the basement under the main stair, and to the third-floor rooms over it, so the same
   // stairwell is cut through every floor
@@ -54227,20 +54232,57 @@ function buildJail() { const F = JF;
     box(R1, MAT.plain, (xa + ox0) / 2, EYE / 2, bz, ox0 - xa, EYE, 0.12, wc); box(R1, MAT.plain, (ox0 + xb) / 2, SH / 2, bz, xb - ox0, SH, 0.12, wc);
     box(R1, MAT.plank, (xa + ox0) / 2, EYE + 0.02, bz, ox0 - xa + 0.04, 0.04, 0.2, 0x8a6a48); box(R1, MAT.plank, (ox0 + xb) / 2, SH + 0.02, bz + 0.06, xb - ox0, 0.04, 0.34, 0x8a6a48);
     box(R1, MAT.plain, ox0, (SH + EYE) / 2, bz, 0.1, EYE - SH, 0.14, wc); wallSeg(F, xa, bz, xb, bz, F1 - 0.6, F1 + EYE);
-    box(RP, MAT.plank, (xa + xb) / 2, 0.76, (sz0 + sz1) / 2, xb - xa, 0.04, sz1 - sz0, 0x9a7a52); box(RP, MAT.plain, (xa + xb) / 2, 0.4, sz1 - 0.02, xb - xa, 0.7, 0.03, 0x5a3e26);
-    for (const x of [xa + 0.05, 10.9, ox0 - 0.05]) box(RP, MAT.plain, x, 0.38, (sz0 + sz1) / 2, 0.05, 0.76, sz1 - sz0 - 0.04, 0x5a3e26);
-    // the radio set in the middle of the strip: transmitter-receiver, a speaker, a desk microphone
-    const rx = 11.2, rz = 3.08; box(RP, MAT.steel, rx, 0.97, rz, 0.62, 0.38, 0.34, 0x4a5048); box(RP, MAT.plain, rx, 0.97, rz - 0.171, 0.5, 0.26, 0.005, 0x2a2e2a);
-    for (let k = 0; k < 4; k++) cyl(RP, MAT.plain, rx - 0.18 + k * 0.12, 0.9, rz - 0.18, 0.02, 0.02, 0.03, 0xc8c8c0, 8, Math.PI / 2, 0);
-    box(RP, MAT.glow, rx + 0.2, 1.06, rz - 0.175, 0.1, 0.04, 0.005, 0xffd890); box(RP, MAT.steel, rx + 0.5, 0.92, rz + 0.02, 0.26, 0.28, 0.2, 0x3a3e3a); cyl(RP, MAT.plain, rx + 0.5, 0.92, rz - 0.085, 0.08, 0.08, 0.01, 0x1a1a1a, 12, Math.PI / 2, 0);
-    cyl(RP, MAT.iron, rx - 0.45, 0.8, rz - 0.15, 0.06, 0.07, 0.03, 0x2a2a2a, 12); cyl(RP, MAT.iron, rx - 0.45, 0.9, rz - 0.15, 0.008, 0.008, 0.18, 0x6a6a6a, 6); cyl(RP, MAT.steel, rx - 0.45, 1.01, rz - 0.15, 0.03, 0.03, 0.08, 0xa8acb0, 10, Math.PI / 2, 0);
-    phone(RP, 12.3, 3.0); register(RP, 9.8, 3.02); for (const x of [9.8, rx, 12.3]) chairB(RP, x, 2.35, 0, 0x5a4a3a);
-    // the typewriter on its wheeled stand
-    const tx = 10.3, tz = 1.75; box(RP, MAT.steel, tx, 0.62, tz, 0.55, 0.03, 0.4, 0x6a706a); box(RP, MAT.steel, tx, 0.2, tz, 0.5, 0.02, 0.36, 0x6a706a);
-    for (const [dx, dz] of [[-0.25, -0.18], [0.25, -0.18], [-0.25, 0.18], [0.25, 0.18]]) { box(RP, MAT.steel, tx + dx, 0.33, tz + dz, 0.02, 0.6, 0.02, 0x6a706a); cyl(RP, MAT.plain, tx + dx, 0.03, tz + dz, 0.03, 0.03, 0.025, 0x1a1a1a, 8, Math.PI / 2, 0); }
-    typewriter(sub(F, F1 + PL - 0.17), tx, tz); }
-  fileCab(RP, 12.85, 0.8); keyBoard(RP, 13.15, 2.45);
-  flagStand(RP, 9.5, 0.9); gunRack(RP, HX - T - 0.14, 1.55); picture(RP, 10.43, 1.75, T + 0.02, 1.2, 0.95, 0, drawCountyMap);
+    // (the family's photographs, sources/family_photo_office_*.jpg, looking in from the hall door toward the dispatcher's seat) the strip is a
+    // white-topped counter along the barrier, open underneath for crates and papers; the man on duty sits at its west end, by the window
+    const cz0 = 2.6, cz1 = 3.3, WH = 0xf2f0ea; box(RP, MAT.plain, (xa + xb) / 2, 0.76, (cz0 + cz1) / 2, xb - xa, 0.04, cz1 - cz0, WH); box(RP, MAT.plain, (xa + xb) / 2, 0.71, cz0 + 0.01, xb - xa, 0.07, 0.02, WH);
+    box(RP, MAT.plain, (xa + xb) / 2, 0.37, cz1 - 0.01, xb - xa, 0.74, 0.02, 0x5a3e26); for (const x of [xa + 0.03, 10.9, 12.6]) box(RP, MAT.plain, x, 0.37, (cz0 + cz1) / 2, 0.03, 0.74, cz1 - cz0 - 0.04, WH);
+    solidBox(F, xa, cz0, xb, bz, F1 + PL - 0.1, F1 + PL + 0.78);
+    for (const [x, y] of [[9.4, 0.15], [9.95, 0.15], [9.65, 0.45]]) box(RP, MAT.plank, x, y, 2.97, 0.48, 0.3, 0.55, 0x9a6a3a);
+    box(RP, MAT.plank, 11.8, 0.12, 2.95, 1.5, 0.03, 0.62, 0x8a6a48); for (const x of [11.4, 12.1]) box(RP, MAT.plain, x, 0.19, 2.95, 0.3, 0.1, 0.4, 0xe8e2cc);
+    // the radio (the photographs): a light grey console with a dial window and a row of keys, up on a black stand at the end of the counter
+    { const rx = 12.98, rz = 2.95, ty = 1.06; for (const [dx, dz] of [[-0.2, -0.3], [0.2, -0.3], [-0.2, 0.3], [0.2, 0.3]]) box(RP, MAT.iron, rx + dx, (0.78 + ty) / 2, rz + dz, 0.025, ty - 0.78, 0.025, 0x1a1a1a);
+      box(RP, MAT.iron, rx, ty, rz, 0.46, 0.025, 0.66, 0x1a1a1a); box(RP, MAT.plain, rx, ty + 0.16, rz, 0.38, 0.3, 0.6, 0xd2cec2); box(RP, MAT.plain, rx + 0.02, ty + 0.315, rz, 0.4, 0.02, 0.62, 0x6a7078);
+      box(RP, MAT.plain, rx - 0.193, ty + 0.12, rz, 0.005, 0.12, 0.5, 0x4a5462); box(RP, MAT.glow, rx - 0.195, ty + 0.24, rz - 0.15, 0.005, 0.07, 0.14, 0xd8d0a0); box(RP, MAT.plain, rx - 0.194, ty + 0.24, rz + 0.12, 0.005, 0.05, 0.22, 0x2a2e34);
+      for (let k = 0; k < 8; k++) box(RP, MAT.plain, rx - 0.198, ty + 0.11, rz - 0.21 + k * 0.06, 0.012, 0.04, 0.04, 0xe8e4d8); }
+    // a desk microphone on its chrome stand and a gooseneck lamp in front of the seat; a wire basket, the log, a cup, a grey desk telephone
+    cyl(RP, MAT.steel, 12.3, 0.795, 2.82, 0.06, 0.07, 0.03, 0xc8ccd0, 12); cyl(RP, MAT.steel, 12.3, 0.9, 2.82, 0.008, 0.008, 0.2, 0xc8ccd0, 6); box(RP, MAT.plain, 12.3, 1.03, 2.82, 0.05, 0.08, 0.05, 0xd8dcdc);
+    cyl(RP, MAT.plain, 12.62, 0.795, 3.15, 0.08, 0.09, 0.03, 0x2a2a2a, 12); cyl(RP, MAT.plain, 12.62, 1.05, 3.15, 0.012, 0.012, 0.5, 0x2a2a2a, 6); box(RP, MAT.plain, 12.37, 1.3, 3.1, 0.52, 0.02, 0.02, 0x2a2a2a);
+    cyl(RP, MAT.plain, 12.1, 1.24, 3.08, 0.04, 0.1, 0.12, 0x3a3a3a, 12);
+    box(RP, MAT.steel, 11.0, 0.82, 2.95, 0.36, 0.08, 0.28, 0xb8b8b4); box(RP, MAT.plain, 11.0, 0.84, 2.95, 0.3, 0.02, 0.22, 0xf4f2ea); register(RP, 11.6, 2.98);
+    cyl(RP, MAT.plain, 11.95, 0.83, 2.75, 0.04, 0.035, 0.1, 0xb8d0c8, 10); phone(RP, 9.75, 2.95, 0x9ea2a6);
+    // the dispatcher's wooden swivel chair; the typewriter's grey stand with its two leaves, on casters, its keys toward the seat
+    chairB(RP, 12.05, 2.1, 0, 0x5a3420);
+    { const tx = 11.25, tz = 1.95, G = 0xa8acae; box(RP, MAT.steel, tx, 0.62, tz, 0.48, 0.03, 0.56, G); for (const s of [-1, 1]) box(RP, MAT.steel, tx, 0.62, tz + s * 0.46, 0.46, 0.025, 0.36, G);
+      for (const [dx, dz] of [[-0.22, -0.26], [0.22, -0.26], [-0.22, 0.26], [0.22, 0.26]]) { box(RP, MAT.steel, tx + dx, 0.32, tz + dz, 0.025, 0.6, 0.025, G); cyl(RP, MAT.plain, tx + dx, 0.03, tz + dz, 0.03, 0.03, 0.025, 0x1a1a1a, 8, Math.PI / 2, 0); }
+      box(RP, MAT.steel, tx, 0.2, tz, 0.44, 0.02, 0.5, G); solidBox(F, tx - 0.25, tz - 0.28, tx + 0.25, tz + 0.28, F1 + PL - 0.1, F1 + PL + 0.65);
+      const C = 0x8a9096; box(RP, MAT.plain, tx - 0.04, 0.74, tz, 0.36, 0.2, 0.5, C); box(RP, MAT.plain, tx + 0.15, 0.68, tz, 0.14, 0.08, 0.46, C); box(RP, MAT.plain, tx + 0.13, 0.725, tz, 0.16, 0.015, 0.42, 0x2a2a2a);
+      box(RP, MAT.plain, tx - 0.17, 0.88, tz, 0.14, 0.08, 0.64, C); cyl(RP, MAT.plain, tx - 0.17, 0.93, tz, 0.035, 0.035, 0.6, 0x1a1a1a, 10, Math.PI / 2, 0); box(RP, MAT.plain, tx - 0.2, 1.05, tz, 0.004, 0.22, 0.22, 0xf4f2ec); }
+  }
+  // (the photographs) the walls of the office side painted a deep red; on the west wall the window, its roller shade two-thirds down, a black
+  // loudspeaker each side and a framed glass panel over the end of the counter; in the front corner shelves with clipboards and ledgers, a
+  // black wall telephone; against the front wall a chrome chair and a padded one with a coat over it
+  { const MR = 0x74302a, Y0 = F1, Y1 = F2 - 0.3, W = HX - T - 0.005, FW = T + 0.005, HW = 8.1 + TI / 2 + 0.005, PW = 4.9 - TI / 2 - 0.005;
+    const px = (x, z0, z1, y0, y1) => box(F, MAT.plain, x, (y0 + y1) / 2, (z0 + z1) / 2, 0.008, y1 - y0, z1 - z0, MR), pz = (z, x0, x1, y0, y1) => box(F, MAT.plain, (x0 + x1) / 2, (y0 + y1) / 2, z, x1 - x0, y1 - y0, 0.008, MR);
+    px(W, T, 1.15, Y0, Y1); px(W, 2.15, 4.9 - TI / 2, Y0, Y1); px(W, 1.15, 2.15, Y0, F1 + 0.65); px(W, 1.15, 2.15, F1 + 2.95, Y1);
+    let x0 = HW; for (const c of [9.25, 11.6]) { pz(FW, x0, c - 0.475, Y0, Y1); pz(FW, c - 0.475, c + 0.475, Y0, F1 + 0.55); pz(FW, c - 0.475, c + 0.475, F1 + 2.85, Y1); x0 = c + 0.475; } pz(FW, x0, HX - T, Y0, Y1);
+    px(HW, T, 0.55, Y0, Y1); px(HW, 1.35, 4.9 - TI / 2, Y0, Y1); px(HW, 0.55, 1.35, F1 + 2.15, Y1);
+    pz(PW, 8.1 + TI / 2, 11.85, Y0, Y1); pz(PW, 12.75, HX - T, Y0, Y1); pz(PW, 11.85, 12.75, F1 + 2.15, Y1);
+    const sx = HX - T - 0.03; box(RP, MAT.cloth, sx, 2.05, 1.65, 0.01, 1.0, 1.04, 0xe8e0c4); box(RP, MAT.plain, sx - 0.01, 1.55, 1.65, 0.025, 0.03, 1.04, 0xd8d0b0); cyl(RP, MAT.plain, sx - 0.02, 1.48, 1.65, 0.02, 0.02, 0.005, 0xd8d0b0, 8, 0, Math.PI / 2);
+    for (const z of [0.82, 2.45]) { box(RP, MAT.plain, HX - T - 0.08, 1.75, z, 0.15, 0.28, 0.22, 0x141414); cyl(RP, MAT.plain, HX - T - 0.16, 1.75, z, 0.07, 0.07, 0.005, 0x2a2a2a, 12, 0, Math.PI / 2); }
+    box(RP, MAT.plain, HX - T - 0.025, 1.6, 3.04, 0.04, 0.62, 0.62, 0x2a2018); box(RP, MAT.plain, HX - T - 0.05, 1.6, 3.04, 0.01, 0.54, 0.54, 0xd8caa0);
+    for (const y of [1.25, 1.85]) box(RP, MAT.plank, 12.75, y, T + 0.15, 1.0, 0.03, 0.3, 0x6a2e26);
+    box(RP, MAT.plain, 12.55, 1.39, T + 0.15, 0.6, 0.24, 0.24, 0xc8d0c0); for (let k = 0; k < 5; k++) box(RP, MAT.plain, 12.95 + k * 0.05, 1.4, T + 0.15, 0.04, 0.27, 0.22, [0xc8a040, 0x8a5a2a, 0xd8b860, 0x6a4a2a, 0xb89850][k]);
+    for (const [x, c] of [[12.42, 0xf0eee6], [12.75, 0xe8908a], [13.06, 0xf0eee6]]) { box(RP, MAT.plain, x, 2.05, T + 0.05, 0.26, 0.36, 0.012, c); box(RP, MAT.steel, x, 2.22, T + 0.06, 0.08, 0.03, 0.02, 0xb0b0a8); }
+    box(RP, MAT.plain, 13.1, 1.0, T + 0.06, 0.18, 0.26, 0.1, 0x141414); box(RP, MAT.plain, 13.03, 1.02, T + 0.12, 0.05, 0.2, 0.05, 0x141414);
+    chairB(RP, 11.85, 0.75, 0, 0xa8b0b4); chairB(RP, 12.6, 0.8, 0, 0xd8d0b8); box(RP, MAT.cloth, 12.6, 0.78, 0.6, 0.44, 0.66, 0.05, 0x1e2230); }
+  // (the family) a bank of file cabinets on the front wall behind the dispatchers, between the two front windows, the county map over them;
+  // the gun rack and the key board moved to the hall wall, out of the photographs' view (the flag stand, not in them, dropped)
+  for (const x of [9.98, 10.43, 10.88]) { box(RP, MAT.steel, x, 0.68, T + 0.31, 0.44, 1.36, 0.6, 0x7a8478); for (let k = 0; k < 4; k++) { box(RP, MAT.plain, x, 0.2 + k * 0.33, T + 0.615, 0.14, 0.03, 0.02, 0xc8c8c0); box(RP, MAT.plain, x, 0.27 + k * 0.33, T + 0.612, 0.08, 0.04, 0.005, 0xf0ece0); } }
+  solidBox(F, 9.76, T, 11.1, T + 0.62, F1 + PL - 0.1, F1 + PL + 1.36);
+  picture(RP, 10.43, 2.0, T + 0.02, 1.2, 0.95, 0, drawCountyMap);
+  { const x = 8.1 + TI / 2; box(RP, MAT.plain, x + 0.13, 1.1, 2.0, 0.25, 1.6, 0.9, 0x5a3a22); for (let k = 0; k < 4; k++) box(RP, MAT.iron, x + 0.2, 1.15, 1.67 + k * 0.22, 0.04, 1.2, 0.04, 0x2a2420);
+    solidBox(F, x, 1.55, x + 0.27, 2.45, F1 + PL - 0.1, F1 + PL + 1.9); box(RP, MAT.plain, x + 0.015, 1.5, 2.95, 0.03, 0.5, 0.4, 0x6a4a2e);
+    for (let k = 0; k < 6; k++) box(RP, MAT.iron, x + 0.05, 1.6 - (k % 2) * 0.2, 2.82 + Math.floor(k / 2) * 0.13, 0.03, 0.14, 0.03, 0x8a7a50); }
   // the dog yard (the family's plan): a wire fence from the house's east wall, north of the kitchen steps, out and back to the jail, with a gate
   { const y0 = 0, H = 1.5, C = 0xb8bcb8, Zs = 7.6, Xe = -2.9, Zn = 13.0;
     // a chain-link run: fine wires on a diagonal-ish grid, a top rail, and it stops you unless it is the open gate
@@ -54256,12 +54298,62 @@ function buildJail() { const F = JF;
     for (let k = 0; k < 3; k++) { const h = F1 * (3 - k) / 3, x = (xs > 0 ? HX : 0) + xs * (0.17 + k * 0.33); box(F, MAT.stone, x, h / 2, zc, 0.34, h, 1.1, 0xd8d0c0); } }
   // ---- upstairs, 1964 (the family's description): the hall with a door into each room. Front west: the master bedroom, the bed against
   // the north wall. Front east: the two sons' room, twin beds both against the east wall. Back west: the bathroom, the tub along the south
-  // side. Back east: the guest bedroom. Furniture beyond the beds and the tub is typical, placed by guess ----
+  // side. Back east: a small room (a guest room or a store room), the boys' room running deeper than the master bedroom. Furniture
+  // beyond the beds, the tub and what the photographs show is typical, placed by guess ----
   bedIron(R2, 10.7, 4.9 - TI / 2 - 0.03, 1.4, 1.95, Math.PI, 0xd8c8d0);
-  for (const z of [1.25, 3.95]) bedIron(R2, T + 0.03, z, 0.95, 1.9, Math.PI / 2, z < 2 ? 0x8a9ab8 : 0xa8584a);
-  bedIron(R2, 2.6, HZ - T - 0.03, 1.4, 1.95, Math.PI, 0xe8d8c0);
-  for (const [x, z] of [[4.9, 0.8], [8.75, 4.5], [12.6, 0.8], [4.9, 8.65]]) box(R2, MAT.plain, x, 0.6, z, 0.9, 1.2, 0.5, 0x7a5a3a);
-  box(R2, MAT.plain, 3.0, 0.38, 2.6, 0.9, 0.04, 0.5, 0x8a6a48); chairB(R2, 3.0, 3.1, Math.PI, 0x6a4a2e);
+  // the two sons' room (the family's photographs, sources/family_photo_boys_room_*.jpg, of its east wall): a wallpaper of antique cars,
+  // aeroplanes and trophies on white; the window between the beds with a white venetian blind, yellow cafe curtains and a valance; a
+  // radiator with a wooden top beside it and a small lavender night table in front; twin beds with white tufted headboards and yellow
+  // spreads. A desk with a red chrome chair, a wall clock, an eye chart and a stack of radio sets are in the second photograph; their place
+  // in the room is judged
+  { if (!MAT.carpaper) mk("carpaper", { map: tex(256, 256, (g, w, h) => { g.fillStyle = "#eeeaf0"; g.fillRect(0, 0, w, h);
+      const car = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 34, 12); g.fillRect(x + 6, y - 9, 14, 9); g.fillStyle = "#1a1a1a"; for (const dx of [6, 28]) { g.beginPath(); g.arc(x + dx, y + 13, 5, 0, 7); g.fill(); } g.fillStyle = "#2a3a8a"; g.beginPath(); g.arc(x + 13, y - 11, 4, 0, 7); g.fill(); };
+      const plane = (x, y) => { g.fillStyle = "#6a8ac8"; g.beginPath(); g.ellipse(x + 20, y, 22, 5, 0, 0, 7); g.fill(); g.fillStyle = "#c8d0e0"; g.fillRect(x + 12, y - 2, 10, 14); g.fillStyle = "#3a3a3a"; g.fillRect(x + 2, y + 6, 30, 1); };
+      const cup = (x, y) => { g.fillStyle = "#3a5ab0"; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 12, y); g.lineTo(x + 7, y + 12); g.lineTo(x + 5, y + 12); g.fill(); g.fillRect(x + 2, y + 15, 8, 2); };
+      for (let r = 0; r < 4; r++) { const y = 30 + r * 64, o = (r % 2) * 64; car(10 + o, y, "#c8303a"); g.fillStyle = "#e8d070"; g.fillRect(90 + o % 128, y - 18, 30, 26); car(90 + o % 128 - 2, y + 2, "#5a2a2a"); plane(150 + o % 64, y + 26); cup(220 - o / 2, y - 6);
+        g.fillStyle = "#b8b4c8"; for (let k = 0; k < 3; k++) g.fillRect(40 + o / 2 + k * 70, y + 26, 26, 2); } }, [1.0, 1.0]) });
+    const PW = (x0, z0, x1, z1, y0, y1) => box(F, MAT.carpaper, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, 0.008), y1 - y0, Math.max(z1 - z0, 0.008), 0xffffff);
+    const Y0 = F2, Y1 = 8.2, E = T + 0.005, Fz = T + 0.005, N = 7.4 - TI / 2 - 0.005, Hx = 5.6 - TI / 2 - 0.005;
+    PW(E, T, E, 2.1, Y0, Y1); PW(E, 3.1, E, 4.9, Y0, Y1); PW(E, 5.9, E, N, Y0, Y1); for (const c of [2.6, 5.4]) { PW(E, c - 0.5, E, c + 0.5, Y0, F2 + 0.6); PW(E, c - 0.5, E, c + 0.5, F2 + 2.8, Y1); }
+    let x0 = T; for (const c of [2.1, 4.45]) { PW(x0, Fz, c - 0.475, Fz, Y0, Y1); PW(c - 0.475, Fz, c + 0.475, Fz, Y0, F2 + 0.35); PW(c - 0.475, Fz, c + 0.475, Fz, F2 + 2.4, Y1); x0 = c + 0.475; } PW(x0, Fz, Hx, Fz, Y0, Y1);
+    PW(T, N, Hx, N, Y0, Y1); PW(Hx, T, Hx, 3.15, Y0, Y1); PW(Hx, 4.05, Hx, N, Y0, Y1); PW(Hx, 3.15, Hx, 4.05, F2 + 2.15, Y1);
+    // the windows: cafe curtains on a rod across the middle and a gathered valance; the front one with its blind down over the top half
+    const wx = T + 0.04, YL = 0xece4a0; box(R2, MAT.plain, wx, 2.25, 2.6, 0.02, 1.0, 1.0, 0xf2f2ee); for (let k = 0; k < 12; k++) box(R2, MAT.plain, wx + 0.012, 1.8 + k * 0.08, 2.6, 0.004, 0.006, 0.98, 0xc8c8c4);
+    for (const c of [2.6, 5.4]) { box(R2, MAT.steel, wx + 0.03, 1.72, c, 0.012, 0.012, 1.2, 0xe8e8e0); for (const s of [-1, 1]) box(R2, MAT.cloth, wx + 0.04, 1.2, c + s * 0.3, 0.02, 1.05, 0.58, YL);
+      box(R2, MAT.cloth, wx + 0.07, 2.92, c, 0.05, 0.32, 1.35, YL); }
+    // the radiator, its wooden top, and the night table
+    { const rz0 = 3.05, rz1 = 3.6; for (let k = 0; k < 9; k++) box(R2, MAT.iron, T + 0.13, 0.36, rz0 + 0.03 + k * (rz1 - rz0 - 0.06) / 8, 0.16, 0.62, 0.04, 0x6a3a2a);
+      box(R2, MAT.plank, T + 0.14, 0.7, (rz0 + rz1) / 2, 0.28, 0.03, rz1 - rz0 + 0.06, 0x6a3a22); box(R2, MAT.cloth, T + 0.15, 0.76, 3.3, 0.22, 0.08, 0.3, 0xe8e4f0); solidBox(F, T, rz0, T + 0.3, rz1, F2 - 0.1, F2 + 0.72);
+      box(R2, MAT.plain, T + 0.6, 0.27, 3.3, 0.42, 0.54, 0.46, 0x9a88a8); box(R2, MAT.plain, T + 0.6, 0.55, 3.3, 0.46, 0.03, 0.5, 0xa898b8); box(R2, MAT.plain, T + 0.55, 0.59, 3.25, 0.22, 0.04, 0.16, 0x3a2a1a); solidBox(F, T + 0.38, 3.06, T + 0.82, 3.54, F2 - 0.1, F2 + 0.6); }
+    // twin beds: white tufted vinyl headboards against the east wall, yellow spreads
+    for (const z of [1.25, 4.15]) { const L = 1.95, xc = T + 0.08 + L / 2; box(R2, MAT.plain, T + 0.06, 0.6, z, 0.1, 1.2, 0.98, 0xe4e4dc); cyl(R2, MAT.plain, T + 0.06, 1.18, z, 0.05, 0.05, 0.98, 0xe4e4dc, 10, Math.PI / 2, 0);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) box(R2, MAT.plain, T + 0.115, 0.7 + i * 0.12, z - 0.36 + j * 0.18 + (i % 2) * 0.09, 0.01, 0.02, 0.02, 0xb8b8b0);
+      box(R2, MAT.cloth, xc, 0.4, z, L, 0.25, 0.92, 0xf0ece4); box(R2, MAT.cloth, xc, 0.36, z, L + 0.04, 0.42, 0.98, 0xe8dc98); box(R2, MAT.cloth, T + 0.4, 0.58, z, 0.4, 0.1, 0.8, 0xece0a4);
+      for (const [dx, dz] of [[0.15, -0.4], [L - 0.05, -0.4], [0.15, 0.4], [L - 0.05, 0.4]]) box(R2, MAT.plain, T + 0.08 + dx, 0.07, z + dz, 0.05, 0.14, 0.05, 0x4a3a2a); solidBox(F, T, z - 0.5, T + 0.1 + L, z + 0.5, F2 - 0.1, F2 + 0.55); }
+    box(R2, MAT.plain, T + 1.6, 0.66, 4.05, 0.42, 0.12, 0.3, 0x1a1a1a);
+    // (the family) further back along the same east wall: under the second window a low stand with the radio sets (a receiver, a speaker,
+    // a set with a round dial on the sill), a small television on a step table in front; behind the window the desk, its red chrome chair,
+    // books and a desk lamp; the clock and an eye chart on the wall between the window and the desk
+    { const dx = T + 0.31, dz = 6.7; box(R2, MAT.plain, dx, 0.74, dz, 0.62, 0.04, 1.2, 0x3a2418); for (const s of [-1, 1]) box(R2, MAT.plain, dx, 0.37, dz + s * 0.42, 0.58, 0.72, 0.34, 0x3a2418); solidBox(F, T, dz - 0.6, dx + 0.31, dz + 0.6, F2 - 0.1, F2 + 0.76);
+      for (let k = 0; k < 9; k++) box(R2, MAT.plain, T + 0.12, 0.88, dz + 0.1 + k * 0.045, 0.18, 0.24 + (k % 3) * 0.03, 0.04, [0xc84a3a, 0xe8e0d0, 0x3a5a8a, 0x8a3a3a, 0xd8c060][k % 5]);
+      cyl(R2, MAT.plain, dx, 0.8, dz - 0.35, 0.07, 0.08, 0.03, 0x2a2a2a, 10); box(R2, MAT.plain, dx, 1.05, dz - 0.3, 0.05, 0.45, 0.05, 0x2a2a2a, 0.3, 0, 0);
+      chairB(R2, dx + 0.6, dz, -Math.PI / 2, 0xb83a32);
+      const cz = 6.06; picture(R2, T + 0.03, 2.2, cz, 0.34, 0.34, Math.PI / 2, (g, w, h) => { g.fillStyle = "#3a1a1a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f0ecd8"; g.beginPath(); g.arc(w / 2, h / 2, w * 0.44, 0, 7); g.fill(); g.strokeStyle = "#222"; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + 20, h / 2 - 22); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 - 8, h / 2 - 36); g.stroke(); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.fillStyle = "#222"; g.fillRect(w / 2 + Math.sin(a) * 50 - 2, h / 2 - Math.cos(a) * 50 - 2, 4, 4); } }, 0x3a1a1a);
+      picture(R2, T + 0.01, 1.55, cz, 0.34, 0.5, Math.PI / 2, (g, w, h) => { g.fillStyle = "#f4f2ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#c83a2a"; g.beginPath(); g.moveTo(w / 2, 8); g.lineTo(w / 2 + 14, 34); g.lineTo(w / 2 - 14, 34); g.fill();
+        g.fillStyle = "#222"; for (let r = 0; r < 6; r++) for (let k = 0; k <= r; k++) g.fillRect(w / 2 - r * 7 + k * 14 - 2, 50 + r * 18, 6 - r * 0.6, 6 - r * 0.6); }, 0xf4f2ea);
+      const sx = T + 0.28, sz = 5.4; box(R2, MAT.plain, sx, 0.45, sz, 0.5, 0.03, 0.75, 0xe8e8e4); for (const [a, b] of [[-0.2, -0.33], [0.2, -0.33], [-0.2, 0.33], [0.2, 0.33]]) box(R2, MAT.iron, sx + a, 0.22, sz + b, 0.02, 0.45, 0.02, 0x1a1a1a);
+      box(R2, MAT.plain, sx, 0.6, sz + 0.15, 0.34, 0.28, 0.4, 0x2a2a2a); box(R2, MAT.plain, sx, 0.97, sz + 0.15, 0.32, 0.46, 0.38, 0x6a5a4a); box(R2, MAT.plain, sx, 0.6, sz - 0.18, 0.3, 0.26, 0.3, 0xd8d4c8);
+      box(R2, MAT.plain, sx, 1.32, sz - 0.05, 0.34, 0.22, 0.7, 0xd8ccb8); box(R2, MAT.plain, sx + 0.172, 1.32, sz - 0.05, 0.005, 0.05, 0.6, 0x2a2a2a); box(R2, MAT.plain, sx - 0.05, 1.56, sz - 0.1, 0.22, 0.25, 0.42, 0x4a3a32); cyl(R2, MAT.plain, sx + 0.065, 1.56, sz - 0.22, 0.07, 0.07, 0.01, 0xd8d8d0, 14, 0, Math.PI / 2);
+      solidBox(F, T, sz - 0.38, sx + 0.25, sz + 0.38, F2 - 0.1, F2 + 1.7);
+      const tvx = T + 0.85, tvz = 5.95; box(R2, MAT.plank, tvx, 0.3, tvz, 0.45, 0.03, 0.4, 0x9a7a52); for (const [a, b] of [[-0.18, -0.15], [0.18, -0.15], [-0.18, 0.15], [0.18, 0.15]]) box(R2, MAT.plank, tvx + a, 0.15, tvz + b, 0.03, 0.3, 0.03, 0x9a7a52);
+      box(R2, MAT.plain, tvx, 0.47, tvz, 0.32, 0.3, 0.28, 0x2a2a2a); box(R2, MAT.plain, tvx + 0.141, 0.47, tvz, 0.005, 0.2, 0.24, 0x5a6a6a); solidBox(F, tvx - 0.23, tvz - 0.2, tvx + 0.23, tvz + 0.2, F2 - 0.1, F2 + 0.62); } }
+  // the small room behind the boys' room (the family: a guest room, or perhaps a store room): shelves, boxes and a trunk
+  { const z0 = 7.4 + TI / 2, z1 = HZ - T; for (const y of [0.4, 1.0, 1.6, 2.2]) box(R2, MAT.plank, 2.2, y, z1 - 0.2, 3.4, 0.03, 0.38, 0x9a7a52); for (const x of [0.52, 3.88]) box(R2, MAT.plank, x, 1.2, z1 - 0.2, 0.03, 2.4, 0.38, 0x8a6a48);
+    for (const [x, y, c] of [[0.9, 0.55, 0xb89870], [1.5, 0.55, 0xa88a62], [2.6, 1.15, 0xc8a878], [1.1, 1.75, 0xb89870], [3.2, 0.55, 0x8a7a68], [2.0, 2.35, 0xa89878]]) box(R2, MAT.plain, x, y, z1 - 0.2, 0.5, 0.28, 0.34, c);
+    solidBox(F, T, z1 - 0.4, 3.9, z1, F2 - 0.1, F2 + 2.4); box(R2, MAT.plain, 1.2, 0.25, z0 + 0.35, 0.9, 0.5, 0.5, 0x4a3a28); box(R2, MAT.iron, 1.2, 0.5, z0 + 0.35, 0.92, 0.03, 0.52, 0x8a7a50); solidBox(F, 0.75, z0 + 0.1, 1.65, z0 + 0.6, F2 - 0.1, F2 + 0.5);
+    for (const [x, z] of [[4.3, z1 - 0.3], [4.3, z1 - 0.75]]) box(R2, MAT.plain, x, 0.22, z, 0.6, 0.44, 0.42, 0xb8a080); solidBox(F, 4.0, z1 - 1.0, 4.6, z1, F2 - 0.1, F2 + 0.45); }
+  for (const [x, z] of [[4.9, 0.8], [8.75, 4.5], [12.6, 0.8]]) box(R2, MAT.plain, x, 0.6, z, 0.9, 1.2, 0.5, 0x7a5a3a);
   // the bathroom: the tub along the south wall, the toilet and the basin on the back wall, a medicine cabinet over the basin
   { const tz = 4.9 + TI / 2 + 0.4, tx = 10.2; box(R2, MAT.plain, tx, 0.3, tz, 1.65, 0.6, 0.78, 0xf4f2ee); box(R2, MAT.plain, tx, 0.58, tz, 1.48, 0.04, 0.6, 0xb8c0c4);
     for (const [a, b] of [[-0.7, -0.3], [0.7, -0.3], [-0.7, 0.3], [0.7, 0.3]]) cyl(R2, MAT.iron, tx + a, 0.05, tz + b, 0.04, 0.03, 0.1, 0xd8d0b0, 6); cyl(R2, MAT.iron, tx - 0.7, 0.75, tz - 0.25, 0.015, 0.015, 0.3, 0xd8d8d8, 6);
@@ -54269,7 +54361,7 @@ function buildJail() { const F = JF;
     toilet(R2, 12.4, HZ - T - 0.35, 0, 0); const bx = 10.9, bz = HZ - T - 0.25; cyl(R2, MAT.plain, bx, 0.4, bz, 0.09, 0.12, 0.8, 0xf4f2ee, 10); box(R2, MAT.plain, bx, 0.84, bz, 0.55, 0.12, 0.42, 0xf4f2ee);
     cyl(R2, MAT.iron, bx, 0.98, bz + 0.15, 0.015, 0.015, 0.18, 0xd8d8d8, 6); box(R2, MAT.plain, bx, 1.5, HZ - T - 0.06, 0.5, 0.6, 0.12, 0xf0eee8); box(R2, MAT.steel, bx, 1.5, HZ - T - 0.125, 0.44, 0.52, 0.005, 0xc8d0d4);
     box(R2, MAT.cloth, 12.2, 1.1, 4.9 + TI / 2 + 0.03, 0.5, 0.6, 0.03, 0xa8c8c0); }
-  for (const [x, z] of [[10.7, 2.6], [3.0, 2.6], [10.7, 7.0], [3.0, 7.0]]) JLIGHTS.push(light(F, x, 7.95, z, 0.8, 8));
+  for (const [x, z] of [[10.7, 2.6], [3.0, 2.6], [10.7, 7.0], [3.0, 5.6], [2.5, 8.2]]) JLIGHTS.push(light(F, x, 7.95, z, 0.8, 8));
   JLIGHTS.push(light(F, 6.85, F2 - 0.4, 4.9, 1.1, 11)); }
 const CELLS = [], KITCHEN_B = [];
 // fittings
@@ -54285,7 +54377,7 @@ function desk(F, x, z, ry) { const c = Math.cos(ry), s = Math.sin(ry), L = (dx, 
 function fileCab(F, x, z) { box(F, MAT.steel, x, 0.68, z, 0.48, 1.36, 0.6, 0x7a8478); for (let k = 0; k < 4; k++) box(F, MAT.plain, x, 0.2 + k * 0.33, z - 0.31, 0.14, 0.03, 0.02, 0xc8c8c0); }
 function gunRack(F, x, z) { box(F, MAT.plain, x, 1.1, z, 0.25, 1.6, 0.9, 0x5a3a22); for (let k = 0; k < 4; k++) box(F, MAT.iron, x - 0.06, 1.15, z - 0.33 + k * 0.22, 0.04, 1.2, 0.04, 0x2a2420); }
 function flagStand(F, x, z) { cyl(F, MAT.plain, x, 1.1, z, 0.015, 0.015, 2.2, 0xc8a840, 6); box(F, MAT.cloth, x + 0.45, 1.75, z, 0.9, 0.55, 0.01, 0xffffff); }
-function phone(F, x, z) { box(F, MAT.plain, x, 0.83, z, 0.2, 0.1, 0.22, 0x101010); box(F, MAT.plain, x, 0.9, z, 0.22, 0.04, 0.06, 0x101010); cyl(F, MAT.plain, x, 0.885, z + 0.02, 0.04, 0.04, 0.01, 0xd8d8d0, 10); }
+function phone(F, x, z, col = 0x101010) { box(F, MAT.plain, x, 0.83, z, 0.2, 0.1, 0.22, col); box(F, MAT.plain, x, 0.9, z, 0.22, 0.04, 0.06, col); cyl(F, MAT.plain, x, 0.885, z + 0.02, 0.04, 0.04, 0.01, 0xd8d8d0, 10); }
 function typewriter(F, x, z) { box(F, MAT.plain, x, 0.84, z, 0.42, 0.12, 0.34, 0x2a2a2a); cyl(F, MAT.plain, x, 0.93, z + 0.1, 0.03, 0.03, 0.44, 0x1a1a1a, 8, 0, Math.PI / 2); box(F, MAT.plain, x, 0.96, z + 0.14, 0.2, 0.16, 0.003, 0xf4f2ec); }
 function radio(F, x, z) { box(F, MAT.steel, x, 0.95, z, 0.5, 0.3, 0.35, 0x4a5048); box(F, MAT.plain, x, 0.4, z, 0.6, 0.8, 0.5, 0x5a3e26); cyl(F, MAT.plain, x, 0.85, z - 0.25, 0.03, 0.04, 0.12, 0x1a1a1a, 8); box(F, MAT.plain, x, 1.12, z, 0.02, 0.02, 0.02, 0xffffff); }
 function register(F, x, z) { box(F, MAT.plain, x, 0.8, z, 0.35, 0.05, 0.48, 0x2a3a5a); box(F, MAT.plain, x, 0.83, z, 0.32, 0.005, 0.44, 0xf0ead8); }
@@ -54367,14 +54459,17 @@ const STREETLAMPS = [];
 // follows Sanborn sheet 3 (1930) as the family marked it up: fireproof, outer walls cut stone, inner walls brick and tile; county offices on
 // the 1st floor, court rooms on the 2nd and 3rd; a light court in the middle under a metal skylight of wired glass; elevators beside it; the
 // entrance in the middle of the Main Street front; and (the family's mark) the sheriff's offices in the back corner on the St. Louis Street
-// side. The model's outline is today's (36.8 by 46.9 m). The sides and back, the stair, the rooms' division and all the furnishings are
-// guesses, made typical of a county courthouse of its day.
+// side. The model's outline is today's (36.8 by 46.9 m). From a written description the family supplied: a door in the middle of each of
+// the four sides, halls from them meeting at the light court, the stairs and elevators off the side halls (the family's guess: the stairs
+// rising from the side doors), offices on the 1st floor, the county board, county clerk, county and probate court rooms on the 2nd, the
+// main court rooms and judges' chambers on the 3rd; and (the family) no court room two storeys high. The sides and back, the stairs' form,
+// the rooms' division and all the furnishings are guesses, made typical of a county courthouse of its day.
 function buildCourthouse(ct) { const B = ct.B, cand = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([su, sv]) => { const x = B.cx + (B.ux * B.hl * su - B.uz * B.hw * sv), z = B.cz + (B.uz * B.hl * su + B.ux * B.hw * sv); return [su, sv, x, z, nearestRoad(x, z, s => /Main/.test(s.R.name))[1]]; }).sort((a, b) => a[4] - b[4])[0];
   const [su, sv, fx, fz] = cand, nx = su ? B.ux * su : -B.uz * sv, nz = su ? B.uz * su : B.ux * sv, ry = Math.atan2(nx, nz), F = frame(fx, fz, ground(fx, fz), ry);
   // local frame: origin at the middle of the front face, +Z out toward Main Street, the building in -Z; NS = +1 if +X is north (Purcell St)
   const pd = (x, z) => { const w = toWorld(F, x, 0, z); return nearestRoad(w.x, w.z, s => /Purcell/.test(s.R.name))[1]; }, NS = pd(18, -23) < pd(-18, -23) ? 1 : -1;
   const saved = OPS.splice(0); if (!MAT.marble) mk("marble", { map: plasterT, roughness: 0.62 });
-  const L1 = 1.5, L2 = 6.1, L3 = 10.3, RF = 14.2, TOP = 17.0, W = 18.4, D = 46.9, t = 0.6, xi = W - t, zf = -t, zr = -D + t, LV = [L1, L2, L3, RF];
+  const BF = -2.4, L1 = 1.5, L2 = 6.1, L3 = 10.3, RF = 14.2, TOP = 17.0, W = 18.4, D = 46.9, t = 0.6, xi = W - t, zf = -t, zr = -D + t, LV = [L1, L2, L3, RF];
   const ST = 0xf4f1ea, IN = 0xece6d8, FLOOR = 0xddd6c6, TRIM = 0xf2efe6, SASH = 0x2e3430, WOOD = 0x5a3a22, DARK = 0x3a2616;
   const FX = [-13.1, -8.7, 8.7, 13.1], SD = [3.0, 7.6, 12.2, 18.9, 24.0, 29.3, 36.0, 42.3], RX = [-15.0, -10.5, -6.0, 0, 6.0, 10.5, 15.0];
   // ---- the openings in the outer walls ----
@@ -54382,22 +54477,28 @@ function buildCourthouse(ct) { const B = ct.B, cand = [[1, 0], [-1, 0], [0, 1], 
   const fl = [[L1 + 0.9, 2.1, 1.7, 1.5], [L2 + 0.4, 2.8, 2.0, 1.6], [L3 + 0.3, 2.5, 2.0, 1.6]];
   fl.forEach(([b, h, w, ws], k) => { for (const x of FX) win("z", -t / 2, x, w, b, h, 1);
     if (k) { win("z", 0.35, 0, 3.4, b - 0.1, h + 0.1, 1); op("z", -t / 2, 0, 3.4, b - 0.1, h + 0.1); } else for (const x of [-10.9, 10.9]) win("z", -t / 2, x, 0.5, L1 + 1.4, 0.9, 1);
-    for (const s of [-1, 1]) for (const d of SD) win("x", s * (W - t / 2), -d, ws, b, h, s);
-    for (const x of RX) win("z", -D + t / 2, x, ws, b, h, -1); });
+    for (const s of [-1, 1]) for (const d of SD) if (k || d !== 24.0) win("x", s * (W - t / 2), -d, ws, b, h, s);
+    for (const x of RX) if (k || x) win("z", -D + t / 2, x, ws, b, h, -1); });
   const dO = op("z", 0.35, 0, 2.4, L1, 3.6, { door: true }); op("z", -t / 2, 0, 2.4, L1, 3.6, { door: true });
+  // (a description of the building the family supplied) four entrances, one in the middle of each outside wall, their halls meeting at the
+  // light court; the doors in the sides and the back are drawn like the front one, plainer
+  const dS = [-1, 1].map(s => op("x", s * (W - t / 2), -24.0, 2.4, L1, 3.6, { door: true, out: s })), dB = op("z", -D + t / 2, 0, 2.4, L1, 3.6, { door: true, out: -1 });
   // ---- the doors inside: the front hall, the halls round the light court, the back rooms; the sheriff's own office ----
   const IDO = [], ido = (line, at, c, y, w = 1.0) => IDO.push(op(line, at, c, w, y, 2.3, { door: true, int: true }));
   LV.slice(0, 3).forEach((y, k) => { for (const s of [-1, 1]) {
-    if (k === 0) { ido("x", s * 2.4, -4.0, y); ido("x", s * 2.4, -12.0, y); ido("x", s * 10.1, -8.0, y); } else if (k === 1) ido("x", s * 2.4, -3.0, y, 1.6); else if (s === -NS) ido("x", s * 2.4, -8.0, y);
-    ido("x", s * 7.1, -19.0, y); ido("x", s * 7.1, -30.0, y); ido("z", -33.1, s * 4.8, y); } });
+    if (k === 0) { ido("x", s * 2.4, -4.0, y); ido("x", s * 2.4, -12.0, y); ido("x", s * 10.1, -8.0, y); } else ido("x", s * 2.4, -3.0, y, 1.6);
+    ido("x", s * 7.1, -19.0, y); ido("z", -25.5, s * 13.2, y); ido("z", -33.1, s * 4.8, y); } });
   ido("x", -NS * 12.0, -41.0, L1);
   // ---- the outer walls: cut stone outside, plaster inside; the centre pavilion stands 0.7 m forward and a little higher ----
-  wallLine(F, -W, -t / 2, W, -t / 2, -0.8, TOP, t, MAT.marble, ST, MAT.plaster, IN, true, false);
-  wallLine(F, -5.4, 0.35, 5.4, 0.35, -0.8, TOP + 0.6, 0.7, MAT.marble, ST, MAT.marble, ST, true, false);
-  wallLine(F, -W, -D + t / 2, W, -D + t / 2, -0.8, TOP, t, MAT.plaster, IN, MAT.marble, ST, true, false);
-  for (const s of [-1, 1]) { const P = s > 0 ? [MAT.marble, ST, MAT.plaster, IN] : [MAT.plaster, IN, MAT.marble, ST]; wallLine(F, s * (W - t / 2), zf, s * (W - t / 2), zr, -0.8, TOP, t, P[0], P[1], P[2], P[3], true, false); }
+  wallLine(F, -W, -t / 2, W, -t / 2, BF - 0.3, TOP, t, MAT.marble, ST, MAT.plaster, IN, true, false);
+  wallLine(F, -5.4, 0.35, 5.4, 0.35, BF - 0.3, TOP + 0.6, 0.7, MAT.marble, ST, MAT.marble, ST, true, false);
+  wallLine(F, -W, -D + t / 2, W, -D + t / 2, BF - 0.3, TOP, t, MAT.plaster, IN, MAT.marble, ST, true, false);
+  for (const s of [-1, 1]) { const P = s > 0 ? [MAT.marble, ST, MAT.plaster, IN] : [MAT.plaster, IN, MAT.marble, ST]; wallLine(F, s * (W - t / 2), zf, s * (W - t / 2), zr, BF - 0.3, TOP, t, P[0], P[1], P[2], P[3], true, false); }
   for (const o of WIN) windowAt(F, o, 0, Math.abs(o.at - 0.35) < 0.01 ? 0.7 : t, TRIM, 0x6a4a2e);
   windowAt(F, dO, 0, 0.7, TRIM, 0x6a4a2e); for (const [c, hl] of [[-0.6, true], [0.6, false]]) doorLeaf(F, { line: "z", at: -t / 2, c, w: 1.2, h: 3.6 }, L1, t, 0x3a3424, -1, hl);
+  for (const o of [...dS, dB]) windowAt(F, o, 0, t, TRIM, 0x6a4a2e);
+  for (const s of [-1, 1]) for (const [c, hl] of [[-24.6, true], [-23.4, false]]) doorLeaf(F, { line: "x", at: s * (W - t / 2), c, w: 1.2, h: 3.6 }, L1, t, 0x3a3424, -s, hl);
+  for (const [c, hl] of [[-0.6, true], [0.6, false]]) doorLeaf(F, { line: "z", at: -D + t / 2, c, w: 1.2, h: 3.6 }, L1, t, 0x3a3424, 1, hl);
   box(F, MAT.glass, 0, L1 + 3.75, 0.35, 2.3, 0.25, 0.02, 0xffffff);
   // ---- the ground storey's base and belt; the giant columns; the entablature with the name; the attic ----
   const S = (x, y, z, sx, sy, sz, col = ST) => box(F, MAT.marble, x, y, z, sx, sy, sz, col);
@@ -54428,11 +54529,22 @@ function buildCourthouse(ct) { const B = ct.B, cand = [[1, 0], [-1, 0], [0, 1], 
   S(0, L1 / 2, 1.45, 6.8, L1, 1.5); floorRect(F, -3.4, 0.7, 3.4, 2.2, L1); floorRect(F, -1.2, -t - 0.05, 1.2, 0.72, L1);
   for (let k = 0; k < 8; k++) S(0, (k + 1) * L1 / 16, 5.0 - 0.35 * (k + 0.5), 6.8, (k + 1) * L1 / 8, 0.36, 0xece8de); floorRect(F, -3.4, 2.2, 3.4, 5.0, L1, { y2: 0, along: "z" });
   for (const s of [-1, 1]) { S(s * 3.6, (L1 + 0.3) / 2, 1.5, 0.45, L1 + 0.3, 1.6); S(s * 3.6, 0.45, 3.7, 0.45, 0.9, 2.8); }
+  // the side doors' and the back door's landings and steps, narrower than the front's, a hood over each door
+  for (const s of [-1, 1]) { const xw = s * W, X = u => xw + s * u, zc = -24.0; S(X(0.75), L1 / 2, zc, 1.5, L1, 4.4); floorRect(F, Math.min(X(-t - 0.05), X(1.5)), zc - 2.2, Math.max(X(-t - 0.05), X(1.5)), zc + 2.2, L1);
+    for (let k = 0; k < 8; k++) S(X(4.3 - 0.35 * (k + 0.5)), (k + 1) * L1 / 16, zc, 0.36, (k + 1) * L1 / 8, 4.4, 0xece8de);
+    floorRect(F, Math.min(X(1.5), X(4.3)), zc - 2.2, Math.max(X(1.5), X(4.3)), zc + 2.2, s > 0 ? L1 : 0, { y2: s > 0 ? 0 : L1, along: "x" });
+    for (const e of [-1, 1]) { S(X(0.75), (L1 + 0.3) / 2, zc + e * 2.4, 1.6, L1 + 0.3, 0.45); S(X(2.9), 0.45, zc + e * 2.4, 2.8, 0.9, 0.45); } S(X(0.45), L1 + 4.0, zc, 0.9, 0.25, 3.4); }
+  { const zb = -D; S(0, L1 / 2, zb - 0.75, 4.4, L1, 1.5); floorRect(F, -2.2, zb - 1.5, 2.2, zb + t + 0.05, L1);
+    for (let k = 0; k < 8; k++) S(0, (k + 1) * L1 / 16, zb - 4.3 + 0.35 * (k + 0.5), 4.4, (k + 1) * L1 / 8, 0.36, 0xece8de); floorRect(F, -2.2, zb - 4.3, 2.2, zb - 1.5, 0, { y2: L1, along: "z" });
+    for (const e of [-1, 1]) { S(e * 2.4, (L1 + 0.3) / 2, zb - 0.75, 0.45, L1 + 0.3, 1.6); S(e * 2.4, 0.45, zb - 2.9, 0.45, 0.9, 2.8); } S(0, L1 + 4.0, zb - 0.45, 3.4, 0.25, 0.9); }
   // ---- inside: the ground floor on a solid base, the 2nd and 3rd floors with the light court, the stair well, and (front north) the 2-storey court room ----
-  const ATR = [-4.6, -30.6, 4.6, -18.0], WELL = [-2.375, -39.4, 2.375, -34.0], CRT = NS > 0 ? [2.525, -15.375, xi, zf] : [-xi, -15.375, -2.525, zf];
-  box(F, MAT.plain, 0, (L1 - 0.8) / 2, (zf + zr) / 2, 2 * xi, L1 + 0.8, zf - zr, FLOOR); floorRect(F, -xi, zr, xi, zf, L1);
-  slab(F, MAT.plain, FLOOR, -xi, zr, xi, zf, L2, 0.3, [ATR, WELL]); floorRect(F, -xi, zr, xi, zf, L2, { holes: [ATR, WELL] });
-  slab(F, MAT.plain, FLOOR, -xi, zr, xi, zf, L3, 0.3, [ATR, WELL, CRT]); floorRect(F, -xi, zr, xi, zf, L3, { holes: [ATR, WELL, CRT] });
+  // (the description the family supplied) the stairs off the side halls, beside the light court; (the family) no court room two storeys high
+  const ATR = [-4.6, -30.6, 4.6, -18.0], SW = [[7.1, -31.2, 11.2, -25.6], [-11.2, -31.2, -7.1, -25.6]];
+  // the basement (a description the family supplied mentions one; its 1964 use is not known): a concrete floor, the 1st floor carried over it
+  box(F, MAT.conc, 0, BF - 0.15, (zf + zr) / 2, 2 * xi, 0.3, zf - zr, 0xb8b4aa); floorRect(F, -xi, zr, xi, zf, BF);
+  slab(F, MAT.plain, FLOOR, -xi, zr, xi, zf, L1, 0.3, SW); floorRect(F, -xi, zr, xi, zf, L1, { holes: SW });
+  slab(F, MAT.plain, FLOOR, -xi, zr, xi, zf, L2, 0.3, [ATR, ...SW]); floorRect(F, -xi, zr, xi, zf, L2, { holes: [ATR, ...SW] });
+  slab(F, MAT.plain, FLOOR, -xi, zr, xi, zf, L3, 0.3, [ATR, ...SW]); floorRect(F, -xi, zr, xi, zf, L3, { holes: [ATR, ...SW] });
   slab(F, MAT.plain, 0xf2eee6, -xi, zr, xi, zf, RF, 0.25, [ATR]); slab(F, MAT.tar, 0x5a5a56, -W, -D, W, 0, RF + 0.02, 0.02, [ATR]);
   // the floor of the light court: a pattern let into the marble
   cyl(F, MAT.plain, 0, L1 + 0.004, -24.3, 3.0, 3.0, 0.008, 0x8a7a62, 32); cyl(F, MAT.plain, 0, L1 + 0.008, -24.3, 2.6, 2.6, 0.008, 0xe8e2d2, 32); cyl(F, MAT.plain, 0, L1 + 0.012, -24.3, 0.9, 0.9, 0.008, 0x8a7a62, 24);
@@ -54442,24 +54554,57 @@ function buildCourthouse(ct) { const B = ct.B, cand = [[1, 0], [-1, 0], [0, 1], 
   // the inside walls, storey by storey
   const IW = (ax, az, bx, bz, y0, y1, th = 0.25) => wallLine(F, ax, az, bx, bz, y0, y1, th, MAT.plaster, IN, MAT.plaster, IN, true, true);
   LV.slice(0, 3).forEach((y0, k) => { const y1 = LV[k + 1]; for (const s of [-1, 1]) {
-    // the two walls of the 2-storey court room run up in one piece from the 2nd floor to the roof
-    const ct2 = s === NS && k >= 1; if (!(ct2 && k === 2)) { const yt = ct2 ? RF : y1; IW(s * 2.4, zf, s * 2.4, -15.5, y0, yt); IW(s * 2.4, -15.5, s * xi, -15.5, y0, yt); } if (k === 0) IW(s * 10.1, zf, s * 10.1, -15.5, y0, y1);
-    IW(s * 7.1, -15.5, s * 7.1, -22.5, y0, y1); IW(s * 7.1, -22.5, s * xi, -22.5, y0, y1); IW(s * 7.1, -25.5, s * xi, -25.5, y0, y1); IW(s * 7.1, -25.5, s * 7.1, -33.1, y0, y1);
+    IW(s * 2.4, zf, s * 2.4, -15.5, y0, y1); IW(s * 2.4, -15.5, s * xi, -15.5, y0, y1); if (k === 0) IW(s * 10.1, zf, s * 10.1, -15.5, y0, y1);
+    // the side hall from the side door to the light court; the stair opening off its back side, walled round
+    IW(s * 7.1, -15.5, s * 7.1, -22.5, y0, y1); IW(s * 7.1, -22.5, s * xi, -22.5, y0, y1); IW(s * 11.2, -25.5, s * xi, -25.5, y0, y1); IW(s * 7.1, -25.5, s * 7.1, -33.1, y0, y1);
+    IW(s * 11.2, -25.5, s * 11.2, -31.2, y0, y1); IW(s * 7.1, -31.2, s * 11.2, -31.2, y0, y1);
     IW(s * 2.5, -33.1, s * xi, -33.1, y0, y1); IW(s * 2.5, -33.1, s * 2.5, zr, y0, y1);
-    // the elevators (two on the Purcell side, one on the other, as the Sanborn marks them), their bronze doors on the cross hall
-    for (const n of s === NS ? [8.35, 10.35] : [8.35]) { box(F, MAT.plain, s * n, y0 + 1.2, -25.37, 1.25, 2.4, 0.02, 0x7a6a4a); box(F, MAT.plain, s * n, y0 + 1.1, -25.36, 1.0, 2.2, 0.02, 0xb89a5a); box(F, MAT.glow, s * n, y0 + 2.55, -25.36, 0.3, 0.08, 0.02, 0xfff0c8); } } });
+    // the elevators (two on the Purcell side, one on the other, as the Sanborn marks them), their bronze doors on the side hall, facing the stair
+    for (const n of s === NS ? [8.35, 10.35] : [8.35]) { box(F, MAT.plain, s * n, y0 + 1.2, -22.63, 1.25, 2.4, 0.02, 0x7a6a4a); box(F, MAT.plain, s * n, y0 + 1.1, -22.64, 1.0, 2.2, 0.02, 0xb89a5a); box(F, MAT.glow, s * n, y0 + 2.55, -22.64, 0.3, 0.08, 0.02, 0xfff0c8); } } });
   IW(-NS * 12.0, -38.0, -NS * 12.0, zr, L1, L2); IW(-NS * 12.0, -38.0, -NS * xi, -38.0, L1, L2);
   for (const o of IDO) windowAt(F, o, 0, 0.25, 0x6a4a2e, 0x6a4a2e);
-  // the stair: a switchback in the hall behind the light court, a half landing between each pair of floors
-  wallLine(F, 0, -34.0, 0, -37.4, L1, L3 + 1.0, 0.5, MAT.plaster, IN, MAT.plaster, IN, true, false);
-  for (const [ya, yb] of [[L1, L2], [L2, L3]]) { const ym = ya + (yb - ya) / 2; stairs(F, NS * 1.25, 2.0, -34.0, -37.4, ya, ym, MAT.marble, 0xe8e2d4, 0x7a6a50); stairs(F, -NS * 1.25, 2.0, -37.4, -34.0, ym, yb, MAT.marble, 0xe8e2d4, 0x7a6a50);
-    S(0, ym - 0.12, -38.4, 4.75, 0.24, 2.0, 0xe8e2d4); floorRect(F, -2.375, -39.4, 2.375, -37.4, ym); }
-  box(F, MAT.plain, NS * 1.3, L3 + 0.95, -34.0, 2.1, 0.06, 0.06, WOOD); wallSeg(F, NS * 0.25, -34.0, NS * 2.375, -34.0, L3, L3 + 1.0);
+  // the stairs: one off each side hall, rising from just inside the side door (the family's guess), a switchback with a half landing
+  // between each pair of floors; the inner flight goes up away from the hall, the outer one comes back to it
+  for (const s of [-1, 1]) { wallLine(F, s * 9.15, -25.6, s * 9.15, -29.4, BF, L3 + 1.0, 0.2, MAT.plaster, IN, MAT.plaster, IN, true, false);
+    for (const [ya, yb] of [[BF, L1], [L1, L2], [L2, L3]]) { const ym = ya + (yb - ya) / 2; stairs(F, s * 8.125, 1.85, -25.6, -29.4, ya, ym, MAT.marble, 0xe8e2d4, 0x7a6a50); stairs(F, s * 10.175, 1.85, -29.4, -25.6, ym, yb, MAT.marble, 0xe8e2d4, 0x7a6a50);
+      S(s * 9.15, ym - 0.12, -30.3, 4.1, 0.24, 1.8, 0xe8e2d4); floorRect(F, s > 0 ? 7.1 : -11.2, -31.2, s > 0 ? 11.2 : -7.1, -29.4, ym); } }
   // the balustrades round the light court on the 2nd and 3rd floors
   const rail = (ax, az, bx, bz, y) => { const L = Math.hypot(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, alX = Math.abs(az - bz) < 1e-6;
     box(F, MAT.plain, cx, y + 0.97, cz, alX ? L : 0.14, 0.08, alX ? 0.14 : L, WOOD); box(F, MAT.plain, cx, y + 0.06, cz, alX ? L : 0.16, 0.12, alX ? 0.16 : L, 0xd8d2c4);
     const n = Math.round(L / 0.3); for (let i = 0; i <= n; i++) { const f = i / n; box(F, MAT.plain, ax + (bx - ax) * f, y + 0.5, az + (bz - az) * f, 0.06, 0.84, 0.06, 0xe4dfd2); } wallSeg(F, ax, az, bx, bz, y, y + 1.0); };
   for (const y of [L2, L3]) { rail(-4.6, -18.0, 4.6, -18.0, y); rail(-4.6, -30.6, 4.6, -30.6, y); rail(-4.6, -18.0, -4.6, -30.6, y); rail(4.6, -18.0, 4.6, -30.6, y); }
+  for (const s of [-1, 1]) rail(s * 7.2, -25.6, s * 9.05, -25.6, L3);
+  // ---- the basement (its 1964 use is not known; all of this is typical): a hall down the middle and one across under the side halls, the
+  // stairs coming down into it; store rooms of steel shelving for the county's old records; and in the front corner nearest the county power
+  // house (behind the jail, across Main Street) the steam room where the mains from the power house came in, with a closed steel door in
+  // the front foundation wall where a tunnel from the power house would arrive (the family: such a tunnel may be added later) ----
+  { const y0 = BF, y1 = L1 - 0.3, BD = [];
+    for (const s of [-1, 1]) BD.push(op("x", s * 2.4, -10.0, 1.0, y0, 2.2, { door: true, int: true }), op("x", s * 2.4, -38.0, 1.0, y0, 2.2, { door: true, int: true }),
+      op("z", -22.5, s * 14.0, 1.0, y0, 2.2, { door: true, int: true }), op("z", -25.5, s * 14.0, 1.0, y0, 2.2, { door: true, int: true }));
+    for (const s of [-1, 1]) { IW(s * 2.4, zf, s * 2.4, -22.5, y0, y1); IW(s * 2.4, -25.5, s * 2.4, zr, y0, y1); IW(s * 2.4, -22.5, s * xi, -22.5, y0, y1);
+      IW(s * 2.4, -25.5, s * 7.1, -25.5, y0, y1); IW(s * 11.2, -25.5, s * xi, -25.5, y0, y1); IW(s * 7.1, -25.5, s * 7.1, -31.2, y0, y1); IW(s * 11.2, -25.5, s * 11.2, -31.2, y0, y1); IW(s * 7.1, -31.2, s * 11.2, -31.2, y0, y1); }
+    for (const o of BD) windowAt(F, o, 0, 0.25, 0x6a4a2e, 0x6a4a2e);
+    // the steam room: the mains through the front wall over the tunnel door, a header with valves and gauges, a condensate tank, a bench
+    { const s = NS, X = u => s * u, tz = zf - 0.02; box(F, MAT.steel, X(15.6), y0 + 1.1, tz, 1.5, 2.3, 0.08, 0x3a3e3a); box(F, MAT.steel, X(15.6), y0 + 1.05, tz - 0.05, 1.3, 2.1, 0.03, 0x5a5e58);
+      for (let k = 0; k < 6; k++) cyl(F, MAT.iron, X(15.6) + (k % 2 ? 0.55 : -0.55), y0 + 0.3 + Math.floor(k / 2) * 0.75, tz - 0.08, 0.025, 0.025, 0.04, 0x2a2a2a, 8, Math.PI / 2, 0);
+      box(F, MAT.iron, X(15.15), y0 + 1.05, tz - 0.08, 0.06, 0.18, 0.05, 0x2a2a2a);
+      for (const [u, r, c] of [[14.6, 0.17, 0xe8e4d8], [16.5, 0.12, 0xd8d4c8]]) { cyl(F, MAT.plain, X(u), y0 + 2.75, (zf - 9.0) / 2, r, r, 9.0, c, 12, Math.PI / 2, 0); cyl(F, MAT.plain, X((u + 2.6) / 2 + 0.0), y0 + 2.75, -9.0, r, r, Math.abs(u - 2.6), c, 12, 0, Math.PI / 2); }
+      box(F, MAT.steel, X(9.5), y0 + 1.6, -9.0, 3.2, 0.36, 0.36, 0x5a5e5a); for (let k = 0; k < 4; k++) { const u = 8.3 + k * 0.8; cyl(F, MAT.iron, X(u), y0 + 2.0, -9.0, 0.05, 0.05, 0.5, 0x5a5e5a, 8); cyl(F, MAT.iron, X(u), y0 + 2.27, -9.0, 0.18, 0.18, 0.03, 0xa83a2a, 12); }
+      for (const u of [8.0, 11.0]) { cyl(F, MAT.plain, X(u), y0 + 1.95, -8.8, 0.09, 0.09, 0.03, 0xf0ece0, 14, Math.PI / 2, 0); box(F, MAT.plain, X(u), y0 + 1.82, -8.8, 0.03, 0.16, 0.03, 0x2a2a2a); }
+      for (const u of [8.3, 10.7]) cyl(F, MAT.steel, X(u), y0 + 0.7, -9.0, 0.06, 0.06, 1.4, 0x5a5e5a, 8);
+      cyl(F, MAT.steel, X(13.5), y0 + 0.65, -16.5, 0.6, 0.6, 2.6, 0x4a4e4a, 16, 0, Math.PI / 2); for (const u of [12.6, 14.4]) box(F, MAT.conc, X(u), y0 + 0.17, -16.5, 0.3, 0.34, 1.0, 0xa8a49a); solidBox(F, Math.min(X(12.1), X(14.9)), -17.2, Math.max(X(12.1), X(14.9)), -15.8, y0 - 0.1, y0 + 1.3);
+      box(F, MAT.plank, X(4.0), y0 + 0.9, -2.0, 2.4, 0.06, 0.7, 0x8a6a48); box(F, MAT.plain, X(4.0), y0 + 0.45, -2.0, 2.3, 0.9, 0.6, 0x5a4a38); solidBox(F, Math.min(X(2.8), X(5.2)), -2.4, Math.max(X(2.8), X(5.2)), -1.6, y0 - 0.1, y0 + 0.95);
+      solidBox(F, Math.min(X(7.8), X(11.2)), -9.3, Math.max(X(7.8), X(11.2)), -8.7, y0 - 0.1, y0 + 1.9); }
+    // the store rooms: rows of steel shelving with record boxes
+    const row = (cu, s, z0, z1) => { const x = s * cu, L = z0 - z1, n = Math.max(1, Math.round(L / 1.0)); for (const zz of [z0, z1]) box(F, MAT.steel, x, y0 + 1.1, zz, 0.45, 2.2, 0.04, 0x7a8078);
+      for (let j = 0; j < 5; j++) { const y = y0 + 0.12 + j * 0.48; box(F, MAT.steel, x, y, (z0 + z1) / 2, 0.45, 0.03, L, 0x8a9088); if (j < 4) for (let i = 0; i < n; i++) if (hash(i * 7 + j, cu * 13 + z0) < 0.8) box(F, MAT.plain, x, y + 0.17, z0 - (i + 0.5) * L / n, 0.38, 0.3, L / n - 0.12, [0xc8b48a, 0xb8a078, 0xd8c8a0][(i + j) % 3]); }
+      solidBox(F, x - 0.25, z1, x + 0.25, z0, y0 - 0.1, y0 + 2.2); };
+    for (const u of [4.0, 6.4, 8.8, 11.2, 13.6, 16.0]) row(u, -NS, -2.0, -20.5);
+    for (const s of [-1, 1]) for (const u of [3.8, 5.8, 12.6, 14.8, 16.8]) row(u, s, -33.5, -44.5); for (const s of [-1, 1]) for (const u of [13.0, 15.4]) row(u, s, -27.0, -32.0);
+    for (const [x, z] of [[0, -8], [0, -24], [0, -40], [-NS * 10, -11], [NS * 10, -14], [9.15, -28.3], [-9.15, -28.3], [10, -38], [-10, -38], [14.5, -24], [-14.5, -24]]) JLIGHTS.push(light(F, x, y1 - 0.25, z, 0.8, 11));
+    // the ground mesh runs through the basement: a stencil box keeps it from being drawn there, on while you are inside the building
+    const hm = skyHole(F, -xi, zr, xi, zf, BF); hm.geometry = new THREE.BoxGeometry(2 * xi - 0.1, y1 - 0.02 - BF, zf - zr - 0.1); hm.matrix.copy(F.m).multiply(new THREE.Matrix4().makeTranslation(0, (BF + y1 - 0.02) / 2, (zf + zr) / 2)); hm.visible = false;
+    Object.assign(COURT, { HOLE: hm, INV: F.m.clone().invert(), W, D, V: new THREE.Vector3() }); }
   // ---- furnishings (typical, by guess): desks in the county offices, two court rooms, a law library, jury rooms ----
   const chair = (x, y, z, bx, bz, c = WOOD) => { box(F, MAT.plain, x, y + 0.46, z, 0.45, 0.05, 0.45, c); box(F, MAT.plain, x + bx * 0.21, y + 0.72, z + bz * 0.21, bx ? 0.05 : 0.45, 0.5, bz ? 0.05 : 0.45, c); box(F, MAT.plain, x, y + 0.22, z, 0.05, 0.44, 0.05, DARK); };
   const desk = (x, y, z, tw = false) => { box(F, MAT.plain, x, y + 0.76, z, 1.5, 0.05, 0.8, 0x6a4a2e); box(F, MAT.plain, x + 0.48, y + 0.37, z, 0.48, 0.74, 0.76, WOOD); box(F, MAT.plain, x - 0.7, y + 0.37, z, 0.05, 0.74, 0.76, WOOD); chair(x, y, z - 0.7, 0, -1);
@@ -54469,13 +54614,14 @@ function buildCourthouse(ct) { const B = ct.B, cand = [[1, 0], [-1, 0], [0, 1], 
     for (let i = 0; i < nch; i++) { const f = (i + 0.5) / nch - 0.5; if (lx >= lz) for (const s of [-1, 1]) chair(x + f * lx, y, z + s * (lz / 2 + 0.3), 0, s); else for (const s of [-1, 1]) chair(x + s * (lx / 2 + 0.3), y, z + f * lz, s, 0); } };
   for (const s of [-1, 1]) { const X = u => s * u;
     // the county offices on the ground floor ("Co. offices 1st", the Sanborn); which office was which is not known
-    for (const [u0, u1, z0, z1] of [[2.525, 10.0, -15.375, zf], [10.2, xi, -15.375, zf], [7.225, xi, -22.375, -15.625], [7.225, xi, -33.0, -25.625]]) { const cu = (u0 + u1) / 2, cz = (z0 + z1) / 2;
+    for (const [u0, u1, z0, z1] of [[2.525, 10.0, -15.375, zf], [10.2, xi, -15.375, zf], [7.225, xi, -22.375, -15.625], [11.35, xi, -33.0, -25.625]]) { const cu = (u0 + u1) / 2, cz = (z0 + z1) / 2;
       desk(X(cu - 1.2), L1, cz - 1.0, true); desk(X(cu + 1.3), L1, cz + 1.2); cabinets(X(cu - 1.0) - (s < 0 ? 1.44 : 0), L1, z0 + 0.42, 4); }
     if (s === NS) { desk(X(8.0), L1, -38.5, true); desk(X(12.0), L1, -38.5); desk(X(8.0), L1, -42.5); cabinets(X(12.6) - (s < 0 ? 1.92 : 0), L1, -45.6, 5); }
     // upstairs: jury rooms and judges' chambers, a table and chairs in each
-    for (const y of [L2, L3]) for (const [u0, u1, z0, z1] of [[7.225, xi, -22.375, -15.625], [7.225, xi, -33.0, -25.625], [2.625, xi, zr, -33.225]]) { if (y === L3 && s === NS && z1 > -16) continue; table(X((u0 + u1) / 2), y, (z0 + z1) / 2, 3.2, 1.2, 4); } }
-  // the court rooms: the circuit court room on the Purcell side, two storeys high; a smaller one across the front hall; the bench against the
-  // back wall, the jury box along the outer wall, counsel tables, the bar, the benches for the public
+    for (const y of [L2, L3]) for (const [u0, u1, z0, z1] of [[7.225, xi, -22.375, -15.625], [11.35, xi, -33.0, -25.625], [2.625, xi, zr, -33.225]]) { if (y === L3 && s === NS && z1 > -16) continue; table(X((u0 + u1) / 2), y, (z0 + z1) / 2, 3.2, 1.2, 4); } }
+  // the court rooms, one storey high (the family: probably none of two storeys): on the 2nd floor the county court room and the probate
+  // court room, on the 3rd the circuit court rooms (the description the family supplied: the 3rd floor the main court floor); the bench
+  // against the back wall, the jury box along the outer wall, counsel tables, the bar, the benches for the public
   const court = (s, y, big) => { const X = u => s * u, ZB = -15.375;
     box(F, MAT.plank, X(10.1), y + 0.22, ZB + 0.9, 5.0, 0.44, 1.8, 0x6a4a2e); box(F, MAT.plain, X(10.1), y + 0.72, ZB + 1.85, 4.2, 1.44, 0.12, WOOD); box(F, MAT.plain, X(10.1), y + 1.47, ZB + 1.75, 4.4, 0.06, 0.4, DARK);
     box(F, MAT.cloth, X(10.1), y + 0.95, ZB + 0.55, 0.7, 1.3, 0.6, 0x3a2a22); box(F, MAT.plain, X(10.1), y + 1.6, ZB + 0.06, 3.2, 2.6, 0.04, 0x4a2e1a);
@@ -54487,11 +54633,11 @@ function buildCourthouse(ct) { const B = ct.B, cand = [[1, 0], [-1, 0], [0, 1], 
     const bar = (u0, u1) => { const a = X(u0), b = X(u1); box(F, MAT.plain, (a + b) / 2, y + 0.95, -7.5, Math.abs(b - a), 0.08, 0.12, WOOD); box(F, MAT.plain, (a + b) / 2, y + 0.08, -7.5, Math.abs(b - a), 0.16, 0.12, WOOD); for (let u = u0; u <= u1 + 1e-6; u += 0.25) box(F, MAT.plain, X(u), y + 0.5, -7.5, 0.05, 0.8, 0.05, WOOD); wallSeg(F, a, -7.5, b, -7.5, y, y + 1.0); };
     bar(2.7, 9.6); bar(10.6, xi - 0.1);
     for (let r = 0; r < (big ? 6 : 4); r++) { const z = -1.7 - r * 0.95; for (const [u0, u1] of [[3.2, 9.3], [10.9, 17.0]]) { const c = X((u0 + u1) / 2); box(F, MAT.plain, c, y + 0.45, z, u1 - u0, 0.05, 0.42, 0x6a4a2e); box(F, MAT.plain, c, y + 0.75, z + 0.22, u1 - u0, 0.55, 0.05, WOOD); for (const u of [u0, u1]) box(F, MAT.plain, X(u), y + 0.45, z, 0.06, 0.9, 0.5, DARK); } } };
-  court(NS, L2, true); court(-NS, L2, false);
-  for (const z of [-4, -10]) { box(F, MAT.glow, NS * 10.1, RF - 1.2, z, 0.5, 0.5, 0.5, 0xfff4d8); cyl(F, MAT.iron, NS * 10.1, RF - 0.5, z, 0.015, 0.015, 0.9, 0x3a3a34, 6); }
-  // the law library on the 3rd floor across the front hall from the court room's upper half: shelves along the walls, reading tables
-  { const s = -NS, X = u => s * u, y = L3, shelf = (cx, cz, lx, lz) => { box(F, MAT.plain, cx, y + 1.2, cz, lx, 2.4, lz, WOOD); for (let j = 0; j < 6; j++) box(F, MAT.plain, cx + (lz > lx ? s * 0.06 : 0), y + 0.25 + j * 0.37, cz + (lx > lz ? 0.06 : 0), lx > lz ? lx - 0.1 : lx, 0.26, lz > lx ? lz - 0.1 : lz, [0x6a2a22, 0x2a3a5a, 0x3a4a2a, 0x7a5a2a][j % 4]); };
-    shelf(X(10.0), -15.1, 14.5, 0.4); shelf(X(2.8), -4.0, 0.4, 6.6); shelf(X(2.8), -12.0, 0.4, 6.0); table(X(8.0), y, -7.0, 1.2, 3.6, 3); table(X(13.0), y, -7.0, 1.2, 3.6, 3); }
+  court(NS, L2, true); court(-NS, L2, false); court(NS, L3, true); court(-NS, L3, true);
+  for (const s of [-1, 1]) for (const [y, yt] of [[L2, L3], [L3, RF]]) for (const z of [-4, -10]) { box(F, MAT.glow, s * 10.1, yt - 0.95, z, 0.45, 0.45, 0.45, 0xfff4d8); cyl(F, MAT.iron, s * 10.1, yt - 0.4, z, 0.015, 0.015, 0.7, 0x3a3a34, 6); }
+  // the law library in the back room of the 3rd floor on the St. Louis Street side: shelves along the walls, reading tables (placed by guess)
+  { const s = -NS, X = u => s * u, y = L3, shelf = (cx, cz, lx, lz) => { box(F, MAT.plain, cx, y + 1.2, cz, lx, 2.4, lz, WOOD); for (let j = 0; j < 6; j++) box(F, MAT.plain, cx, y + 0.25 + j * 0.37, cz + (lx > lz ? 0.06 : 0), lx > lz ? lx - 0.1 : lx, 0.26, lz > lx ? lz - 0.1 : lz, [0x6a2a22, 0x2a3a5a, 0x3a4a2a, 0x7a5a2a][j % 4]); };
+    shelf(X(10.2), zr + 0.25, 15.0, 0.4); shelf(X(xi - 0.25), -39.5, 0.4, 11.0); }
   // ---- the sheriff's offices (the family's mark on the Sanborn): the back corner on the St. Louis Street side. A counter across the front
   // for the public, deputies' desks behind it, file cabinets, a gun cabinet, a county map; the sheriff's own office in the corner ----
   { const s = -NS, X = u => s * u, y = L1;
@@ -54511,7 +54657,8 @@ function buildCourthouse(ct) { const B = ct.B, cand = [[1, 0], [-1, 0], [0, 1], 
     const tx = tex(256, 64, (g2, w, h) => { g2.fillStyle = "#1e1a14"; g2.fillRect(0, 0, w, h); g2.fillStyle = "#e8d8a0"; g2.font = "bold 34px Georgia, serif"; g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillText("SHERIFF", w / 2, h / 2 + 2); });
     const me = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.28), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 })); me.position.copy(toWorld(F, X(4.8), y + 2.65, -33.1 + 0.14)); me.rotation.y = ry; scene.add(me); }
   // lights: the light court, the front hall, the sheriff's offices, the court rooms, the library (all lamps of a typical kind)
-  for (const [x, y, z, I, d] of [[0, RF - 0.4, -24.3, 1.4, 24], [0, L2 - 0.5, -8.0, 1.0, 12], [-NS * 8.0, L2 - 0.45, -40.5, 1.1, 13], [NS * 10.1, RF - 0.6, -8.0, 1.2, 18], [-NS * 10.1, L3 - 0.5, -8.0, 1.0, 13], [-NS * 10.1, RF - 0.5, -8.0, 0.9, 13]]) JLIGHTS.push(light(F, x, y, z, I, d));
+  for (const [x, y, z, I, d] of [[0, RF - 0.4, -24.3, 1.4, 24], [0, L2 - 0.5, -8.0, 1.0, 12], [-NS * 8.0, L2 - 0.45, -40.5, 1.1, 13], [NS * 10.1, RF - 0.5, -8.0, 1.0, 13], [NS * 10.1, L3 - 0.5, -8.0, 1.0, 13], [-NS * 10.1, L3 - 0.5, -8.0, 1.0, 13], [-NS * 10.1, RF - 0.5, -8.0, 0.9, 13],
+    [9.15, L2 - 0.5, -27.5, 0.9, 10], [-9.15, L2 - 0.5, -27.5, 0.9, 10], [9.15, RF - 0.5, -27.5, 0.9, 12], [-9.15, RF - 0.5, -27.5, 0.9, 12]]) JLIGHTS.push(light(F, x, y, z, I, d));
   OPS.length = 0; OPS.push(...saved);
   Object.assign(COURT, { F, NS, L1, L2, L3 }); }
 function buildLandmarks() { const ct = BLD.find(b => /Courthouse/.test(b.name)), wt = BLD.find(b => /Wildley|Wildey/.test(b.name));
@@ -54588,7 +54735,7 @@ const crowd = new Crowd(240), PEOPLE = [];
 const wl = (F, X, Z, y = null) => { const w = toWorld(F, X, 0, Z); return [w.x, y === null ? ground(w.x, w.z) : F.y + y, w.z]; };
 function person(L, name, info, o) { if (PEOPLE.length >= 240) return null; const p = { L, name, info, i: PEOPLE.length, t0: hash(PEOPLE.length, 3) * 50, ...o }; crowd.look(p.i, L); PEOPLE.push(p); return p; }
 function placePeople() { const F = JF, J = (X, Z, y) => wl(F, X, Z, y), ry = F.ry;
-  person(looks(1, "jailer"), "At the radio", "The desk sergeant on duty at the strip along the office barrier, by the radio set for the county deputies and the \"night-riders\" (the family's recollection). Who held the job in July 1964 is not yet put in; he is typical.", { pos: J(11.2, 2.35, F1 + 0.47), h: ry, kind: "sit" });
+  person(looks(1, "jailer"), "At the radio", "The man on duty at the dispatcher's seat, the west end of the white counter along the office barrier, with the radio for the county deputies and the \"night-riders\" up on its stand beside him and the typewriter stand at his elbow (the family's recollection and photographs). Names of the 1960s are left out; he is typical.", { pos: J(12.05, 2.1, F1 + 0.45), h: ry, kind: "sit" });
   person(looks(2, "cook", { dressC: 0xc8d8e8 }), "In the kitchen", "At the range under the peephole into the bullpen, the family's own kitchen. The prisoners' meals were not cooked here but in the jail kitchen across the yard, by two cooks of its own (the family's recollection). Who is cooking here is not put in.", { pos: J(3.2, 7.85, F1), h: ry, kind: "knead" });
   person(looks(4, "cook", { dressC: 0xf0f0ea }), "A jail cook", "One of the two very talented cooks who ran the prisoners' kitchen, feeding 60 to 70 people every day, here at the big stove with the two stainless steel pots of the Wednesday ham hocks and beans (the family's recollection). Their names and looks are not put in.", { pos: J(22.75, 19.35, 0.15), h: ry - Math.PI / 2, kind: "knead" });
   person(looks(5, "cook", { dressC: 0xe8ecf0 }), "A jail cook", "The other of the two cooks of the prisoners' kitchen (the family's recollection), at the work table. Their names and looks are not put in.", { pos: J(24.5, 20.6, 0.15), h: ry - Math.PI / 2, kind: "knead" });
@@ -54596,7 +54743,7 @@ function placePeople() { const F = JF, J = (X, Z, y) => wl(F, X, Z, y), ry = F.r
   person(looks(151, "woman", { dressC: 0x8a9aaa }), null, null, { pos: J(22.6, 23.95, 3.6 + 0.06), h: ry, kind: "sit" });
   person(looks(162, "woman", { dressC: 0xa8b8c8 }), "A visitor", "On the visitors' side of the visiting room, talking to a prisoner through the mesh. Visitors came in from the jail yard by the door in the back wall at the west corner; prisoners came straight in from the jail (the family's recollection). The counter and mesh are typical, not described.", { pos: J(11.4, 6.9, F1 + 0.02), h: ry - Math.PI / 2, kind: "sit" });
   person(looks(163, "inmate"), null, null, { pos: J(9.55, 6.9, F1 + 0.02), h: ry + Math.PI / 2, kind: "sit" });
-  person(looks(3, "deputy"), "A deputy", "A sheriff's deputy in a khaki uniform (typical; the county's uniforms of 1964 were not looked up).", { pos: J(6.6, 4.0, F1), h: ry + 0.4, kind: "talk" });
+  person(looks(3, "deputy"), "A deputy", "A sheriff's deputy in a light blue uniform shirt with a shoulder patch, as in the family's photograph of the office (the trousers and cap are guessed).", { pos: J(6.6, 4.0, F1), h: ry + 0.4, kind: "talk" });
   person(looks(170, "man"), "A trustee on his stump", "One of the \"regulars\" (the family's recollection): good workers when sober, but out on the street they would often get drunk and land in the county jail for a few days, and at least three of them had a thick stack of booking cards from all their visits. As trustees they did odd jobs about the jail, and this one often sat on the stump next to the garage, just west of its front corner, where the ground falls away behind (the family's recollection and photograph). Who he was is not put in; his looks are typical.", { pos: J(PH.X1 + 0.9, PH.Z0 - 0.3, PH.GF), h: ry + Math.PI, kind: "sit" });
   for (const [i, c] of CELLS.entries()) { if (PEOPLE.length > 16 || hash(i, 41) > 0.38) continue; if (c.era === 1904 && c.k === 1 && c.side > 0) continue; const sit = hash(i, 42) < 0.6, women = false, L = women ? looks(150 + i, "woman", { dressC: 0x8a9aaa }) : looks(100 + i, "inmate"); let x = c.x, z = c.z, h;
     if (c.era === 1869) { if (sit) { x = c.x - 0.6; h = Math.PI / 2; } else h = c.sg > 0 ? Math.PI : 0; } else { if (sit) { z = c.z + 0.45; h = Math.PI; } else h = c.side > 0 ? Math.PI / 2 : -Math.PI / 2; }
@@ -54728,11 +54875,11 @@ const INFO = [], infoTex = tex(64, 64, (g, w, h) => { g.fillStyle = "#1e3a5a"; g
 function info(pos, title, text) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: infoTex, depthTest: true })); sp.scale.setScalar(0.28); sp.position.copy(pos); scene.add(sp); INFO.push({ pos, title, text, sp }); }
 const JP = (X, Z, y) => toWorld(JF, X, y, Z), GP = (x, z, dy = 1.8) => V3(x, ground(x, z) + dy, z);
 info(JP(11.5, -4.5, 1.8), "The Madison County Sheriff's House and Jail, 1869-1982", "Built 1869-71 to the design of Alonzo Keller; listed on the National Register of Historic Places in 1980 (no. 80001394), the year after the county moved its prisoners out; torn down in 1982. The sheriff's house in front is Second Empire: brick, two storeys and a mansard roof (the Sanborn map counts it as 2 1/2), six dormers, a bracketed cornice, tin roofs, a front porch with an upper porch and its iron bannister (all from E. W. Bowles's history of 1960). Its outline, 46 ft along Main Street and about 31 ft deep, and the jail's outline behind it are traced off Sanborn sheet 4 (1930, corrected to 1947). In 1964 the house and the jail were painted white, with the iron picket fence of the old view along the street and no trees in front (the family's recollection). The front follows photographs of the 1960s and 70s (the family's, and one published later): five bays, two windows each side of the door below and five above, the middle one over the portico taller; two dormers on the front; a portico of paired columns with a flat top and no railing (the history's upper porch, if still there, was not reached from inside, the family thinks, so the window over it is not a door); concrete steps between sloping cheek walls, a white urn on a pedestal each side; the iron fence with two great cast-iron gateposts topped by balls at the walk; and beside the steps the sign MADISON COUNTY JAIL, OFFICE IN REAR, and the sheriff's name (left off here: no names of people of the 1960s are used in this version). The published photograph's caption names the architect as Charles Spillman (the 1960 history as Alonzo Keller), and says a tunnel for taking prisoners to and from the courthouse was added when the courthouse of 1915 was built (not shown). How far the house stood back from the street is taken from the maps; the photographs suggest a shorter front yard.");
-info(JP(6.85, 2.0, F1 + 1.9), "The sheriff's house, inside", "The ground floor follows the family's own marked-up plan of 1964, drawn over Sanborn sheet 4: the hall down the middle with the stair forward in it and the front door at its foot; the family's side to the east (the living room in front, the kitchen behind, with its side door and steps); the office side to the west (the raised office area in front, the booking area across the middle, the visiting room behind); a door from the front of the hall up into the raised office, but none into the booking area; and at the back of the hall, behind the stair, a door that was never opened, with a one-way mirror in it looking into the prisoners' side. There was no door from the hall into the jail: the prisoners' side of the visiting room was the only way in. Wall positions are scaled off the sketch, so good to a foot or so. Upstairs (the family's description), the hall had a door into each of four rooms and the rooms had none between them: at the front, the master bedroom on the west side with the bed against its north wall, and the two sons' room on the east with twin beds against the east wall; at the back, the bathroom on the west with the tub along its south side, and the guest bedroom on the east. The 1960 history puts the bathroom of 1906 upstairs in the \"south-west\" corner, which may be the same room counted by the true compass. The third storey under the mansard was left unfinished until about 1893. From the family's recollection: the stair to the basement ran under this stair, and the stair to the third-floor rooms over it. The furniture other than the beds and the tub is typical, not known.");
+info(JP(6.85, 2.0, F1 + 1.9), "The sheriff's house, inside", "The ground floor follows the family's own marked-up plan of 1964, drawn over Sanborn sheet 4: the hall down the middle with the stair forward in it and the front door at its foot; the family's side to the east (the living room in front, the kitchen behind, with its side door and steps); the office side to the west (the raised office area in front, the booking area across the middle, the visiting room behind); a door from the front of the hall up into the raised office, but none into the booking area; and at the back of the hall, behind the stair, a door that was never opened, with a one-way mirror in it looking into the prisoners' side. There was no door from the hall into the jail: the prisoners' side of the visiting room was the only way in. Wall positions are scaled off the sketch, so good to a foot or so. Upstairs (the family's description), the hall had a door into each of four rooms and the rooms had none between them: at the front, the master bedroom on the west side with the bed against its north wall, and the two sons' room on the east with twin beds against the east wall; at the back, the bathroom on the west with the tub along its south side, and on the east a small guest room or store room. The sons' room ran deeper than the master bedroom (the family): their photographs of its east wall show, from the front, a bed, a window, a radiator, the second bed, a second window with radio sets under it, then a desk, with car-and-aeroplane wallpaper throughout. The 1960 history puts the bathroom of 1906 upstairs in the \"south-west\" corner, which may be the same room counted by the true compass. The third storey under the mansard was left unfinished until about 1893. From the family's recollection: the stair to the basement ran under this stair, and the stair to the third-floor rooms over it. The furniture other than the beds and the tub is typical, not known.");
 info(JP(2.8, 2.6, F1 + 1.9), "The living room", "The family's living room in 1964, the front room on the east side, with doors from the hall and from the kitchen (the family's plan). The sofa, the television, the chairs and the lamp are typical of 1964 and placed by guess.");
 info(JP(3.2, 7.4, F1 + 1.9), "The kitchen and the peephole", "This was the kitchen in 1964, the room with the original peephole into the \"bullpen\" of the jail, and the stove stood just under it (the family's recollection and plan), with a side door and steps out to the east. Bowles's history of 1960 speaks of \"two half-inch funnel-shaped peep holes\" bored through the back wall, one from the kitchen and one from the jailer's office. The refrigerator, sink, cupboard and table are typical of 1964 and placed by guess.");
 info(JP(11.6, 6.0, F1 + 1.9), "The visiting room", "From the family's recollection and plan: once the jail's booking room and main entry; by 1964 the visiting room, split down the middle. The visitors' side on the west came in from the jail yard by a door in the back wall at the west corner, where trustees might be hanging about; the prisoners' side on the east held the only door into the jail, and a one-way mirror in a never-opened door from the back of the hall looked into it; both sides opened onto the booking area in front. The counter and mesh between the two sides, the stools, and the exact door places are guesses. The second peephole in the back wall here follows Bowles's history.");
-info(JP(10.6, 3.9, F1 + 1.9), "The booking area and the raised office", "Once the living room (the family's recollection). In 1964 the booking area ran across the middle of the west side, and the raised office area filled the front, two steps up from the booking area, with its own door from the front of the hall (the family's plan). There was no door from the hall into the booking area, and no outside door on this side but the one at the north corner. From the family's description: no desk, but an eye-height barrier along the office's north edge, with a shoulder-height opening at its west end (desk height from inside); along the barrier, on the office side, a desk-height strip for the officers, the radio set in its middle for talking to the county deputies and the \"night-riders\"; and a typewriter on a wheeled stand for the sergeant. The exact heights, the radio set's look and the other fittings are guesses.");
+info(JP(10.6, 3.9, F1 + 1.9), "The booking area and the raised office", "Once the living room (the family's recollection). In 1964 the booking area ran across the middle of the west side, and the raised office area filled the front, two steps up from the booking area, with its own door from the front of the hall (the family's plan). There was no door from the hall into the booking area, and no outside door on this side but the one at the north corner. From the family's description: no desk, but an eye-height barrier along the office's north edge, with a shoulder-height opening at its west end (desk height from inside); along the barrier, on the office side, a desk-height strip for the officers, with the radio for talking to the county deputies and the \"night-riders\"; and a typewriter on a wheeled stand for the sergeant. The family's photographs, taken from the hall door looking toward the dispatcher's seat, add the rest: deep red walls; the strip a white-topped counter, crates and papers under it; the dispatcher's wooden chair at its west end by the window, the roller shade two-thirds down, a black loudspeaker each side and a framed glass panel over the counter's end; the radio, a light grey console, up on a black stand beside him, with a desk microphone, a gooseneck lamp and a grey telephone along the counter; the grey typewriter on its two-leaved stand at his elbow; clipboards, ledgers and a wall telephone in the front corner, a chrome chair and a padded one against the front wall. The barrier's heights, the window's exact place and the smaller things are judged from the photographs.");
 info(JP(-1.9, 10.5, 1.8), "The dog yard", "The yard for the family's German Shepherd, fenced off east of the kitchen, between the house and the jail (the family's plan). The wire fence, its gate on the side walk, and the doghouse are guesses.");
 info(JP(6.3, 1.2, B0 + 1.9), "The basement under the house", "From the family's recollection and marked-up plan: two-foot stone walls, and perhaps not a very finished floor. The hall runs down the middle between stone walls, with the stair coming down under the main stair; near the front a doorway on each side. On the west, the kitchen store room, with a door near the back of the west wall out to steps up into the yard; on the east, the tool storage. At the back of the hall an opening through the foundation leads into the jail's basement. The shelves, canned goods, bins, workbench, tools and the lights are guesses, and so are the exact places of the doorways.");
 info(JP(11.0, 4.5, B0 + 1.9), "The kitchen store room", "The kitchen store room (the family's plan), under the booking area and visiting room, with the outside door at the back of its west wall. What was kept here (shelves of jars and cans, a potato bin, sacks of flour and sugar) is typical of the time and placed by guess.");
@@ -54754,12 +54901,14 @@ info(JP(17.6, 14.0, 1.8), "The parking place", "Between the jail and the kitchen
 info(JP(17.0, 3.0, 1.8), "The jail-yard gate", "Across the drive beside the house, a tall iron fence with spear points, and under its top rail a white pipe gate for cars and a narrow one for people at the side walk; in front, the sign MADISON COUNTY JAIL, with OFFICE and an arrow pointing to the house (the family's photograph from Main Street). Its place along the drive, just behind the house's ground-floor window, and the heights are judged from the photograph; the people's gate is left ajar here so you can walk into the jail yard.");
 info(JP(29.0, 20.5, 2.0), "The basketball hoop", "Behind the kitchen and the women's jail lay an empty lot, and the family had a basketball hoop on the west side of the kitchen building for recreation (the family's recollection). The pole, the backboard and the worn patch of ground are typical, placed by guess.");
 if (COURT.F) { const C = COURT, P = (x, y, z) => toWorld(C.F, x, y, z);
-  info(P(0, 2.4, 6.5), "The Madison County Courthouse", "Built 1913-15, and standing today. The front follows a photograph of it: a raised ground storey of plain stone with the door in a projecting centre pavilion; above that, two storeys behind giant Corinthian columns (pairs in the wings, two in the pavilion); an entablature with MADISON COUNTY COURTHOUSE in the frieze; an attic over it. The plan follows Sanborn sheet 3 (1930): fireproof construction, outer walls of cut stone, inner walls of brick and tile, steam heat and electric light; county offices on the 1st floor and court rooms on the 2nd and 3rd; a light court in the middle under a metal skylight of wired glass, with elevators beside it. The outline is today's. The sides and back, the stair, the carving (much simplified) and all the rooms' fittings are guesses. On a Saturday afternoon the doors were very likely locked; here they stand open so you can go in.");
+  info(P(0, 2.4, 6.5), "The Madison County Courthouse", "Built 1913-15, and standing today. The front follows a photograph of it: a raised ground storey of plain stone with the door in a projecting centre pavilion; above that, two storeys behind giant Corinthian columns (pairs in the wings, two in the pavilion); an entablature with MADISON COUNTY COURTHOUSE in the frieze; an attic over it. The plan follows Sanborn sheet 3 (1930): fireproof construction, outer walls of cut stone, inner walls of brick and tile, steam heat and electric light; county offices on the 1st floor and court rooms on the 2nd and 3rd; a light court in the middle under a metal skylight of wired glass, with elevators beside it. A written description the family supplied adds a door in the middle of each of the four sides, with halls from them to the light court, and the stairs off the side halls. The outline is today's. The sides and back, the stairs' form, the carving (much simplified) and all the rooms' fittings are guesses. On a Saturday afternoon the doors were very likely locked; here they stand open so you can go in.");
   info(P(0, C.L1 + 2.2, -20.0), "The light court", "The middle of the building, open from the 1st floor to the skylight, with balustraded halls round it on the 2nd and 3rd floors. The Sanborn shows the skylight (metal, wired glass) over this court and three elevators beside it, two on the Purcell Street side and one on the other. The marble, the pattern in the floor and the balustrades are typical, not traced.");
   info(P(-C.NS * 8.0, C.L1 + 2.0, -34.6), "The sheriff's offices", "The sheriff's offices in the courthouse, in the back corner of the 1st floor on the St. Louis Street side (the family's mark on Sanborn sheet 3). Inside, everything is typical and placed by guess: a counter for the public, the deputies' desks with typewriters, file cabinets, a gun cabinet, a county map, and the sheriff's own office in the corner with the flags of the United States and Illinois. The jail office in the sheriff's house, with its radio set, was where the night's work was done.");
-  info(P(C.NS * 10.1, C.L2 + 2.4, -6.0), "The circuit court room", "The Sanborn puts the court rooms on the 2nd and 3rd floors. Here the main court room fills the front corner on the Purcell Street side, two storeys high, with a smaller court room across the front hall and a law library above that. Which court sat where, and how the rooms were fitted, are typical guesses: the bench against the back wall between the flags, the witness stand, the jury box, counsel tables, the bar and the benches for the public.");
+  info(P(C.NS * 10.1, C.L2 + 2.4, -6.0), "The court rooms", "The Sanborn puts the court rooms on the 2nd and 3rd floors. A written description the family supplied adds that the 2nd floor held the county board, the county clerk, committee rooms, the county court room, a jury room and the probate court room, and that the 3rd floor was the main court floor, with judges' chambers round it; the family thinks no court room was two storeys high. So here each front corner of both upper floors holds a one-storey court room: the county court (this one) and the probate court on the 2nd floor, two circuit court rooms above them on the 3rd. Which court sat where, and how the rooms were fitted, are typical guesses: the bench against the back wall between the flags, the witness stand, the jury box, counsel tables, the bar and the benches for the public.");
   info(P(0, C.L1 + 2.2, -6.0), "The county offices", "\"Co. offices 1st\" (Sanborn sheet 3): the 1st floor held the county's offices, the clerk, treasurer, recorder and the rest. Which office was in which room is not known, so the doors carry no names here, except the sheriff's.");
-  info(P(0, C.L2 + 1.0, -36.0), "The stair", "A switchback stair behind the light court. Where the courthouse's stairs really are is not on the Sanborn sheet; this one is a guess."); }
+  for (const s of [-1, 1]) info(P(s * 9.15, C.L1 + 2.6, -24.0), "A side door and stair", "Each of the four sides had a door in its middle, the halls from them meeting at the light court (a written description the family supplied). The stairs and elevators were off the side halls beside the court; the family's guess, followed here, is that the stairs rose from just inside the side doors. Their form, a switchback walled off the hall with a half landing, is a guess; the Sanborn sheet does not show them.");
+  info(P(C.NS * 9.5, -2.4 + 2.2, -6.0), "The basement and the steam room", "The courthouse has a basement (the written description the family supplied; today it holds the law library and document storage). How it was used in 1964 is not known, so here it is typical: a hall down the middle and one across, reached by the side stairs, store rooms of steel shelving for old records, and in the front corner on the Purcell Street side, the one nearest the county power house behind the jail across Main Street, a steam room where the mains from the power house came in, with a header, valves and gauges. The closed steel door in the front foundation wall is where a tunnel from the power house would arrive; the family may add that tunnel later.");
+  info(P(0, C.L1 + 2.2, -42.0), "The back door", "The door in the middle of the back, one of the four (the written description the family supplied); its hall runs straight to the light court. The steps and hood are typical."); }
 if (WILDEY.F) info(toWorld(WILDEY.F, 2, 2.0, 5), "The Wildey Theatre", "Built in 1909 by the Odd Fellows as an opera house and theatre (the Sanborn of 1930 shows it here), a movie theatre by the 1960s. The marquee is typical; what was showing in July 1964 was not looked up.");
 info(GP(-213, 17), "Downtown Edwardsville", "Main Street (Route 159) and Vandalia Street. Each building stands on its true outline where today's map and the 1954 map agree, or the Sanborn map of 1930-47 shows it; buildings put up downtown since 1964 are left out where known (the county administration building and the sheriff's office among them), and the stores, the interurban's waiting room and the county power house that the administration building replaced, beside the jail, are put back from the Sanborn map. The storefronts and the signs on them are typical of a county seat of 1964, not the real shops of that summer.");
 info(GP(-990, 215), "The high school", "The 1954 map marks the high school here, west of downtown on St. Louis Street (today's Lincoln Middle School building).");
@@ -54785,10 +54934,12 @@ const PLACES = [
   ["The living room", () => JP(4.9, 4.3, F1), JRY + 0.75],
   ["Upstairs: the master bedroom", () => JP(12.8, 1.2, F2), JRY + Math.PI - 0.75],
   ["Upstairs: the boys' room", () => JP(5.0, 1.0, F2), JRY + Math.PI / 2 + 0.55],
+  ["Upstairs: the boys' room, the desk end", () => JP(4.9, 3.3, F2), JRY + Math.PI / 2 - 0.45],
   ["Upstairs: the bathroom", () => JP(12.9, 8.5, F2), JRY + Math.PI / 2 - 0.8],
   ["The visiting room", () => JP(13.0, 8.4, F1), JRY + Math.PI / 2 - 0.45],
   ["The back of the hall: the one-way mirror",() => JP(5.85, 6.6, F1), JRY - Math.PI / 2 - 0.55],
   ["The booking area and the raised office", () => JP(12.9, 4.55, F1), JRY + 0.75],
+  ["The jail office from the hall door", () => JP(8.4, 1.0, F1 + 0.45), JRY - Math.PI / 2 - 0.3],
   ["The dog yard", () => JP(-1.1, 5.0, 0), JRY + Math.PI - 0.3],
   ["The jail yard: the parking place and the prisoners' kitchen", () => JP(16.0, 9.0, 0), JRY + Math.PI + 0.4],
   ["The basketball hoop", () => JP(35.0, 15.5, 0), JRY + Math.PI / 2 + 0.5],
@@ -54822,7 +54973,10 @@ const PLACES = [
   ["The courthouse", () => COURT.F ? toWorld(COURT.F, 0, 0, 22) : GP(-384, -100, 0), COURT.F ? COURT.F.ry : 0, 0.22],
   ["The courthouse: the light court", () => COURT.F ? toWorld(COURT.F, 0, COURT.L1, -16.2) : GP(-384, -100, 0), COURT.F ? COURT.F.ry : 0, 0.3],
   ["The courthouse: the sheriff's offices", () => COURT.F ? toWorld(COURT.F, -COURT.NS * 4.8, COURT.L1, -34.3) : GP(-384, -100, 0), COURT.F ? COURT.F.ry + COURT.NS * 0.75 : 0, -0.1],
-  ["The courthouse: the circuit court room", () => COURT.F ? toWorld(COURT.F, COURT.NS * 10.1, COURT.L2, -1.0) : GP(-384, -100, 0), COURT.F ? COURT.F.ry : 0, 0.05],
+  ["The courthouse: the circuit court room", () => COURT.F ? toWorld(COURT.F, COURT.NS * 10.1, COURT.L3, -1.0) : GP(-384, -100, 0), COURT.F ? COURT.F.ry : 0, 0.05],
+  ["The courthouse: a side door and its stair", () => COURT.F ? toWorld(COURT.F, COURT.NS * 13.0, COURT.L1, -23.4) : GP(-384, -100, 0), COURT.F ? COURT.F.ry + COURT.NS * Math.PI / 2 - COURT.NS * 0.75 : 0, 0.12],
+  ["The courthouse: the basement steam room", () => COURT.F ? toWorld(COURT.F, COURT.NS * 6.0, -2.4, -20.0) : GP(-384, -100, 0), COURT.F ? COURT.F.ry + Math.PI + 0.5 : 0, 0.0],
+  ["The courthouse from the side", () => COURT.F ? toWorld(COURT.F, COURT.NS * 32.0, 0, -24.0) : GP(-384, -100, 0), COURT.F ? COURT.F.ry + COURT.NS * Math.PI / 2 : 0, 0.15],
   ["The courthouse: the halls round the light court", () => COURT.F ? toWorld(COURT.F, 6.2, COURT.L3, -16.4) : GP(-384, -100, 0), COURT.F ? COURT.F.ry + 0.35 : 0, -0.25],
   ["Main and Vandalia", () => GP(-210, 20, 0), 0.705],
   ["The Wildey Theatre", () => WILDEY.F ? toWorld(WILDEY.F, 0, 0, 14) : GP(-470, -300, 0), WILDEY.F ? WILDEY.F.ry : 0],
@@ -54885,6 +55039,7 @@ renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.1), vr
   rig.position.set(ME.x, ME.y, ME.z); rig.rotation.set(0, vr ? vrYaw : 0, 0); if (!vr) { camera.position.set(0, 1.6, 0); camera.rotation.set(pitch, yaw, 0, "YXZ"); }
   sunL.position.set(ME.x + sd.x * 250, ME.y + Math.max(sd.y, 0.05) * 250, ME.z + sd.z * 250); sunL.target.position.set(ME.x, ME.y, ME.z); sky.position.copy(rig.position);
   if (PH.HOLE) { const dx = ME.x - JO[0], dz = ME.z - JO[1], X = dx * JUX + dz * JUZ, Z = -dx * JUZ + dz * JUX; PH.HOLE.visible = X > -8 && X < 28 && Z > 54 && Z < 85 && ME.y - JY < PH.GF - 1.5; }
+  if (COURT.HOLE) { const v = COURT.V.set(ME.x, ME.y, ME.z).applyMatrix4(COURT.INV); COURT.HOLE.visible = Math.abs(v.x) < COURT.W - 0.3 && v.z < -0.3 && v.z > -COURT.D + 0.3 && v.y < 17; }
   updateGround(); if (Math.hypot(ME.x - treeC[0], ME.z - treeC[1]) > TREE_R * 0.2) fillTrees();
   updateCars(dt); updateTrain(dt);
   for (const p of PEOPLE) { const [x, y, z, h] = pathPos(p, TIME + p.t0); p.at = [x, y, z]; if (Math.hypot(x - ME.x, z - ME.z) > 200) { crowd.hide(p.i); continue; } crowd.set(p.i, x, y, z, h, p.kind, TIME + p.t0, p.kind === "walk" ? 1 : 0); }
