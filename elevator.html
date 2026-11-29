@@ -126,7 +126,7 @@
     <tr><td>Drag, wheel</td><td>look around / orbit, zoom</td></tr>
     <tr><td>R</td><td>release a payload and plot where it goes</td></tr>
     <tr><td>T</td><td>Clarke's Taprobane (island moved onto the equator) or real geography</td></tr>
-    <tr><td>B, L, H</td><td>radiation belts, labels, this help</td></tr>
+    <tr><td>B, L, P, H</td><td>radiation belts, labels, hide/show panels, this help</td></tr>
   </table>
   <h2 style="margin:12px 0 6px;color:var(--gold);font-size:16px">In VR</h2>
   <table>
@@ -353,8 +353,8 @@ const earthMat = new THREE.ShaderMaterial({
       float cr = dot(q, q) - R * R;
       if (b < 0.0 && b * b - cr > 0.0) return vec2(1e9);
       float c = dot(q, q) - RA * RA; float t1 = -b + sqrt(max(b * b - c, 0.0));
-      float ds = t1 / float(NL); vec2 od = vec2(0.0);
-      for (int i = 0; i < NL; i++){ vec3 s = q + sunE * (ds * (float(i) + 0.5)); float h = length(s) - R; od += exp(-vec2(h / HR, h / HM)) * ds; }
+      float ds = t1 / float(SUN_N); vec2 od = vec2(0.0);
+      for (int i = 0; i < SUN_N; i++){ vec3 s = q + sunE * (ds * (float(i) + 0.5)); float h = length(s) - R; od += exp(-vec2(h / HR, h / HM)) * ds; }
       return od;
     }
     void main(){
@@ -368,7 +368,7 @@ const earthMat = new THREE.ShaderMaterial({
       float sA = sqrt(dA); float t0 = max(0.0, -b - sA), t1 = -b + sA;
       if (t1 <= 0.0) discard;
       if (tHit > 0.0) t1 = tHit;
-      const int N = NS; float ds = (t1 - t0) / float(N);
+      const int N = ATM_N; float ds = (t1 - t0) / float(N);
       vec3 sumR = vec3(0.0), sumM = vec3(0.0); vec2 odC = vec2(0.0);
       for (int i = 0; i < N; i++){
         vec3 q = camE + d * (t0 + ds * (float(i) + 0.5));
@@ -413,7 +413,7 @@ const earthMat = new THREE.ShaderMaterial({
       col = pow(col, vec3(1.0 / 2.2));
       gl_FragColor = vec4(col, alpha);
     }`,
-  defines: { NS: 12, NL: 4 },
+  defines: { ATM_N: 12, SUN_N: 4 },
   side: THREE.BackSide, depthWrite: true, transparent: false,
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
 });
@@ -904,8 +904,15 @@ function buildStopList() {
   }
 }
 function setView(v) {
+  if (v === 'overview' && state.view !== 'overview') {
+    // start on the sunlit side, a little off the Sun line so the day/night edge shows
+    const sE = sunDir(state.t).applyAxisAngle(new THREE.Vector3(0, 1, 0), -gmst(state.t));
+    const c = state.cam.overview; c.yaw = Math.atan2(sE.x, sE.z) + 0.55; c.pitch = 0.22; c.dist = 7.5e7;
+  }
   state.view = v; $('bView').textContent = 'View: ' + v;
 }
+let panelsOn = true;
+function togglePanels() { panelsOn = !panelsOn; for (const id of ['hud', 'stops', 'info']) $(id).style.visibility = panelsOn ? '' : 'hidden'; }
 const VIEWS = ['cabin', 'outside', 'overview'];
 $('bUp').onclick = () => { state.travel = null; state.dir = 1; if (state.tripStart === null) state.tripStart = state.t; };
 $('bDown').onclick = () => { state.travel = null; state.dir = -1; };
@@ -940,6 +947,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'b') $('bBelts').onclick();
   else if (k === 'l') $('bLabels').onclick();
   else if (k === 'h' || k === '?') $('bHelp').onclick();
+  else if (k === 'p') togglePanels();
   else { const code = e.code.match(/^Digit(\d)$/); if (code) { const st = stops().find(s => s.key === code[1]); if (st) travelTo(st.alt, e.shiftKey); } }
 });
 // mouse / touch look
@@ -979,8 +987,8 @@ for (let i = 0; i < 2; i++) {
   const body = box(0.03, 0.03, 0.12, M.dark); body.position.z = 0.03; grip.add(body);
   grip.addEventListener('connected', (e) => { if (e.data.handedness === 'left') grip.add(wrist.m); });
 }
-renderer.xr.addEventListener('sessionstart', () => { earthMat.defines.NS = 8; earthMat.defines.NL = 3; earthMat.needsUpdate = true; setView('cabin'); });
-renderer.xr.addEventListener('sessionend', () => { earthMat.defines.NS = 12; earthMat.defines.NL = 4; earthMat.needsUpdate = true; });
+renderer.xr.addEventListener('sessionstart', () => { earthMat.defines.ATM_N = 8; earthMat.defines.SUN_N = 3; earthMat.needsUpdate = true; setView('cabin'); });
+renderer.xr.addEventListener('sessionend', () => { earthMat.defines.ATM_N = 12; earthMat.defines.SUN_N = 4; earthMat.needsUpdate = true; });
 async function enterVR() {
   if (!navigator.xr) return;
   try {
@@ -1061,7 +1069,7 @@ function placeRig() {
     const minP = Math.asin(Math.max(-1, Math.min(1, (baseAlt() + 6 - state.alt) / c.dist)));
     if (Math.asin(dir.y) < minP) { const p = minP; dir.set(Math.cos(p) * Math.sin(c.yaw), Math.sin(p), Math.cos(p) * Math.cos(c.yaw)); }
   } else {
-    target = earth.localToWorld(onCable(Math.min(state.topAlt, 1.2e8) * 0.32)); frameQ = earth.quaternion; up = new THREE.Vector3(0, 1, 0);
+    target = earth.localToWorld(onCable(Math.min(state.topAlt, 1.2e8) * 0.12)); frameQ = earth.quaternion; up = new THREE.Vector3(0, 1, 0);
   }
   const eye = dir.applyQuaternion(frameQ).multiplyScalar(c.dist).add(target);
   if (!inVR) {
