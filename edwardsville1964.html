@@ -54022,13 +54022,15 @@ function buildJail() { const F = JF;
     // 1964 (the family's recollection): the front half of the ground floor (the one-storey part) the kitchen for the prisoners, run by two
     // cooks feeding some 60 to 70 people a day, with a large stove on the east wall; the back half and the upstairs the women's jail. The
     // family never went into the women's jail, so its rooms here are imagined: a matron's day room with the stair, three cells upstairs.
-    { const KF = 0.15, KC = 3.45, UF = 3.6, UC = 6.5, BR = 0xf0e0d6, KW = 0xe2e8d6, WJ = 0xe8e2d2, xe = kx0 + T / 2, xw = kx1 - T / 2, zs = kz0 + T / 2, zn = kz1 - T / 2;
+    { const KF = 0.15, KC = 3.45, UF = 3.6, UC = 6.5, BR = 0xece8dc, KW = 0xe2e8d6, WJ = 0xe8e2d2, xe = kx0 + T / 2, xw = kx1 - T / 2, zs = kz0 + T / 2, zn = kz1 - T / 2;
       const ix0 = kx0 + T, ix1 = kx1 - T, iz0 = kz0 + T, iz1 = kz1 - T, kb = km - T / 2, wb = km + T / 2, HOLE = [24.65, 23.5, 25.55, 27.5];
-      const kDoor = op("z", zs, 22.3, 0.95, KF, 2.1, { door: true, out: -1 }), wDoor = op("x", xe, 27.3, 0.95, KF, 2.1, { door: true, out: -1 }), iDoor = op("z", km, 21.9, 0.9, KF, 2.1, { door: true, int: true });
-      const kWin = [op("z", zs, 24.5, 0.9, 1.0, 1.4, { out: -1 }), op("x", xw, 18.6, 0.9, 1.0, 1.4), op("x", xw, 21.6, 0.9, 1.0, 1.4), op("x", xe, 17.9, 0.8, 1.1, 1.3, { out: -1 })];
+      // both outside doors are on the side facing the jail (the family's photographs and recollection), the kitchen's at the front end of
+      // that wall, so the stove can stay on it
+      const kDoor = op("x", xe, 17.85, 0.9, KF, 2.1, { door: true, out: -1 }), wDoor = op("x", xe, 27.3, 0.95, KF, 2.1, { door: true, out: -1 }), iDoor = op("z", km, 21.9, 0.9, KF, 2.1, { door: true, int: true });
+      const kWin = [op("z", zs, 22.3, 0.9, 1.0, 1.4, { out: -1 }), op("z", zs, 24.5, 0.9, 1.0, 1.4, { out: -1 }), op("x", xw, 18.6, 0.9, 1.0, 1.4), op("x", xw, 21.6, 0.9, 1.0, 1.4)];
       const wWin = [op("x", xe, 24.6, 0.8, 1.2, 1.2, { out: -1, in: -1, base: 0 }), op("z", zn, 22.6, 0.8, 1.2, 1.2, { base: 0 }), op("z", zn, 24.2, 0.7, UF + 1.0, 1.2, { base: 0 }), op("x", xw, 25.6, 0.7, UF + 1.0, 1.2, { base: 0 }),
         ...[24.1, 25.8, 27.5].map(c => op("x", xe, c, 0.6, UF + 1.1, 1.1, { out: -1, in: -1, base: 0 }))];
-      const W = (ax, az, bx, bz, y0, y1, inP, inCol, inMat = MAT.plaster) => inP ? wallLine(F, ax, az, bx, bz, y0, y1, T, inMat, inCol, MAT.brick, BR, true, false) : wallLine(F, ax, az, bx, bz, y0, y1, T, MAT.brick, BR, inMat, inCol, true, false);
+      const W = (ax, az, bx, bz, y0, y1, inP, inCol, inMat = MAT.plaster) => inP ? wallLine(F, ax, az, bx, bz, y0, y1, T, inMat, inCol, MAT.wbrick, BR, true, false) : wallLine(F, ax, az, bx, bz, y0, y1, T, MAT.wbrick, BR, inMat, inCol, true, false);
       W(kx0, zs, kx1, zs, -0.15, 3.75, true, KW); W(kx0, zn, kx1, zn, -0.15, 6.8, false, WJ);
       W(xe, iz0, xe, wb, -0.15, 3.75, true, KW); W(xe, wb, xe, iz1, -0.15, 6.8, true, WJ); W(xw, iz0, xw, wb, -0.15, 3.75, false, KW); W(xw, wb, xw, iz1, -0.15, 6.8, false, WJ);
       wallLine(F, ix0, km, ix1, km, -0.15, 3.75, T, MAT.plaster, WJ, MAT.plaster, KW, true, false); W(kx0, km, kx1, km, 3.75, 6.8, true, WJ);
@@ -54037,7 +54039,18 @@ function buildJail() { const F = JF;
       box(F, MAT.plain, iDoor.c, KF + 1.03, km, 0.86, 2.06, 0.05, 0x6a5a48); box(F, MAT.steel, iDoor.c + 0.3, KF + 1.0, km - 0.04, 0.08, 0.16, 0.04, 0x50585a); wallSeg(F, iDoor.c - 0.45, km, iDoor.c + 0.45, km, KF - 0.6, KF + 2.1);
       // floors, the stoops at the two doors, ceilings, the upper floor with the stairwell
       slab(F, MAT.lino, 0xb0a890, ix0, iz0, ix1, kb, KF, 0.3); floorRect(F, ix0, iz0, ix1, kb, KF); slab(F, MAT.conc, 0xb8b2a2, ix0, wb, ix1, iz1, KF, 0.3); floorRect(F, ix0, wb, ix1, iz1, KF);
-      box(F, MAT.stone, kDoor.c, KF - 0.05, zs, 0.95, 0.1, T, 0xc8c0b0); box(F, MAT.conc, kDoor.c, KF / 2, kz0 - 0.45, 1.5, KF, 0.9, 0xc4bcac); floorRect(F, kDoor.c - 0.75, kz0 - 0.9, kDoor.c + 0.75, iz0 + 0.02, KF);
+      box(F, MAT.stone, xe, KF - 0.05, kDoor.c, T, 0.1, 0.9, 0xc8c0b0); box(F, MAT.conc, kx0 - 0.45, KF / 2, kDoor.c + 0.05, 0.9, KF, 1.4, 0xc4bcac); floorRect(F, kx0 - 0.9, kDoor.c - 0.65, ix0 + 0.02, kDoor.c + 0.75, KF);
+      // the awning over the parking place (the family's photographs): a flat tin roof sloping toward the jail, on white pipe posts along
+      // its jail side, fixed to the kitchen building's wall where it reaches it and on posts on that side too in front of the building.
+      // Its length and height are judged from the photographs
+      { const ax0 = 16.3, ax1 = kx0, az0 = 10.2, az1 = 19.6, yH = 3.05, yL = 2.75, aw = ax1 - ax0, sl = Math.atan2(yH - yL, aw), cx = (ax0 + ax1) / 2;
+        box(F, MAT.tin, cx, (yH + yL) / 2 + 0.04, (az0 + az1) / 2, Math.hypot(aw, yH - yL) + 0.25, 0.05, az1 - az0 + 0.2, 0x8a8c88, 0, 0, sl);
+        box(F, MAT.plain, ax0 - 0.08, yL - 0.06, (az0 + az1) / 2, 0.05, 0.26, az1 - az0 + 0.2, 0xf0eee6);
+        for (const z of [az0 - 0.06, az1 + 0.06]) box(F, MAT.plain, cx, (yH + yL) / 2 - 0.06, z, Math.hypot(aw, yH - yL) + 0.2, 0.22, 0.05, 0xf0eee6, 0, 0, sl);
+        for (let k = 0; k <= 5; k++) { const z = az0 + 0.1 + (az1 - az0 - 0.2) * k / 5; box(F, MAT.plain, cx, (yH + yL) / 2 - 0.08, z, aw, 0.14, 0.07, 0xdcdad2, 0, 0, sl); }
+        const post = (x, z, h) => { cyl(F, MAT.plain, x, h / 2, z, 0.055, 0.055, h, 0xf2f0ea, 10); solidBox(F, x - 0.06, z - 0.06, x + 0.06, z + 0.06, 0, h); };
+        for (const z of [az0 + 0.1, 13.6, 17.0, az1 - 0.1]) post(ax0 + 0.02, z, yL - 0.1); for (const z of [az0 + 0.1, 13.6, kz0 - 0.15]) post(ax1 - 0.1, z, yH - 0.1);
+        cyl(F, MAT.plain, 18.6, yL + 0.02, 14.2, 0.02, 0.02, 0.3, 0x2a2a2a, 6); cyl(F, MAT.plain, 18.6, yL - 0.2, 14.2, 0.04, 0.2, 0.16, 0x3a4a3a, 14); cyl(F, MAT.glow, 18.6, yL - 0.29, 14.2, 0.07, 0.07, 0.04, 0xfff4d8, 10); }
       box(F, MAT.stone, xe, KF - 0.05, wDoor.c, T, 0.1, 0.95, 0xc8c0b0); box(F, MAT.conc, kx0 - 0.45, KF / 2, wDoor.c, 0.9, KF, 1.5, 0xc4bcac); floorRect(F, kx0 - 0.9, wDoor.c - 0.75, ix0 + 0.02, wDoor.c + 0.75, KF);
       box(F, MAT.plaster, (ix0 + ix1) / 2, KC + 0.02, (iz0 + kb) / 2, ix1 - ix0, 0.04, kb - iz0, 0xf2eee4); box(F, MAT.plaster, (ix0 + ix1) / 2, UC + 0.02, (wb + iz1) / 2, ix1 - ix0, 0.04, iz1 - wb, 0xf0ece2);
       slab(F, MAT.plank, 0x9a8462, ix0, wb, ix1, iz1, UF, 0.22, [HOLE]); slab(F, MAT.plaster, 0xf0ece2, ix0, wb, ix1, iz1, UF - 0.22, 0.03, [HOLE]); floorRect(F, ix0, wb, ix1, iz1, UF, { holes: [HOLE] });
@@ -54054,7 +54067,7 @@ function buildJail() { const F = JF;
           cyl(F, MAT.plain, sx + 0.05, py + 0.67, z, 0.03, 0.03, 0.05, 0x2a2a2a, 8); for (const s of [-1, 1]) box(F, MAT.plain, sx + 0.05, py + 0.52, z + s * 0.36, 0.14, 0.04, 0.06, 0xb8bcbc); }
         cyl(F, MAT.plain, sx + 0.1, sy + 0.12, 21.6, 0.16, 0.15, 0.2, 0xa0a4a4, 14); box(F, MAT.plain, 22.0, sy + 0.24, 21.6, 0.5, 0.02, 0.03, 0x6a4a2e);
         box(F, MAT.plain, sx - 0.05, KF + 2.25, sz, 1.0, 0.45, 2.8, 0xa8acac); cyl(F, MAT.plain, 21.5, (KF + 2.45 + KC) / 2, sz, 0.15, 0.15, KC - KF - 2.45, 0x8a8e8e, 12);
-        box(F, MAT.brick, kx0 + 0.6, 4.6, sz, 0.6, 1.8, 0.6, 0xe8c8b8);
+        box(F, MAT.wbrick, kx0 + 0.6, 4.6, sz, 0.6, 1.8, 0.6, 0xece8dc);
         // the work table down the middle, steel-topped; a coffee urn, a stack of trays, pans
         box(F, MAT.plain, 23.7, KF + 0.88, sz, 0.8, 0.04, 3.2, 0xc8ccca); box(F, MAT.plain, 23.7, KF + 0.25, sz, 0.76, 0.03, 3.1, 0x9a9e9e);
         for (const dx of [-0.35, 0.35]) for (const dz of [-1.5, 1.5]) cyl(F, MAT.plain, 23.7 + dx, KF + 0.44, sz + dz, 0.02, 0.02, 0.88, 0x8a8e8e, 6);
@@ -54105,6 +54118,29 @@ function buildJail() { const F = JF;
     box(F, MAT.conc, -1.0, 0.03, 4.5, 1.22, 0.1, 9.0, 0xffffff); box(F, MAT.conc, 14.6, 0.03, 3.7, 1.22, 0.1, 7.4, 0xffffff);
     // (1964: the west walk stops short of the steps down to the basement door; a walk from the porch at the visitors' door out to the yard)
     box(F, MAT.conc, 16.2, 0.03, 10.2, 3.6, 0.1, 1.22, 0xffffff); }
+  // the jail-yard gate (the family's photograph from Main Street, sources/family_photo_jail_gate_from_main.jpg): a tall iron fence with
+  // spear points across the drive from the house's west wall, just behind its ground-floor window; under its top rail a white pipe gate
+  // for cars across the drive and a narrow pipe gate for people at the side walk (left ajar here so you can walk in); in front, the sign
+  // MADISON COUNTY JAIL / OFFICE, its arrow pointing to the house. The exact place along the drive and the heights are judged from it
+  { const gz = 3.8, X0g = HX + 0.02, X1g = 21.0, top = 3.35, tr = 2.45, C = 0x262826, PW = 0xe8eae6, pg0 = 14.27, pg1 = 15.22, vg0 = 15.32, vg1 = 20.62;
+    const spear = (x, y) => put(MAT.bars, new THREE.ConeGeometry(0.03, 0.12, 4), F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, gz)), C);
+    for (const x of [X0g + 0.05, pg0 - 0.05, pg1 + 0.05, (vg0 + vg1) / 2, vg1 + 0.06, X1g]) box(F, MAT.iron, x, top / 2 + 0.1, gz, 0.1, top + 0.2, 0.1, C);
+    for (const y of [tr, top - 0.1]) box(F, MAT.bars, (X0g + X1g) / 2, y, gz, X1g - X0g, 0.05, 0.04, C);
+    for (let x = X0g + 0.12; x < X1g - 0.05; x += 0.13) { const full = x < pg0 - 0.08; box(F, MAT.bars, x, full ? (top + 0.05) / 2 + 0.05 : (tr + top) / 2 + 0.02, gz, 0.022, full ? top - 0.05 : top - tr + 0.05, 0.022, C); spear(x, top + 0.06); }
+    box(F, MAT.bars, (X0g + pg0) / 2, 0.3, gz, pg0 - X0g, 0.04, 0.04, C); wallSeg(F, X0g, gz, pg0, gz, -0.6, top); wallSeg(F, vg0, gz, X1g, gz, -0.6, tr);
+    // the pipe gate for cars, two leaves, shut
+    const pipe = (x, y, z, h) => cyl(F, MAT.plain, x, y, z, 0.022, 0.022, h, PW, 6);
+    for (const [a, b] of [[vg0, (vg0 + vg1) / 2 - 0.02], [(vg0 + vg1) / 2 + 0.02, vg1]]) { for (const y of [0.12, 1.2, 2.32]) box(F, MAT.plain, (a + b) / 2, y, gz, b - a, 0.045, 0.045, PW);
+      const n = Math.round((b - a) / 0.14); for (let i = 0; i <= n; i++) pipe(a + (b - a) * i / n, 1.22, gz, 2.2); }
+    // the gate for people, ajar, swung in toward the yard
+    { const an = 1.15, dx = Math.cos(an), dz = Math.sin(an), W = pg1 - pg0 - 0.04, L = (u, y, su, sy) => box(F, MAT.plain, pg0 + 0.02 + dx * u, y, gz + dz * u, su, sy, 0.045, PW, 0, -an, 0);
+      for (const y of [0.12, 1.1, 2.32]) L(W / 2, y, W, 0.045); for (let i = 0; i <= 6; i++) L(W * i / 6, 1.22, 0.04, 2.2); }
+    // the sign on its own post on the Main Street side
+    { const sx = 20.2, sz = gz - 0.5, tx = tex(512, 256, (g, w, h) => { g.fillStyle = "#f4f2ea"; g.fillRect(0, 0, w, h); g.strokeStyle = "#3a3a3a"; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
+        g.fillStyle = "#2a2e3a"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "bold 38px Arial, sans-serif"; g.fillText("MADISON COUNTY", w / 2, 46); g.fillStyle = "#6a1e1a"; g.font = "bold 92px Arial, sans-serif"; g.fillText("JAIL", w / 2, 122);
+        g.fillStyle = "#2a2e3a"; g.fillRect(30, 172, 400, 52); g.beginPath(); g.moveTo(430, 158); g.lineTo(490, 198); g.lineTo(430, 238); g.fill(); g.fillStyle = "#f4f2ea"; g.font = "bold 40px Arial, sans-serif"; g.fillText("OFFICE", 230, 200); });
+      box(F, MAT.iron, sx, 1.25, sz, 0.08, 2.5, 0.08, C); box(F, MAT.plain, sx, 2.2, sz + 0.02, 1.44, 0.74, 0.03, 0xf4f2ea);
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 })); me.position.copy(toWorld(F, sx, 2.2, sz - 0.005)); me.rotation.y = F.ry + Math.PI; scene.add(me); } }
   // ---- inside, 1964, ground floor (the family's marked-up plan, sources/family_markup_ground_floor.webp). The hall down the middle with
   // the stair forward in it. East (low X): the family's side, the living room in front and the kitchen behind, the range under the
   // peephole, a side door and steps from the kitchen. West (high X): the office side, the raised office area in front, the booking area
@@ -54641,10 +54677,11 @@ info(JP(10.9, 22.6, J1 + 1.9), "The addition of 1904-05", "Built by the Pauly Ja
 info(JP(1.0, 21.7, J1 + 1.9), "The locking lever", "In the Pauly system the cell doors of a row were locked and unlocked together from outside the corridor, by a lever in a steel casing, so the guard never had to reach in among the prisoners. Its exact form here is typical.");
 info(JP(-0.6, 17.0, J1 + 1.9), "The conversation cage", "Where prisoners talked with visitors (1904-05): two close gratings with a space between, so nothing could be handed through. Its place in the little south wing, and the visitors' door from the yard, are guesses.");
 info(JP(3.0, 26.0, J2 + 1.9), "The section once kept for women", "The 1904-05 addition kept women apart from men; here that section is put upstairs on the south side, though where it really was is not recorded. By 1964 the women were held in the women's jail in the building across the yard (the family's recollection), so men are shown here.");
-info(JP(23.4, 16.0, 2.6), "The prisoners' kitchen and the women's jail", "Sanborn sheet 4 shows, north of the jail, a small two-storey brick building marked JAIL with a one-storey KITCHEN. In 1964 (the family's recollection) the kitchen for the prisoners filled the front half of the ground floor, the one-storey part, and the back half and the upstairs were the women's jail. The doors and windows are placed by guess.");
+info(JP(23.4, 16.0, 2.6), "The prisoners' kitchen and the women's jail", "Sanborn sheet 4 shows, north of the jail, a small two-storey brick building marked JAIL with a one-storey KITCHEN. In 1964 (the family's recollection) the kitchen for the prisoners filled the front half of the ground floor, the one-storey part, and the back half and the upstairs were the women's jail. Both outside doors were on the side facing the jail, the kitchen's toward the front of the lot so the stove could stay on that wall (the family's photographs and recollection); their exact places and the windows are placed by guess.");
 info(JP(23.4, 19.2, 0.15 + 2.2), "The prisoners' kitchen", "Two very talented cooks ran the jail kitchen, feeding on the order of 60 to 70 people every day. Every Wednesday was \"ham-hocks and beans\" day, cooked in two giant stainless steel pots on a large stove on the east wall; in the family's opinion you couldn't get more delicious food than that (the family's recollection). The stove, the two pots and the stove's place follow the family; the hood, the work table, the sink, the shelves, the refrigerator and the sacks of dried beans are typical of an institutional kitchen of the time, placed by guess. This is a Saturday, so the pots stand ready for next Wednesday.");
 info(JP(23.0, 26.5, 0.15 + 2.2), "The women's jail", "The back half of the ground floor and the whole upstairs of this building were the women's jail (the family's recollection). No one in the family ever went inside, so everything here is imagined: a matron's day room below with her desk, a table and benches and the stair, and upstairs three cells behind a barred front, each with a cot, a toilet and a basin.");
-info(JP(17.6, 14.0, 1.8), "The parking place", "Between the jail and the kitchen building was a place to park a car, nose-in toward Main Street; a second car could park behind it, though it blocked the first one in (the family's recollection). The frame shed the Sanborn of 1930-47 shows here was gone by 1964. The family's car was a black Chevrolet Biscayne, Chevrolet's plainest full-size model, with no frills but the 409 cubic inch V8 and the shift on the floor (the family's recollection); here it is drawn with the model's generic sedan shape. The gravel and the second car are guesses.");
+info(JP(17.6, 14.0, 1.8), "The parking place", "Between the jail and the kitchen building was a place to park a car, nose-in toward Main Street; a second car could park behind it, though it blocked the first one in (the family's recollection). An awning on white pipe posts covered part of it, fixed to the kitchen building's side by the kitchen door (the family's photographs); its length and height are judged from them. The frame shed the Sanborn of 1930-47 shows here was gone by 1964. The family's car was a black Chevrolet Biscayne, Chevrolet's plainest full-size model, with no frills but the 409 cubic inch V8 and the shift on the floor (the family's recollection); here it is drawn with the model's generic sedan shape. The gravel and the second car are guesses.");
+info(JP(17.0, 3.0, 1.8), "The jail-yard gate", "Across the drive beside the house, a tall iron fence with spear points, and under its top rail a white pipe gate for cars and a narrow one for people at the side walk; in front, the sign MADISON COUNTY JAIL, with OFFICE and an arrow pointing to the house (the family's photograph from Main Street). Its place along the drive, just behind the house's ground-floor window, and the heights are judged from the photograph; the people's gate is left ajar here so you can walk into the jail yard.");
 info(JP(29.0, 20.5, 2.0), "The basketball hoop", "Behind the kitchen and the women's jail lay an empty lot, and the family had a basketball hoop on the west side of the kitchen building for recreation (the family's recollection). The pole, the backboard and the worn patch of ground are typical, placed by guess.");
 if (COURT.F) { const C = COURT, P = (x, y, z) => toWorld(C.F, x, y, z);
   info(P(0, 2.4, 6.5), "The Madison County Courthouse", "Built 1913-15, and standing today. The front follows a photograph of it: a raised ground storey of plain stone with the door in a projecting centre pavilion; above that, two storeys behind giant Corinthian columns (pairs in the wings, two in the pavilion); an entablature with MADISON COUNTY COURTHOUSE in the frieze; an attic over it. The plan follows Sanborn sheet 3 (1930): fireproof construction, outer walls of cut stone, inner walls of brick and tile, steam heat and electric light; county offices on the 1st floor and court rooms on the 2nd and 3rd; a light court in the middle under a metal skylight of wired glass, with elevators beside it. The outline is today's. The sides and back, the stair, the carving (much simplified) and all the rooms' fittings are guesses. On a Saturday afternoon the doors were very likely locked; here they stand open so you can go in.");
