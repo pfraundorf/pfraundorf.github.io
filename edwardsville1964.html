@@ -53779,8 +53779,10 @@ function picketFence(F, ax, az, bx, bz, h, gaps = []) { const alongX = Math.abs(
 function buildJail() { const F = JF;
   // ---- the sheriff's house: Second Empire, brick, two storeys and a mansard (the Sanborn's "2 1/2"), 46 by 31 ft ----
   const HX = 13.7, HZ = 9.4;
-  for (const [x, w] of [[2.8, 1.0], [10.9, 1.0]]) { op("z", T / 2, x, w, F1 + 0.65, 2.3); op("z", T / 2, x, w, F2 + 0.6, 2.2); }
-  op("z", T / 2, 6.85, 1.3, F1, 2.85, { door: true }); op("z", T / 2, 6.85, 1.0, F2, 2.6, { door: true });
+  // the front (photographs of the 1960s-70s, sources/): five bays, two windows each side of the door below and five above, the middle one
+  // over the portico taller, a window and not a door (the family doubts the portico's top was ever reached from inside)
+  for (const x of [2.1, 4.45, 9.25, 11.6]) { op("z", T / 2, x, 0.95, F1 + 0.55, 2.3); op("z", T / 2, x, 0.95, F2 + 0.35, 2.05); }
+  op("z", T / 2, 6.85, 1.3, F1, 2.85, { door: true }); op("z", T / 2, 6.85, 1.0, F2 + 0.05, 2.35);
   for (const z of [2.6]) { op("x", T / 2, z, 1.0, F1 + 0.65, 2.3); op("x", HX - T / 2, z, 1.0, F1 + 0.65, 2.3); }
   for (const z of [2.6, 6.8]) { op("x", T / 2, z, 1.0, F2 + 0.6, 2.2); op("x", HX - T / 2, z, 1.0, F2 + 0.6, 2.2); }
   // 1964 (the family's plan): the kitchen's side door and steps on the east, the visitors' door at the back corner of the west side
@@ -53829,12 +53831,38 @@ function buildJail() { const F = JF;
   { const zb = SZ1 - 1.0, top = z => F1 + (z - SZ0) * (F2 - F1) / SL - 0.25; for (const [x, flip] of [[6.985, false], [7.015, true]]) { const P = [[x, F1, SZ0], [x, F1, zb], [x, top(zb), zb]]; poly(F, MAT.board, flip ? P.slice().reverse() : P, 0xd8c8b0); }
     box(F, MAT.plain, 7.0, (F1 + top(zb)) / 2, zb, 0.08, top(zb) - F1, 0.1, 0x4a3020); wallSeg(F, 7.0, SZ0, 7.0, zb, F1 - 0.6, F1 + 2.0);
     wallSeg(F, 7.0, SZ0, 7.0, SZ1, B0 - 0.5, F1 - 0.6); wallSeg(F, 8.05, SZ0, 8.05, SZ1, B0 - 0.5, F1 - 0.6); }
-  // the front porch and the upper porch over it with its iron bannister; the walk to Main Street
-  box(F, MAT.plank, 6.8, F1 - 0.1, -1.05, 4.4, 0.2, 2.1, 0xb8a888); box(F, MAT.stone, 6.8, F1 / 2 - 0.2, -1.05, 4.4, F1, 2.1, 0xc8c0b0); floorRect(F, 4.6, -2.1, 9.0, 0, F1);
-  for (let k = 0; k < 3; k++) box(F, MAT.stone, 6.8, F1 - 0.2 * (k + 1) + 0.1 - 0.1, -2.1 - 0.3 * (k + 0.5), 2.2, 0.2, 0.3, 0xc8c0b0); floorRect(F, 5.7, -3.0, 7.9, -2.1, F1 - 0.6, { y2: F1, along: "z" });
-  for (const x of [4.75, 8.85]) for (const z of [-1.95]) { cyl(F, MAT.iron, x, F1 + 1.85, z, 0.09, 0.11, 3.7, 0x3a3e3a, 10); }
-  box(F, MAT.plank, 6.8, F2 - 0.12, -1.05, 4.6, 0.24, 2.3, 0xc8b898); floorRect(F, 4.6, -2.1, 9.0, 0, F2); box(F, MAT.plain, 6.8, F2 - 0.3, -2.18, 4.7, 0.3, 0.1, 0xe8e2d4);
-  lattice(F, "z", -2.1, 4.6, 9.0, F2, F2 + 0.95, { sp: 0.12, hs: 0.45, col: 0x2e3230 }); lattice(F, "x", 4.6, -2.1, 0, F2, F2 + 0.95, { sp: 0.12, hs: 0.45, col: 0x2e3230 }); lattice(F, "x", 9.0, -2.1, 0, F2, F2 + 0.95, { sp: 0.12, hs: 0.45, col: 0x2e3230 });
+  // the front portico, after photographs of the 1960s-70s (the family's, and one published later; sources/): a concrete porch on a
+  // white-painted brick base; two pairs of columns carrying a deep entablature with dentils and a flat top, no railing (the 1960 history's
+  // upper porch with its iron bannister was gone, or never reached from inside); concrete steps between low cheek walls with sloping tops,
+  // a white cast urn with a plant on a pedestal at each side, a pipe handrail; evergreen shrubs along the front
+  { const px0 = 4.85, px1 = 8.85, pz0 = -1.9, W = px1 - px0, E0 = F1 + 3.23, WH = 0xf2f0ea;
+    box(F, MAT.conc, 6.85, F1 - 0.06, pz0 / 2, W, 0.12, -pz0, 0xd6d2c8); box(F, MAT.wbrick, 6.85, F1 / 2 - 0.15, pz0 / 2 + 0.03, W - 0.1, F1 + 0.1, -pz0 - 0.06, 0xece8dc); floorRect(F, px0, pz0, px1, 0, F1); floorRect(F, 6.2, -0.1, 7.5, T + 0.05, F1);
+    for (const x of [px0 + 0.3, px0 + 0.78, px1 - 0.78, px1 - 0.3]) { box(F, MAT.plain, x, F1 + 0.13, pz0 + 0.3, 0.42, 0.26, 0.42, WH); cyl(F, MAT.plain, x, F1 + 1.66, pz0 + 0.3, 0.13, 0.155, 2.8, WH, 14);
+      box(F, MAT.plain, x, E0 - 0.09, pz0 + 0.3, 0.4, 0.18, 0.4, WH); box(F, MAT.plain, x, F1 + 1.6, 0.0, 0.34, 3.2, 0.08, WH); solidBox(F, x - 0.2, pz0 + 0.1, x + 0.2, pz0 + 0.5, F1 - 0.5, E0); }
+    box(F, MAT.plain, 6.85, E0 + 0.27, (pz0 - 0.05) / 2, W + 0.15, 0.54, -pz0 + 0.05, WH); box(F, MAT.plain, 6.85, E0 + 0.04, (pz0 - 0.05) / 2, W - 0.3, 0.04, -pz0 - 0.3, 0xdcd8ce);
+    box(F, MAT.plain, 6.85, E0 + 0.62, (pz0 - 0.22) / 2, W + 0.5, 0.14, -pz0 + 0.22, WH); box(F, MAT.tin, 6.85, E0 + 0.7, (pz0 - 0.2) / 2, W + 0.45, 0.03, -pz0 + 0.18, 0x8a8a86);
+    for (let x = px0 - 0.05; x <= px1 + 0.05; x += 0.16) box(F, MAT.plain, x, E0 + 0.5, pz0 - 0.1, 0.07, 0.09, 0.1, 0xe4e0d6);
+    for (const x of [px0 - 0.05, px1 + 0.05]) for (let z = pz0 + 0.06; z < -0.05; z += 0.16) box(F, MAT.plain, x + (x < 6.85 ? -0.05 : 0.05), E0 + 0.5, z, 0.1, 0.09, 0.07, 0xe4e0d6);
+    // the steps: four risers of concrete between sloping cheek walls
+    const s0 = 5.85, s1 = 7.85, TD = 0.32;
+    for (let k = 0; k < 3; k++) { const top = F1 - 0.15 * (k + 1); box(F, MAT.conc, 6.85, top / 2, pz0 - TD * (k + 0.5), s1 - s0, top, TD, 0xdedad0); }
+    floorRect(F, s0, pz0 - 3 * TD - 0.1, s1, pz0, 0, { y2: F1, along: "z" });
+    for (const x of [s0 - 0.15, s1 + 0.15]) { const L = 3 * TD + 0.15, n = 6; for (let i = 0; i < n; i++) { const z = pz0 - L * (i + 0.5) / n, h = F1 + 0.2 - (F1 - 0.15) * (i + 0.5) / n; box(F, MAT.conc, x, h / 2, z, 0.3, h, L / n + 0.005, 0xe2ded4); }
+      box(F, MAT.conc, x, 0.21, pz0 - L - 0.12, 0.34, 0.42, 0.24, 0xe2ded4); solidBox(F, x - 0.15, pz0 - L - 0.24, x + 0.15, pz0, -0.5, F1 + 0.2); }
+    { const x = s1 - 0.22, z0 = pz0 - 3 * TD + 0.1, dz = -z0 + pz0 + 0.05, dy = F1 - 0.15; for (const [z, y] of [[z0, 0.15], [pz0 + 0.05, F1]]) cyl(F, MAT.iron, x, y + 0.45, z, 0.02, 0.02, 0.9, 0x1e1e1e, 6);
+      box(F, MAT.iron, x, (0.15 + F1) / 2 + 0.9, (z0 + pz0 + 0.05) / 2, 0.04, 0.04, Math.hypot(dz, dy), 0x1e1e1e, -Math.atan2(dy, dz)); }
+    // the urns: white cast urns on baluster pedestals, a fern in each
+    for (const x of [6.85 - 1.75, 6.85 + 1.75]) { lathe(F, MAT.plain, x, 0, pz0 - 0.75, [[0.2, 0], [0.2, 0.1], [0.12, 0.16], [0.08, 0.3], [0.13, 0.45], [0.09, 0.55], [0.12, 0.6], [0.26, 0.66], [0.3, 0.9], [0.33, 0.97], [0.29, 0.97]], 0xf0eee6, 14);
+      lathe(F, MAT.cloth, x, 0.9, pz0 - 0.75, [[0.28, 0], [0.42, 0.18], [0.3, 0.42], [0.05, 0.55]], 0x3a5a2e, 9); solidBox(F, x - 0.3, pz0 - 1.05, x + 0.3, pz0 - 0.45, -0.5, 1.4); }
+    for (const [x, z, r] of [[3.4, -0.7, 0.6], [10.3, -0.7, 0.6], [1.1, -0.6, 0.5], [12.6, -0.6, 0.5]]) put(MAT.cloth, new THREE.SphereGeometry(r, 9, 6), F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, r * 0.8, z).multiply(new THREE.Matrix4().makeScale(1.25, 1, 1))), 0x2a4426);
+    // the sign beside the steps (the family's photograph): white, on two white posts, a mailbox on top of one: MADISON COUNTY JAIL, OFFICE
+    // IN REAR, with the sheriff's name
+    { const sx = 10.0, sz = pz0 - 1.0, tx = tex(320, 480, (g, w, h) => { g.fillStyle = "#f6f4ee"; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; const R = "#b4231c";
+        const L = (t, y, px, c = R) => { g.fillStyle = c; g.font = `bold ${px}px Arial, sans-serif`; g.fillText(t, w / 2, y); };
+        L("MADISON", 46, 50); L("COUNTY", 94, 38); L("JAIL", 170, 104); L("OFFICE", 260, 62); L("IN REAR", 306, 24); g.fillStyle = "#2a2a2a"; g.fillRect(70, 366, 180, 6); L("SHERIFF", 428, 46); });
+      for (const dx of [-0.27, 0.27]) box(F, MAT.plain, sx + dx, 0.8, sz, 0.08, 1.6, 0.08, 0xf2f0ea); box(F, MAT.plain, sx, 1.05, sz + 0.03, 0.64, 0.94, 0.03, 0xf2f0ea);
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 })); me.position.copy(toWorld(F, sx, 1.05, sz - 0.02)); me.rotation.y = F.ry + Math.PI; scene.add(me);
+      box(F, MAT.plain, sx + 0.27, 1.71, sz, 0.2, 0.2, 0.46, 0x3a3e42); cyl(F, MAT.plain, sx + 0.27, 1.81, sz, 0.1, 0.1, 0.46, 0x3a3e42, 12, Math.PI / 2, 0); solidBox(F, sx - 0.32, sz - 0.05, sx + 0.32, sz + 0.05, -0.5, 1.6); } }
   doorLeaf(F, OPS.find(o => o.line === "z" && o.at === T / 2 && o.b === F1), F1, T, 0x5a3a24, 1, true);
   // the cornice on its brackets, the mansard with six dormers, its deck, two chimneys; tin on the roofs (the 1960 history)
   for (const [ax, az, bx, bz] of [[-0.3, -0.3, HX + 0.3, -0.3], [-0.3, HZ + 0.1, HX + 0.3, HZ + 0.1], [-0.3, -0.3, -0.3, HZ + 0.1], [HX + 0.3, -0.3, HX + 0.3, HZ + 0.1]]) { const L = Math.hypot(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, alongX = az === bz;
@@ -53848,7 +53876,7 @@ function buildJail() { const F = JF;
       cyl(D, MAT.tin, 0, 11.2, -0.03, 0.62, 0.62, 0.98, 0x6a4e46, 12, Math.PI / 2, 0); box(D, MAT.plain, 0, 11.2, -0.55, 1.3, 0.1, 0.12, 0xe8e2d0);
       // seen from the third-floor room: the dormer's window
       box(D, MAT.plain, 0, 10.15, 0.505, 0.7, 1.2, 0.01, 0xcfe0ea); box(D, MAT.plain, 0, 10.15, 0.515, 0.86, 0.08, 0.02, 0xf4f0e6); box(D, MAT.plain, 0, 10.15, 0.515, 0.05, 1.2, 0.02, 0xf4f0e6); box(D, MAT.plain, 0, 9.53, 0.53, 0.9, 0.06, 0.08, 0xf4f0e6); };
-    for (const x of [2.8, 6.85, 10.9]) dormer(x, 0.3, 0); dormer(0.3, 4.7, Math.PI / 2); dormer(HX - 0.3, 4.7, -Math.PI / 2); dormer(1.1, HZ - 0.4, Math.PI);
+    for (const x of [4.45, 9.25]) dormer(x, 0.3, 0); dormer(0.3, 4.7, Math.PI / 2); dormer(HX - 0.3, 4.7, -Math.PI / 2); dormer(1.1, HZ - 0.4, Math.PI);
     for (const x of [0.9, HX - 0.9]) { box(F, MAT.pbrick, x, (F3 + 13.7) / 2, 6.5, 0.7, 13.7 - F3, 1.1, BRICK_OUT); solidBox(F, x - 0.35, 5.95, x + 0.35, 7.05, F3 - 0.1, 11.1); } }
   // ---- the third floor under the mansard (1964, the family's recollection: rooms up there, reached by the stair over the main one). How
   // the rooms were divided is not yet described: here the plan of the floors below, a hall over the stair and two rooms each side ----
@@ -54111,10 +54139,16 @@ function buildJail() { const F = JF;
   // walks: 8 ft to the porch, 4 ft round to the side doors (the 1907 county board's order); iron fences along the side lot lines
   { const [s] = nearestRoad(...JW(6.85, -12)), fr = JW(6.85, -3.0); let dz = 0; if (s) { for (let z = -3; z > -40; z -= 0.5) { const p = JW(6.85, z), d = segD(p[0], p[1], s); if (d < s.hw + 0.4) { dz = z + 0.2; break; } } }
     // the iron picket fence of the old view, on a stone curb along the sidewalk, with a gate at the walk, and back along the side lot lines
-    if (dz < -3.2) { box(F, MAT.conc, 6.85, 0.03, (dz - 3.0) / 2, 2.44, 0.1, -3.0 - dz, 0xffffff); const fz = dz + 1.8;
+    if (dz < -3.2) { const n = Math.ceil((-3.0 - dz) / 1.2); for (let i = 0; i < n; i++) { const za = dz + (-3.0 - dz) * i / n, zb = dz + (-3.0 - dz) * (i + 1) / n, g = Math.max(0, ...[za, zb].map(z => ground(...JW(6.85, z)) - F.y));
+        box(F, MAT.conc, 6.85, g / 2 + 0.03, (za + zb) / 2, 2.44, g + 0.1, zb - za + 0.02, 0xffffff); } const fz = dz + 1.8;
       picketFence(F, -3.0, fz, 16.7, fz, 1.25, [[6.85 - 0.8, 6.85 + 0.8]]); for (const x of [-3.0, 16.7]) picketFence(F, x, fz, x, 0, 1.25);
-      for (const x of [6.85 - 0.86, 6.85 + 0.86]) { box(F, MAT.iron, x, 0.8, fz, 0.16, 1.6, 0.16, 0x2a2c2a); cyl(F, MAT.iron, x, 1.68, fz, 0.1, 0.1, 0.16, 0x2a2c2a, 10); }
-      for (let i = 0; i <= 6; i++) box(F, MAT.bars, 6.85 + 0.75 - 0.025 * i, 0.62, fz + 0.06 + i * 0.12, 0.022, 1.1, 0.022, 0x2a2c2a); box(F, MAT.bars, 6.85 + 0.72, 0.25, fz + 0.42, 0.02, 0.04, 0.74, 0x2a2c2a); box(F, MAT.bars, 6.85 + 0.72, 1.05, fz + 0.42, 0.02, 0.04, 0.74, 0x2a2c2a); }
+      // the gateposts at the walk (the published photograph): massive square cast-iron posts with a round medallion on each face and a
+      // cornice cap, a great ball on top
+      for (const x of [6.85 - 1.12, 6.85 + 1.12]) { box(F, MAT.iron, x, 0.66, fz, 0.5, 1.32, 0.5, 0x262826); box(F, MAT.iron, x, 1.37, fz, 0.62, 0.12, 0.62, 0x262826); box(F, MAT.iron, x, 0.1, fz, 0.6, 0.2, 0.6, 0x262826);
+        put(MAT.iron, new THREE.SphereGeometry(0.29, 16, 12), F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, 1.72, fz)), 0x262826); cyl(F, MAT.iron, x, 1.46, fz, 0.12, 0.16, 0.08, 0x262826, 12);
+        for (const s of [-1, 1]) { put(MAT.iron, new THREE.TorusGeometry(0.13, 0.025, 6, 18), F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, 0.72, fz + s * 0.26)), 0x1a1c1a); put(MAT.iron, new THREE.TorusGeometry(0.13, 0.025, 6, 18), F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x + s * 0.26, 0.72, fz).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2))), 0x1a1c1a); }
+        solidBox(F, x - 0.25, fz - 0.25, x + 0.25, fz + 0.25, -0.5, 2.0); }
+      for (let i = 0; i <= 6; i++) box(F, MAT.bars, 6.85 + 0.82 - 0.025 * i, 0.62, fz + 0.06 + i * 0.12, 0.022, 1.1, 0.022, 0x2a2c2a); box(F, MAT.bars, 6.85 + 0.79, 0.25, fz + 0.42, 0.02, 0.04, 0.74, 0x2a2c2a); box(F, MAT.bars, 6.85 + 0.79, 1.05, fz + 0.42, 0.02, 0.04, 0.74, 0x2a2c2a); }
     box(F, MAT.conc, -1.0, 0.03, 4.5, 1.22, 0.1, 9.0, 0xffffff); box(F, MAT.conc, 14.6, 0.03, 3.7, 1.22, 0.1, 7.4, 0xffffff);
     // (1964: the west walk stops short of the steps down to the basement door; a walk from the porch at the visitors' door out to the yard)
     box(F, MAT.conc, 16.2, 0.03, 10.2, 3.6, 0.1, 1.22, 0xffffff); }
@@ -54194,7 +54228,7 @@ function buildJail() { const F = JF;
     for (const [dx, dz] of [[-0.25, -0.18], [0.25, -0.18], [-0.25, 0.18], [0.25, 0.18]]) { box(RP, MAT.steel, tx + dx, 0.33, tz + dz, 0.02, 0.6, 0.02, 0x6a706a); cyl(RP, MAT.plain, tx + dx, 0.03, tz + dz, 0.03, 0.03, 0.025, 0x1a1a1a, 8, Math.PI / 2, 0); }
     typewriter(sub(F, F1 + PL - 0.17), tx, tz); }
   fileCab(RP, 12.85, 0.8); keyBoard(RP, 13.15, 2.45);
-  flagStand(RP, 9.5, 0.9); gunRack(RP, HX - T - 0.14, 1.55); picture(RP, 12.4, 1.75, T + 0.02, 1.3, 1.0, 0, drawCountyMap);
+  flagStand(RP, 9.5, 0.9); gunRack(RP, HX - T - 0.14, 1.55); picture(RP, 10.43, 1.75, T + 0.02, 1.2, 0.95, 0, drawCountyMap);
   // the dog yard (the family's plan): a wire fence from the house's east wall, north of the kitchen steps, out and back to the jail, with a gate
   { const y0 = 0, H = 1.5, C = 0xb8bcb8, Zs = 7.6, Xe = -2.9, Zn = 13.0;
     // a chain-link run: fine wires on a diagonal-ish grid, a top rail, and it stops you unless it is the open gate
@@ -54657,7 +54691,7 @@ placePeople();
 const INFO = [], infoTex = tex(64, 64, (g, w, h) => { g.fillStyle = "#1e3a5a"; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill(); g.strokeStyle = "#f4e8c8"; g.lineWidth = 4; g.stroke(); g.fillStyle = "#f4e8c8"; g.font = "bold 36px Georgia"; g.textAlign = "center"; g.fillText("i", 32, 44); });
 function info(pos, title, text) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: infoTex, depthTest: true })); sp.scale.setScalar(0.28); sp.position.copy(pos); scene.add(sp); INFO.push({ pos, title, text, sp }); }
 const JP = (X, Z, y) => toWorld(JF, X, y, Z), GP = (x, z, dy = 1.8) => V3(x, ground(x, z) + dy, z);
-info(JP(11.5, -4.5, 1.8), "The Madison County Sheriff's House and Jail, 1869-1982", "Built 1869-71 to the design of Alonzo Keller; listed on the National Register of Historic Places in 1980 (no. 80001394), the year after the county moved its prisoners out; torn down in 1982. The sheriff's house in front is Second Empire: brick, two storeys and a mansard roof (the Sanborn map counts it as 2 1/2), six dormers, a bracketed cornice, tin roofs, a front porch with an upper porch and its iron bannister (all from E. W. Bowles's history of 1960). Its outline, 46 ft along Main Street and about 31 ft deep, and the jail's outline behind it are traced off Sanborn sheet 4 (1930, corrected to 1947). In 1964 the house and the jail were painted white, with the iron picket fence of the old view along the street and no trees in front (the family's recollection); the exact windows and the trim are typical of the style, not known.");
+info(JP(11.5, -4.5, 1.8), "The Madison County Sheriff's House and Jail, 1869-1982", "Built 1869-71 to the design of Alonzo Keller; listed on the National Register of Historic Places in 1980 (no. 80001394), the year after the county moved its prisoners out; torn down in 1982. The sheriff's house in front is Second Empire: brick, two storeys and a mansard roof (the Sanborn map counts it as 2 1/2), six dormers, a bracketed cornice, tin roofs, a front porch with an upper porch and its iron bannister (all from E. W. Bowles's history of 1960). Its outline, 46 ft along Main Street and about 31 ft deep, and the jail's outline behind it are traced off Sanborn sheet 4 (1930, corrected to 1947). In 1964 the house and the jail were painted white, with the iron picket fence of the old view along the street and no trees in front (the family's recollection). The front follows photographs of the 1960s and 70s (the family's, and one published later): five bays, two windows each side of the door below and five above, the middle one over the portico taller; two dormers on the front; a portico of paired columns with a flat top and no railing (the history's upper porch, if still there, was not reached from inside, the family thinks, so the window over it is not a door); concrete steps between sloping cheek walls, a white urn on a pedestal each side; the iron fence with two great cast-iron gateposts topped by balls at the walk; and beside the steps the sign MADISON COUNTY JAIL, OFFICE IN REAR, and the sheriff's name (left off here: no names of people of the 1960s are used in this version). The published photograph's caption names the architect as Charles Spillman (the 1960 history as Alonzo Keller), and says a tunnel for taking prisoners to and from the courthouse was added when the courthouse of 1915 was built (not shown). How far the house stood back from the street is taken from the maps; the photographs suggest a shorter front yard.");
 info(JP(6.85, 2.0, F1 + 1.9), "The sheriff's house, inside", "The ground floor follows the family's own marked-up plan of 1964, drawn over Sanborn sheet 4: the hall down the middle with the stair forward in it and the front door at its foot; the family's side to the east (the living room in front, the kitchen behind, with its side door and steps); the office side to the west (the raised office area in front, the booking area across the middle, the visiting room behind); a door from the front of the hall up into the raised office, but none into the booking area; and at the back of the hall, behind the stair, a door that was never opened, with a one-way mirror in it looking into the prisoners' side. There was no door from the hall into the jail: the prisoners' side of the visiting room was the only way in. Wall positions are scaled off the sketch, so good to a foot or so. Upstairs (the family's description), the hall had a door into each of four rooms and the rooms had none between them: at the front, the master bedroom on the west side with the bed against its north wall, and the two sons' room on the east with twin beds against the east wall; at the back, the bathroom on the west with the tub along its south side, and the guest bedroom on the east. The 1960 history puts the bathroom of 1906 upstairs in the \"south-west\" corner, which may be the same room counted by the true compass. The third storey under the mansard was left unfinished until about 1893. From the family's recollection: the stair to the basement ran under this stair, and the stair to the third-floor rooms over it. The furniture other than the beds and the tub is typical, not known.");
 info(JP(2.8, 2.6, F1 + 1.9), "The living room", "The family's living room in 1964, the front room on the east side, with doors from the hall and from the kitchen (the family's plan). The sofa, the television, the chairs and the lamp are typical of 1964 and placed by guess.");
 info(JP(3.2, 7.4, F1 + 1.9), "The kitchen and the peephole", "This was the kitchen in 1964, the room with the original peephole into the \"bullpen\" of the jail, and the stove stood just under it (the family's recollection and plan), with a side door and steps out to the east. Bowles's history of 1960 speaks of \"two half-inch funnel-shaped peep holes\" bored through the back wall, one from the kitchen and one from the jailer's office. The refrigerator, sink, cupboard and table are typical of 1964 and placed by guess.");
