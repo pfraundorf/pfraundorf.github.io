@@ -53080,7 +53080,10 @@ const THREE = {ACESFilmicToneMapping, AddEquation, AddOperation, AdditiveAnimati
 // This copy adds mild rapids (Class I and II) on the smaller rivers: see "rapids (added)" below for how they are laid out, rapidField() for the shape of
 // the water, the water shader for the white water, buildRapid() for the rocks, waterAt() for the currents. ?at=rapids starts above the first one; R skips
 // to the next. Also fixed: the canoe hull's inside and outside materials were on the wrong sides, so the stencil that keeps water out of the canoe never
-// worked. Built into float_rapids.html by build_rapids.py.
+// worked; tributary water was drawn face-down, so creeks looked dry; the river's layout depended on how far ahead it had been built (tributaries took
+// numbers from the river's random sequence when they were made, and the spacing of cities was checked against features already forgotten), so
+// skipping ahead gave a different river from paddling there; the river's surface covered the upper half of a lock chamber and its bed stood above
+// the lower pool, so a draining chamber disappeared under them; and the lower gates closed on a canoe still in the chamber. Built into float_rapids.html by build_rapids.py.
 const IS_HEADSET = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
 const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, IS_HEADSET ? 1 : 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.xr.enabled = true; document.body.appendChild(renderer.domElement);
@@ -53131,7 +53134,7 @@ const RIVER_NAMES = ["Kessick", "Wenona", "Tallowash", "Minnaqua", "Sable Fork",
 const T1 = ["Oak", "Cedar", "Willow", "Maple", "Elm", "Pine", "Fox", "Mill", "Stone", "Clear", "Spring", "Ash", "Birch", "Hickory", "Walnut", "Prairie", "Bluff", "Ferry", "Grand", "New", "Mound", "Iron", "Red", "Black", "White", "Shady", "Pleasant", "Fair", "Sugar", "Plum", "Turkey", "Beaver", "Otter", "Kings", "Harmon", "Lyle"];
 const T2 = ["ville", "ton", "burg", "field", "port", "ford", "dale", "wood", " Grove", " Springs", " Landing", " Ferry", " Bend", " City", " Mills", " Point", " Rapids", " Hill", " Junction", " Center"];
 const townName = () => { const a = T1[Math.floor(RNG() * T1.length)], b = T2[Math.floor(RNG() * T2.length)]; return a + b; };
-const GEN = { s: 0, x: 0, z: 0, valley: 0, phi: RNG() * 6, w: 22, wl: 160, name: RIVER_NAMES[Math.floor(RNG() * 6)], dropAhead: [] };
+const GEN = { s: 0, x: 0, z: 0, lastCity: -1e9, valley: 0, phi: RNG() * 6, w: 22, wl: 160, name: RIVER_NAMES[Math.floor(RNG() * 6)], dropAhead: [] };
 // regions of country along the river: what grows on the banks
 const REGIONS = [], REG_KINDS = ["oakhickory", "bottomland", "farm", "pine", "birch", "prairie", "bluffs", "farm", "bottomland", "swamp"];
 const REG_INFO = { oakhickory: "Oak-hickory forest", bottomland: "Bottomland forest: cottonwood, sycamore, silver maple", farm: "Farm country: corn and soybeans, with tree lines", pine: "Pine forest", birch: "Birch, aspen and spruce", prairie: "Restored prairie and oak savanna", bluffs: "Limestone bluffs", swamp: "Cypress swamp" };
@@ -53173,7 +53176,7 @@ function rapidRocks(f) { if (f.rocks) return f.rocks; const r = mulberry(f.seed)
   return f.rocks = out; }
 function schedule(s) { const w = GEN.w, r = RNG;
   if (s >= NEXT.region) { const k = REG_KINDS[Math.floor(r() * REG_KINDS.length)], kind = k === "swamp" && w < 150 ? "bottomland" : k; REGIONS.push({ s0: s, kind }); NEXT.region = s + 3000 + r() * 6000; }
-  if (s >= NEXT.town) { const city = w > 140 && r() < 0.35 && !FEATS.some(f => f.type === "city" && s - f.s < 20000); const len = city ? 2200 : 500 + r() * 500; if (!busy(s, len / 2 + 300)) { FEATS.push({ type: city ? "city" : "town", s, len, side: r() < 0.5 ? 1 : -1, both: city || r() < 0.4, name: townName(), seed: Math.floor(r() * 1e6) }); FEATS.push({ type: "bridge", s: s + (r() - 0.5) * len * 0.3, kind: city ? "girder" : r() < 0.5 ? "truss" : "girder", town: true }); if (city) FEATS.push({ type: "hwy", s: s + len * 0.35 }, { type: "bridge", s: s - len * 0.35, kind: "arch", town: true }); }
+  if (s >= NEXT.town) { const city = w > 140 && r() < 0.35 && s - GEN.lastCity >= 20000; if (city) GEN.lastCity = s; const len = city ? 2200 : 500 + r() * 500; if (!busy(s, len / 2 + 300)) { FEATS.push({ type: city ? "city" : "town", s, len, side: r() < 0.5 ? 1 : -1, both: city || r() < 0.4, name: townName(), seed: Math.floor(r() * 1e6) }); FEATS.push({ type: "bridge", s: s + (r() - 0.5) * len * 0.3, kind: city ? "girder" : r() < 0.5 ? "truss" : "girder", town: true }); if (city) FEATS.push({ type: "hwy", s: s + len * 0.35 }, { type: "bridge", s: s - len * 0.35, kind: "arch", town: true }); }
     NEXT.town = s + (city ? 6000 : 2400 + r() * 3000); }
   if (s >= NEXT.bridge) { if (!busy(s, 250)) FEATS.push({ type: "bridge", s, kind: r() < 0.55 ? "girder" : r() < 0.6 ? "truss" : "rail" }); NEXT.bridge = s + 1200 + r() * 2200; }
   if (s >= NEXT.hwy) { if (w > 70 && !busy(s, 300)) FEATS.push({ type: "hwy", s }); NEXT.hwy = s + 7000 + r() * 5000; }
@@ -53212,7 +53215,7 @@ function growNode() { const g = GEN, r = RNG, s = g.s;
   NODES.push(n); hashAdd(n); g.s += DS; }
 // tributaries: a short length of the other river coming in from the side, so you see it join
 const TRIBS = [];
-function makeTrib(f) { const c = nodeAt(f.s), side = f.side, a = Math.atan2(c.tx, c.tz) - side * (Math.PI - f.ang), L = 1400, nodes = []; let x = c.x + (-c.tz * side) * c.w * 0.4, z = c.z + (c.tx * side) * c.w * 0.4, ph = RNG() * 6;
+function makeTrib(f) { const c = nodeAt(f.s), side = f.side, a = Math.atan2(c.tx, c.tz) - side * (Math.PI - f.ang), L = 1400, nodes = []; let x = c.x + (-c.tz * side) * c.w * 0.4, z = c.z + (c.tx * side) * c.w * 0.4, ph = mulberry(Math.floor(f.s) * 31 + SEED * 7 + 5)() * 6;
   for (let d = 0; d <= L; d += DS) { const psi = a + 0.6 * Math.sin(ph + d * 2 * Math.PI / (11 * f.wt)), tx = Math.sin(psi), tz = Math.cos(psi); const n = { s: c.s, x, z, tx: -tx, tz: -tz, w: f.wt, wl: c.wl + d * 0.0006, v: 0.6, depth: clampN(0.8 + f.wt * 0.025, 0.8, 8), kap: 0, psi, trib: f, name: f.name }; nodes.push(n); hashAdd(n); x += tx * DS; z += tz * DS; }
   TRIBS.push({ f, nodes }); f.trib = nodes; }
 const nodeAt = s => { while (NODES.length * DS < s + 50) growNode(); return NODES[clampN(Math.round(s / DS), 0, NODES.length - 1)]; };
@@ -53235,11 +53238,14 @@ const COL = { sand: new THREE.Color(0xc8b48a), mud: new THREE.Color(0x6e5a40), g
 const _fC = new THREE.Color();
 function townAt(n, lat) { let m = 0, F = null; for (const f of FEATS) { if ((f.type !== "town" && f.type !== "city") || Math.abs(n.s - f.s) > f.len / 2 + 150) continue; if (!f.both && Math.sign(lat) !== f.side) continue; const k = smooth(f.len / 2 + 150, f.len / 2, Math.abs(n.s - f.s)); if (k > m) { m = k; F = f; } } return [m, F]; }
 function islandAt(n, lat) { for (const f of FEATS) { if (f.type !== "island" || Math.abs(n.s - f.s) > f.len / 2) continue; const u = (n.s - f.s) / (f.len / 2), v = (lat - f.off) / (f.wid / 2), r = u * u + v * v; if (r < 1) return 1 - r; } return 0; }
+// the bed of a lock chamber is dug out below the lower pool (the river bed there would otherwise stand above the water once the chamber drains)
+function lockCut(x, z, n) { for (const f of FEATS) { if (f.type !== "dam" || !f.lock || Math.abs(f.s - n.s) > 140) continue; const m = nodeAt(f.s), lx0 = -f.side * (m.w / 2 - 33 / 2 - 4), dx = x - m.x, dz = z - m.z, lx = -(dx * -m.tz + dz * m.tx), lz = dx * m.tx + dz * m.tz;
+    if (Math.abs(lx - lx0) < 33 / 2 + 2 && Math.abs(lz) < 90 + 3) return nodeAt(f.s + 16).wl - 7; } return null; }
 function landAt(x, z) { const q = riverAt(x, z, 4); if (!q) return { y: GEN.wl + 20, col: COL.forest, q: null, e: 999 };
   const n = q.n, edge = n.w / 2, e = q.dist - edge, reg = regionAt(n.s).kind, inner = Math.sign(q.lat) === -Math.sign(n.kap) && Math.abs(n.kap) > 0.0004, nz = fbm(x / 60, z / 60, 3);
   let y, col;
   const isl = n.trib ? 0 : islandAt(n, q.lat);
-  if (e < 0) { const t = q.dist / edge; y = n.wl - Math.max(0.25, n.depth * (1 - t * t) * (inner ? 0.6 : 1)); col = COL.bed; if (isl > 0) { y = n.wl + Math.min(2.2, isl * 6) - 0.4 + nz * 0.3; col = isl < 0.15 ? COL.sand : COL.grass; } return { y, col, q, e, isl }; }
+  if (e < 0) { const t = q.dist / edge; y = n.wl - Math.max(0.25, n.depth * (1 - t * t) * (inner ? 0.6 : 1)); col = COL.bed; if (isl > 0) { y = n.wl + Math.min(2.2, isl * 6) - 0.4 + nz * 0.3; col = isl < 0.15 ? COL.sand : COL.grass; } if (n.w >= 110 && !n.trib) { const c = lockCut(x, z, n); if (c !== null) y = Math.min(y, c); } return { y, col, q, e, isl }; }
   const bankH = (1.2 + Math.min(3, n.w / 80)) * (inner ? 0.45 : 1.3), bankW = inner ? 10 + n.w * 0.15 : 3.5;
   y = n.wl + bankH * smooth(0, bankW, e) + 0.4 * nz * smooth(0, 10, e);
   const fp = 30 + n.w * 1.2, hill = reg === "bluffs" ? 0 : reg === "prairie" || reg === "farm" ? 14 : reg === "swamp" ? 2 : 28;
@@ -53288,13 +53294,17 @@ const FOAM_NOISE = (() => { const N = 256, hgt = new Float32Array(N * N); const 
 // the water surface: two layers of ripples drifting downstream; the sky reflected more strongly the lower you look across it (Fresnel), a glint of
 // the sun, the river's own greenish-brown colour looking down into it, and the dark banks reflected near the shore
 const SUN_DIR = SUN.position.clone().normalize();
-const waterMat = new THREE.ShaderMaterial({ fog: false, uniforms: { time: { value: 0 }, nmap: { value: WATER_NRM }, fnoise: { value: FOAM_NOISE }, deep: { value: new THREE.Color(0x26362c) }, skyTop: { value: new THREE.Color(0x4a78b0) }, skyHor: { value: new THREE.Color(0xa8bcc4) }, bank: { value: new THREE.Color(0x1e2a18) }, sunDir: { value: SUN_DIR }, sunCol: { value: new THREE.Color(0xfff2d8) }, fogColor: { value: scene.fog.color }, fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far } },
+const waterMat = new THREE.ShaderMaterial({ fog: false, uniforms: { time: { value: 0 }, nmap: { value: WATER_NRM }, fnoise: { value: FOAM_NOISE }, deep: { value: new THREE.Color(0x26362c) }, skyTop: { value: new THREE.Color(0x4a78b0) }, skyHor: { value: new THREE.Color(0xa8bcc4) }, bank: { value: new THREE.Color(0x1e2a18) }, sunDir: { value: SUN_DIR }, sunCol: { value: new THREE.Color(0xfff2d8) }, fogColor: { value: scene.fog.color }, fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far },
+    lockN: { value: 0 }, lockA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, lockB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } },
   // rapA: (how far into a rapid, standing-wave crest, white water over the shallows, smooth tongue); rv: the current, m/s
   vertexShader: `uniform float time; attribute float edge; attribute vec4 rapA; attribute float rv; varying vec3 vW, vN; varying vec2 vUv; varying float vEdge, vRv; varying vec4 vRap;
     void main() { vUv = uv; vEdge = edge; vRap = rapA; vRv = rv; vec3 p = position; p.y += rapA.x * max(rapA.y, 0.0) * 0.05 * sin(time * 2.1 + uv.y * 11.0 + uv.x * 3.0);
       vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform float time; uniform sampler2D nmap, fnoise; uniform vec3 deep, skyTop, skyHor, bank, sunDir, sunCol, fogColor; uniform float fogNear, fogFar; varying vec3 vW, vN; varying vec2 vUv; varying float vEdge, vRv; varying vec4 vRap;
-    void main() { float rap = vRap.x, crest = vRap.y, side = vRap.z, glass = vRap.w, rough = clamp(side + rap * 0.35, 0.0, 1.0), fl = time * vRv / 14.0;
+  fragmentShader: `uniform float time; uniform sampler2D nmap, fnoise; uniform vec3 deep, skyTop, skyHor, bank, sunDir, sunCol, fogColor; uniform float fogNear, fogFar; uniform int lockN; uniform vec4 lockA[4], lockB[4]; varying vec3 vW, vN; varying vec2 vUv; varying float vEdge, vRv; varying vec4 vRap;
+    void main() {
+      // no river surface over a lock chamber: the chamber has its own water, which rises and falls (rv < 0 marks the chamber's own water)
+      if (vRv >= 0.0) for (int i = 0; i < 4; i++) { if (i >= lockN) break; vec2 d = vW.xz - lockA[i].xy; float al = dot(d, lockA[i].zw), ac = dot(d, vec2(lockA[i].w, -lockA[i].z)); if (abs(ac - lockB[i].x) < lockB[i].y && abs(al) < lockB[i].z) discard; }
+      float rap = vRap.x, crest = vRap.y, side = vRap.z, glass = vRap.w, rough = clamp(side + rap * 0.35, 0.0, 1.0), fl = time * vRv / 14.0;
       vec3 a = texture2D(nmap, vUv * 0.9 + vec2(0.0, -time * 0.045)).xyz * 2.0 - 1.0, b = texture2D(nmap, vUv * 0.33 + vec2(time * 0.006, -time * 0.02)).xyz * 2.0 - 1.0, c = texture2D(nmap, vUv * 2.7 + vec2(-time * 0.01, -time * 0.09)).xyz * 2.0 - 1.0;
       vec2 pert = (a.xy + b.xy + c.xy * 0.5) * 0.11 * (1.0 - glass * 0.75);
       if (rough > 0.003) { vec3 d1 = texture2D(nmap, vUv * vec2(3.1, 2.2) + vec2(0.0, fl * 2.2)).xyz * 2.0 - 1.0, d2 = texture2D(nmap, vUv * vec2(6.3, 4.9) + vec2(0.37, fl * 4.9)).xyz * 2.0 - 1.0; pert += (d1.xy + d2.xy * 0.7) * 0.2 * rough; }
@@ -53327,7 +53337,8 @@ function ribbon(nodes, i0, i1, extra, lift) { const pos = [], uv = [], idx = [],
   if (rows < 2) return null; const cx = pos[0], cz = pos[2]; for (let i = 0; i < pos.length; i += 3) { pos[i] -= cx; pos[i + 2] -= cz; }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("edge", new THREE.Float32BufferAttribute(edg, 1));
   g.setAttribute("rapA", new THREE.Float32BufferAttribute(rapA, 4)); g.setAttribute("rv", new THREE.Float32BufferAttribute(rvs, 1)); g.setIndex(idx); g.computeVertexNormals();
-  const nn = g.attributes.normal; let up = 0; for (let i = 0; i < nn.count; i++) up += nn.getY(i); if (up < 0) { for (let i = 0; i < nn.array.length; i++) nn.array[i] = -nn.array[i]; }
+  // tributaries are listed from their mouth upstream, so their triangles come out facing down (and were culled: the creeks looked dry). Turn them over.
+  const nn = g.attributes.normal; let up = 0; for (let i = 0; i < nn.count; i++) up += nn.getY(i); if (up < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); }
   g.computeBoundingSphere(); const m = new THREE.Mesh(g, waterMat); place(m, cx, cz); return m; }
 const WCHUNK = 25, WATERS = new Map();
 function updateWater(s) { const c0 = Math.floor((s - 500) / (WCHUNK * DS)), c1 = Math.floor((s + 1400) / (WCHUNK * DS));
@@ -53476,7 +53487,7 @@ function buildDam(f) { const n = nodeAt(f.s), up = nodeAt(f.s - 16), dn = nodeAt
   B.box(10, 6, 12, lx0 - side * (LW / 2 + wall + 7), top + 3, -LL / 2 + 10, 0xd8d4c8); B.gable(10, 12, 2.5, lx0 - side * (LW / 2 + wall + 7), top + 6, -LL / 2 + 10, 0x3a3a3c);
   const nm = new THREE.Mesh(new THREE.PlaneGeometry(60, 6), new THREE.MeshStandardMaterial({ map: signTex([f.name.toUpperCase()], 1024, 128, "#d8d4c8", "#1a2a4a", "bold 80px Helvetica"), roughness: 0.8 })); nm.position.set(lx0 + side * (LW / 2 - 0.05), top - 1, -20); nm.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; const ng = new THREE.Group(); ng.add(nm); out.push(put(ng, n));
   const lock = { f, n, lx0, LW, LL, drop, up: up.wl, dn: dn.wl, level: up.wl, state: "up", t: 0, gates: [], water: null };
-  const cgeo = new THREE.PlaneGeometry(LW, LL); cgeo.setAttribute("edge", new THREE.Float32BufferAttribute(new Float32Array(cgeo.attributes.position.count).fill(0.9), 1)); cgeo.setAttribute("rapA", new THREE.Float32BufferAttribute(new Float32Array(cgeo.attributes.position.count * 4), 4)); cgeo.setAttribute("rv", new THREE.Float32BufferAttribute(new Float32Array(cgeo.attributes.position.count).fill(0.3), 1)); const chamber = new THREE.Mesh(cgeo, waterMat); chamber.rotation.x = -Math.PI / 2; chamber.position.set(lx0, 0.05, 0); const cg = new THREE.Group(); cg.add(chamber); out.push(put(cg, n)); lock.water = chamber;
+  const cgeo = new THREE.PlaneGeometry(LW, LL); cgeo.setAttribute("edge", new THREE.Float32BufferAttribute(new Float32Array(cgeo.attributes.position.count).fill(0.9), 1)); cgeo.setAttribute("rapA", new THREE.Float32BufferAttribute(new Float32Array(cgeo.attributes.position.count * 4), 4)); cgeo.setAttribute("rv", new THREE.Float32BufferAttribute(new Float32Array(cgeo.attributes.position.count).fill(-1), 1)); const chamber = new THREE.Mesh(cgeo, waterMat); chamber.rotation.x = -Math.PI / 2; chamber.position.set(lx0, 0.05, 0); const cg = new THREE.Group(); cg.add(chamber); out.push(put(cg, n)); lock.water = chamber;
   for (const [z, which] of [[-LL / 2, "upper"], [LL / 2, "lower"]]) for (const s of [-1, 1]) { const leaf = new THREE.Group(), lf = new THREE.Mesh(new THREE.BoxGeometry(LW / 2 + 1, top + 6, 1.2), M(0x5a6a74, { metalness: 0.4 })); lf.position.set(-s * (LW / 4 + 0.5), (top + 6) / 2 - 7, 0); leaf.add(lf); leaf.position.set(lx0 + s * LW / 2, 0, z); leaf.userData = { s, which }; const gg = new THREE.Group(); gg.add(leaf); out.push(put(gg, n)); lock.gates.push(leaf); }
   for (const [z, c] of [[-LL / 2 - 25, "upper"], [LL / 2 + 25, "lower"]]) { const lt = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2010 })); lt.position.set(lx0 + side * (LW / 2 + wall / 2), top + 9, z); B.cyl(0.2, 0.2, 8, lt.position.x, top + 4, z, 0x8a8e90, 5); const lg = new THREE.Group(); lg.add(lt); out.push(put(lg, n)); lock[c + "Light"] = lt; }
   { const [x0, z0] = L2W(n, -n.w / 2 - 5, 0), [x1, z1] = L2W(n, lx0 + side * (LW / 2 + wall), 0); BOOMS.push({ f, x0, z0, x1, z1, n, dam: true }); }
@@ -53500,11 +53511,14 @@ function buildHeron(f) { const n = nodeAt(f.s), lx = -f.side * (n.w / 2 - 0.5), 
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), grey); body.scale.set(1, 1, 1.9); body.position.y = 0.95; g.add(body); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.6, 6), white); neck.position.set(0, 1.25, 0.25); neck.rotation.x = 0.5; g.add(neck); const head = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), white); head.position.set(0, 1.52, 0.4); g.add(head); const bill = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.28, 5), yel); bill.rotation.x = Math.PI / 2; bill.position.set(0, 1.5, 0.58); g.add(bill); for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.8, 4), yel); leg.position.set(s * 0.06, 0.4, 0); g.add(leg); }
   g.position.set(lx, -0.15, 0); g.rotation.y = Math.random() * 6; const G = new THREE.Group(); G.add(g); put(G, n); G.userData.heron = { bird: g, fly: 0 }; return [G]; }
 // ---------- rapids: the rocks, the foam piled against them and trailing below them ----------
-const ROCK_FOAM_MAP = (() => { const t = new THREE.CanvasTexture(FOAM.image); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 2); t.needsUpdate = true; return t; })();
+// lacy white foam with gaps in it (from the same noise as the water's foam), drifting downstream
+const ROCK_FOAM_MAP = (() => { const src = FOAM_NOISE.image, N = src.width, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), d = src.getContext("2d").getImageData(0, 0, N, N), o = g.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) { const v = d.data[i * 4] / 255, k = clampN((v - 0.3) / 0.4, 0, 1), a = k * k * (3 - 2 * k); o.data[i * 4] = o.data[i * 4 + 1] = 228 + 27 * v; o.data[i * 4 + 2] = 232 + 23 * v; o.data[i * 4 + 3] = 255 * a; } g.putImageData(o, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 3); return t; })();
 // the shape of it (the top of the picture is upstream): a cushion against the rock, then a tail spreading and thinning downstream
 const ROCK_FOAM_SHAPE = (() => { const c = document.createElement("canvas"); c.width = 128; c.height = 256; const g = c.getContext("2d"); g.filter = "blur(6px)";
   const gr = g.createRadialGradient(64, 60, 6, 64, 60, 50); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.65, "rgba(255,255,255,0.85)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 256);
-  const lg = g.createLinearGradient(0, 64, 0, 246); lg.addColorStop(0, "rgba(255,255,255,0.8)"); lg.addColorStop(0.5, "rgba(255,255,255,0.35)"); lg.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = lg; g.beginPath(); g.moveTo(26, 64); g.lineTo(102, 64); g.lineTo(122, 246); g.lineTo(6, 246); g.closePath(); g.fill();
+  const lg = g.createLinearGradient(0, 64, 0, 246); lg.addColorStop(0, "rgba(255,255,255,0.8)"); lg.addColorStop(0.5, "rgba(255,255,255,0.35)"); lg.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = lg; g.beginPath(); g.moveTo(30, 64); g.lineTo(98, 64); g.lineTo(104, 240); g.lineTo(64, 250); g.lineTo(24, 240); g.closePath(); g.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t; })();
 const ROCK_FOAM_MAT = noWaterInCanoe(new THREE.MeshStandardMaterial({ map: ROCK_FOAM_MAP, alphaMap: ROCK_FOAM_SHAPE, transparent: true, depthWrite: false, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 const ROCK_COLS = [0x8a8478, 0x6e6a62, 0x9a9488, 0x7a7266, 0x84786a, 0x707468];
@@ -53575,13 +53589,15 @@ function landPush() { const pts = [[0, 0], [HULL_L * 0.42, 0], [-HULL_L * 0.42, 
 // the water level where you are: the river, or the lock chamber if you are in one
 function currentWaterY(x, z) { for (const L of LOCKS) { const [lx, lz] = W2L(L.n, x, z); if (Math.abs(lx - L.lx0) < L.LW / 2 + 0.5 && Math.abs(lz) < L.LL / 2 + 1) return L.level; } return waterAt(x, z).y; }
 // ---------- locks: in the chamber, the upper gates close, the water falls to the lower pool (about a metre every 7 seconds), the lower gates open ----------
-function updateLocks(dt) { for (const L of LOCKS) { const [lx, lz] = W2L(L.n, CANOE.x, CANOE.z), inside = Math.abs(lx - L.lx0) < L.LW / 2 - 1 && Math.abs(lz) < L.LL / 2 - 8; L.t += dt;
+function lockHoles() { const U = waterMat.uniforms; let k = 0; for (const L of LOCKS) { if (k >= 4 || !L.water || !L.water.parent || L.water.parent.parent !== WORLD) continue; const n = L.n;
+    U.lockA.value[k].set(n.x - ORIGIN.x, n.z - ORIGIN.z, n.tx, n.tz); U.lockB.value[k].set(L.lx0, L.LW / 2 + 0.3, L.LL / 2 + 0.3, 0); k++; } U.lockN.value = k; }
+function updateLocks(dt) { lockHoles(); for (const L of LOCKS) { const [lx, lz] = W2L(L.n, CANOE.x, CANOE.z), inside = Math.abs(lx - L.lx0) < L.LW / 2 - 1 && Math.abs(lz) < L.LL / 2 - 8; L.t += dt;
     const setGate = (which, open) => { for (const g of L.gates) if (g.userData.which === which) { g.userData.open = lerpN(g.userData.open ?? (which === "upper" ? 1 : 0), open, clampN(dt * 0.35, 0, 1)); g.rotation.y = g.userData.s * g.userData.open * 1.35 * (which === "upper" ? 1 : -1); } };
     if (L.state === "up") { setGate("upper", 1); setGate("lower", 0); L.level = L.up; if (inside) { L.state = "closing"; L.t = 0; say(`${L.f.name}: the gates are closing behind you. The water will drop ${Math.round(L.drop)} m.`, 6); } }
     else if (L.state === "closing") { setGate("upper", 0); if (L.t > 8) { L.state = "lowering"; L.t = 0; } }
     else if (L.state === "lowering") { L.level = lerpN(L.up, L.dn, smooth(0, 42, L.t)); if (L.t > 42) { L.state = "opening"; L.t = 0; say("The lower gates are opening. Paddle out when the light turns green.", 5); } }
     else if (L.state === "opening") { setGate("lower", 1); L.level = L.dn; if (L.t > 9) { L.state = "down"; L.t = 0; } }
-    else if (L.state === "down") { setGate("lower", 1); if (!inside && L.t > 40) { L.state = "raising"; L.t = 0; } }
+    else if (L.state === "down") { setGate("lower", 1); const clear = Math.abs(lx - L.lx0) > L.LW / 2 + 2 || Math.abs(lz) > L.LL / 2 + 12; if (clear && L.t > 40) { L.state = "raising"; L.t = 0; } }
     else if (L.state === "raising") { setGate("lower", 0); L.level = lerpN(L.dn, L.up, smooth(8, 50, L.t)); if (L.t > 50) { L.state = "up"; L.t = 0; } }
     L.water.position.y = L.level - L.n.wl + 0.03; if (L.upperLight) L.upperLight.material.color.set(L.state === "up" ? 0x20ff40 : 0xff2010); if (L.lowerLight) L.lowerLight.material.color.set(L.state === "down" ? 0x20ff40 : 0xff2010); } }
 // ---------- portage: carry the canoe around a low dam ----------
