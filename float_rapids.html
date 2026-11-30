@@ -53083,7 +53083,8 @@ const THREE = {ACESFilmicToneMapping, AddEquation, AddOperation, AdditiveAnimati
 // worked; tributary water was drawn face-down, so creeks looked dry; the river's layout depended on how far ahead it had been built (tributaries took
 // numbers from the river's random sequence when they were made, and the spacing of cities was checked against features already forgotten), so
 // skipping ahead gave a different river from paddling there; the river's surface covered the upper half of a lock chamber and its bed stood above
-// the lower pool, so a draining chamber disappeared under them; and the lower gates closed on a canoe still in the chamber. Built into float_rapids.html by build_rapids.py.
+// the lower pool, so a draining chamber disappeared under them; and the lower gates closed on a canoe still in the chamber;
+// and the heron had no wings (now it folds them standing and flaps them in flight, tucks its neck, trails its legs, and flies away from you). Built into float_rapids.html by build_rapids.py.
 const IS_HEADSET = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
 const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, IS_HEADSET ? 1 : 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.xr.enabled = true; document.body.appendChild(renderer.domElement);
@@ -53507,9 +53508,36 @@ function buildFarm(f) { const n = nodeAt(f.s), r = mulberry(f.seed), B = new Bui
 function buildCabin(f) { const n = nodeAt(f.s), r = mulberry(f.seed), B = new Builder(), lx = -f.side * (n.w / 2 + 14), gy = groundY(n, lx, 0); B.box(6, 3, 8, lx, gy + 1.5, 0, [0x7a5a3a, 0x8a6a48, 0x6a7a5a][Math.floor(r() * 3)]); B.gable(6, 8, 2, lx, gy + 3, 0, 0x4a4a4a, Math.PI / 2);
   for (let k = 0; k < 4; k++) B.box(1.6, 0.12, 2, -f.side * (n.w / 2 - 0.5 - k * 1.6 * -1) + f.side * 0, 0.45, 2, 0x8a6a48); B.box(6.4, 0.12, 1.6, -f.side * (n.w / 2 - 2.5), 0.45, 2, 0x8a6a48); for (const dx of [-3, 0, 3]) B.cyl(0.1, 0.1, 2, -f.side * (n.w / 2 - 2.5) + dx, -0.3, 2.6, 0x5a4a3a, 5);
   B.box(1.5, 0.45, 4.2, -f.side * (n.w / 2 - 3), 0.1, 5.2, 0x5a6a4a); return [put(B.mesh(), n)]; }
-function buildHeron(f) { const n = nodeAt(f.s), lx = -f.side * (n.w / 2 - 0.5), g = new THREE.Group(), grey = M(0x8a9098), white = M(0xd8dcd8), yel = M(0xc8a040);
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), grey); body.scale.set(1, 1, 1.9); body.position.y = 0.95; g.add(body); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.6, 6), white); neck.position.set(0, 1.25, 0.25); neck.rotation.x = 0.5; g.add(neck); const head = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), white); head.position.set(0, 1.52, 0.4); g.add(head); const bill = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.28, 5), yel); bill.rotation.x = Math.PI / 2; bill.position.set(0, 1.5, 0.58); g.add(bill); for (const s of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.8, 4), yel); leg.position.set(s * 0.06, 0.4, 0); g.add(leg); }
-  g.position.set(lx, -0.15, 0); g.rotation.y = Math.random() * 6; const G = new THREE.Group(); G.add(g); put(G, n); G.userData.heron = { bird: g, fly: 0 }; return [G]; }
+// a great blue heron, about 1.2 m tall with a 1.8 m wingspan. Standing, its wings are folded along its sides; when you come close it opens them,
+// tucks its neck into an S, trails its legs and flies off away from you with slow, deep wingbeats (about two a second)
+function buildHeron(f) { const n = nodeAt(f.s), lx = -f.side * (n.w / 2 - 0.5), g = new THREE.Group(), grey = M(0x8a9098), dark = M(0x4a5058), white = M(0xd8dcd8), yel = M(0xc8a040);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), grey); body.scale.set(1, 1, 1.9); body.position.y = 0.95; g.add(body);
+  // neck, head and bill hang from a pivot at the front of the body
+  const neckP = new THREE.Group(); neckP.position.set(0, 1.02, 0.28); g.add(neckP);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.6, 6), white); neck.geometry.translate(0, 0.3, 0); neckP.add(neck);
+  const head = new THREE.Group(); head.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), white)); const bill = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.28, 5), yel); bill.rotation.x = Math.PI / 2; bill.position.z = 0.18; head.add(bill);
+  const plume = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.16, 4), dark); plume.rotation.x = -2.2; plume.position.set(0, 0.03, -0.09); head.add(plume); g.add(head);
+  // legs from the hips
+  const legP = new THREE.Group(); legP.position.set(0, 0.86, -0.08); g.add(legP);
+  for (const sd of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.8, 4), yel); leg.position.set(sd * 0.06, -0.4, 0); legP.add(leg); }
+  // wings: a broad inner part and dark primaries at the tip, hinged at the shoulder
+  const wings = []; for (const sd of [-1, 1]) { const w = new THREE.Group(); w.position.set(sd * 0.14, 1.04, 0.08);
+    const ig = new THREE.BoxGeometry(0.5, 0.025, 0.42), ip = ig.attributes.position; for (let i = 0; i < ip.count; i++) if (sd * ip.getX(i) > 0) ip.setZ(i, ip.getZ(i) * 0.85 - 0.03); ig.computeVertexNormals(); const inner = new THREE.Mesh(ig, grey); inner.position.set(sd * 0.25, 0, -0.04); w.add(inner);
+    // the primaries fold back over the inner wing at the wrist
+    const wrist = new THREE.Group(); wrist.position.set(sd * 0.49, 0.022, 0); w.add(wrist); const tg = new THREE.BoxGeometry(0.42, 0.02, 0.36), tp = tg.attributes.position; for (let i = 0; i < tp.count; i++) { const u = sd * tp.getX(i) / 0.21; if (u > 0) tp.setZ(i, tp.getZ(i) * (1 - 0.55 * u) - 0.1 * u); } tg.computeVertexNormals();
+    const tip = new THREE.Mesh(tg, dark); tip.position.set(sd * 0.21, 0, -0.04); wrist.add(tip);
+    w.userData.sd = sd; w.userData.wrist = wrist; g.add(w); wings.push(w); }
+  g.position.set(lx, -0.15, 0); g.rotation.y = Math.random() * 6; const G = new THREE.Group(); G.add(g); put(G, n);
+  const H = G.userData.heron = { bird: g, fly: 0, neckP, neck, head, legP, wings, v: 0, vy: 0 }; poseHeron(H, 0, 0); return [G]; }
+// k: 0 standing, 1 in flight; ph: wingbeat phase
+function poseHeron(H, k, ph) { const e = k * k * (3 - 2 * k);
+  // the neck: upright standing; drawn back into an S in flight (the head sits close in front of the shoulders)
+  H.neckP.rotation.x = lerpN(0.5, -0.35, e); H.neck.scale.y = lerpN(1, 0.45, e);
+  const nl = 0.6 * H.neck.scale.y, a = H.neckP.rotation.x; H.head.position.set(0, H.neckP.position.y + Math.cos(a) * nl - 0.02 * e, H.neckP.position.z + Math.sin(a) * nl + 0.12 * e);
+  H.legP.rotation.x = lerpN(0, 1.45, e); // legs swing back to trail behind
+  const flap = Math.sin(ph) * 0.62 + 0.12;
+  for (const w of H.wings) { const sd = w.userData.sd; w.rotation.set(0, sd * lerpN(Math.PI / 2 - 0.08, 0, e), sd * lerpN(-0.22, flap, e), "YZX"); w.userData.wrist.rotation.y = sd * lerpN(Math.PI - 0.2, 0.12, e) + (sd * Math.sin(ph - 0.6) * 0.15) * e; } }
+
 // ---------- rapids: the rocks, the foam piled against them and trailing below them ----------
 // lacy white foam with gaps in it (from the same noise as the water's foam), drifting downstream
 const ROCK_FOAM_MAP = (() => { const src = FOAM_NOISE.image, N = src.width, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), d = src.getContext("2d").getImageData(0, 0, N, N), o = g.createImageData(N, N);
@@ -53737,7 +53765,13 @@ renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); f
   camera.getWorldPosition(SKY.position);
   waterMat.uniforms.time.value += dt; FOAM.offset.y -= dt * 0.8; ROCK_FOAM_MAP.offset.y += dt * 0.35; RAPT += dt; announceRapids();
   for (const S of SPLASH) if (S.s.visible) { S.t -= dt; S.v.y -= 9.8 * dt; S.s.position.addScaledVector(S.v, dt); if (S.t <= 0) S.s.visible = false; }
-  for (const [f, objs] of BUILT) if (f.type === "heron") { const G = objs[0], H = G.userData.heron, wp = G.localToWorld(H.bird.position.clone()), d = Math.hypot(wp.x + ORIGIN.x - CANOE.x, wp.z + ORIGIN.z - CANOE.z); if (d < 28 && !H.fly) H.fly = 0.01; if (H.fly) { H.fly += dt; H.bird.position.y += dt * 2.5; H.bird.position.z += dt * 6; H.bird.rotation.z = Math.sin(H.fly * 12) * 0.3; if (H.fly > 8) H.bird.visible = false; } }
+  for (const [f, objs] of BUILT) if (f.type === "heron") { const G = objs[0], H = G.userData.heron, g = H.bird, wp = G.localToWorld(g.position.clone()), d = Math.hypot(wp.x + ORIGIN.x - CANOE.x, wp.z + ORIGIN.z - CANOE.z);
+    if (d < 28 && !H.fly) { H.fly = 0.01; const c = G.worldToLocal(V3(CANOE.x - ORIGIN.x, wp.y, CANOE.z - ORIGIN.z)); H.away = Math.atan2(g.position.x - c.x, g.position.z - c.z); } // away from the canoe
+    if (H.fly && g.visible) { H.fly += dt; const t = H.fly, k = clampN(t / 0.7, 0, 1);
+      let da = H.away - g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); g.rotation.y += da * Math.min(1, dt * 2.5); // turn to fly away
+      H.v = Math.min(H.v + dt * 3, 6.5); H.vy = t < 1.2 ? 2.2 : lerpN(H.vy, 0.7, dt * 0.8); // a quick spring up, then a long shallow climb
+      g.position.x += Math.sin(g.rotation.y) * H.v * dt * k; g.position.z += Math.cos(g.rotation.y) * H.v * dt * k; g.position.y += H.vy * dt;
+      const ph = t * 2 * Math.PI * (t < 1.5 ? 3 : 2.2); poseHeron(H, k, ph); g.position.y += Math.cos(ph) * 0.02 * k; if (t > 14) g.visible = false; } }
   // the comfort vignette narrows the view while the canoe swings round
   VIG.material.opacity = lerpN(VIG.material.opacity, comfortVig && (TURN_MODE === "smooth" || !renderer.xr.isPresenting) ? clampN((Math.abs(CANOE.r) - 0.1) * 2.2, 0, 0.75) : 0, 0.1); VIG.visible = VIG.material.opacity > 0.01;
   if (fadeT >= 0) { fadeT += dt; const o = fadeT < 0.3 ? fadeT / 0.3 : fadeHold > 0 ? 1 : fadeT < 0.6 ? 1 : 1 - (fadeT - 0.6) / 0.35; FADE.material.opacity = clampN(o, 0, 1); if (fadeT >= 0.3 && fadeDo) { fadeDo(); fadeDo = null; } if (fadeHold > 0) fadeT = Math.min(fadeT, 0.5); if (fadeT > 0.95) { fadeT = -1; FADE.visible = false; } }
