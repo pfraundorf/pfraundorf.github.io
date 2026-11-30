@@ -53995,7 +53995,7 @@ const PLACES = [["In front of 218", () => ON(8.6, -9), Math.PI], ["On the porch"
   ["The shore at the mouth of the River Des Peres", () => V3(SHORE[0] - 9, 0, SHORE[1] + 5), -1.0]]; let placeI = 0;
 const floorAt = (x, z, yRef) => { let best = ground(x, z); if (onTrestle(x, z)) best = railH(x, z) + 0.45; for (const R of FLOORS) { const [lx, lz] = toLocal(R, x, z); if (lx < R.x0 || lx > R.x1 || lz < R.z0 || lz > R.z1) continue; if (R.holes.some(([a, b, c, d]) => lx > a && lx < c && lz > b && lz < d)) continue;
     const y = R.y2 === null ? R.y : R.along === "x" ? lerpN(R.y, R.y2, (lx - R.x0) / (R.x1 - R.x0)) : lerpN(R.y, R.y2, (lz - R.z0) / (R.z1 - R.z0)); if (y <= yRef + 0.45 && y > best) best = y; } return best; };
-function goPlace(i) { placeI = (i + PLACES.length) % PLACES.length; const [n, f, h] = PLACES[placeI], p = f(); ME.x = p.x; ME.z = p.z; ME.y = floorAt(p.x, p.z, (p.y ? p.y : ground(p.x, p.z)) + 0.1); yaw = h + F218.ry; pitch = -0.05; vrYaw = yaw; say(`<b>${n}</b>`); }
+function goPlace(i) { placeI = (i + PLACES.length) % PLACES.length; const [n, f, h] = PLACES[placeI], p = f(); ME.x = p.x; ME.z = p.z; ME.y = floorAt(p.x, p.z, (p.y ? p.y : ground(p.x, p.z)) + 0.1); yaw = h + F218.ry; pitch = -0.05; vrFace(yaw); say(`<b>${n}</b>`); }
 function moveTo(nx, nz) { const r = 0.2; let x = nx, z = nz;
   for (let it = 0; it < 3; it++) { for (const w of WALLS) { if (ME.y + 1.7 < w.y0 || ME.y > w.y1 - 0.2) continue; if (Math.max(w.ax, w.bx) < x - 1 || Math.min(w.ax, w.bx) > x + 1 || Math.max(w.az, w.bz) < z - 1 || Math.min(w.az, w.bz) > z + 1) continue;
       const dx = w.bx - w.ax, dz = w.bz - w.az, L2 = dx * dx + dz * dz || 1, t = clampN(((x - w.ax) * dx + (z - w.az) * dz) / L2, 0, 1), px = w.ax + t * dx, pz = w.az + t * dz, d = Math.hypot(x - px, z - pz); if (d < r && d > 1e-6) { x = px + (x - px) / d * r; z = pz + (z - pz) / d * r; } }
@@ -54021,7 +54021,9 @@ addEventListener("pointermove", e => { if (!drag) return; yaw -= (e.clientX - dr
 function start() { if (started) return; started = true; document.getElementById("intro")?.classList.add("gone"); CLOCK.style.display = "block"; goPlace(0);
   say("<b>Sunday, 19 June 1910, five in the afternoon.</b> 218 Etta Avenue, in the Luxemburg district of St. Louis County, just south of the city. Richard Fraundorf is reading on the porch; Louisa is making supper; the children are out in the yard and the street. Walk in (the front door is on the porch), up the stairs, round the yard and the streets. The geese are in the back yard; a little after five, Jennie (Shirley) takes them down to the river (<b>0</b> jumps to the shore where she plays). <b>E</b> reads the blue <b>i</b> points or tells you about a person; <b>1</b>-<b>9</b> and <b>0</b> jump to places; <b>T</b> speeds up time.", 30); }
 document.getElementById("intro")?.addEventListener("click", start);
-const VRB = document.getElementById("vr"), prevB = {};
+const VRB = document.getElementById("vr"), prevB = {}, VRH = { ok: false, x: 0, z: 0 };
+// in VR, turn the rig so that where the head now looks becomes the heading wanted
+function vrFace(h) { vrYaw = renderer.xr.isPresenting ? h - new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y : h; }
 if (navigator.xr) navigator.xr.isSessionSupported("immersive-vr").then(ok => { if (!ok) return; VRB.style.display = "block"; VRB.onclick = async () => { const s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] }); renderer.xr.setReferenceSpaceType("local-floor"); await renderer.xr.setSession(s); start(); vrYaw = yaw; }; });
 
 // ---------- lamplight after dark ----------
@@ -54046,7 +54048,12 @@ renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.1), vr
   else { if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; run = keys.ShiftLeft || keys.ShiftRight; }
   if (started && (mx || my)) { const f = V3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); f.y = 0; f.normalize(); const sdv = V3(-f.z, 0, f.x), sp = (run ? 5.5 : 2.6) * dt; moveTo(ME.x + (f.x * -my + sdv.x * mx) * sp, ME.z + (f.z * -my + sdv.z * mx) * sp); }
   { const fy = floorAt(ME.x, ME.z, ME.y); if (fy >= ME.y - 0.02) { ME.y = fy; ME.vy = 0; } else { ME.vy -= 9.8 * dt; ME.y = Math.max(fy, ME.y + ME.vy * dt); } }
-  rig.position.set(ME.x, ME.y, ME.z); rig.rotation.set(0, vr ? vrYaw : 0, 0); if (!vr) { camera.position.set(0, 1.6, 0); camera.rotation.set(pitch, yaw, 0, "YXZ"); }
+  // in VR, ME is where the head is, not the middle of the play space: walking in the room moves ME (through the walls' collision), and the
+  // rig is set so the head lands on ME, so a snap turn turns about the head and a jump to a place puts the head there
+  if (vr) { const hx = camera.position.x, hz = camera.position.z, c = Math.cos(vrYaw), s = Math.sin(vrYaw);
+    if (VRH.ok) { const dx = hx - VRH.x, dz = hz - VRH.z; if ((dx || dz) && Math.hypot(dx, dz) < 1) { moveTo(ME.x + dx * c + dz * s, ME.z - dx * s + dz * c); const fy = floorAt(ME.x, ME.z, ME.y); if (fy >= ME.y - 0.02) ME.y = fy; } }
+    VRH.ok = true; VRH.x = hx; VRH.z = hz; rig.position.set(ME.x - (hx * c + hz * s), ME.y, ME.z - (-hx * s + hz * c)); rig.rotation.set(0, vrYaw, 0); }
+  else { VRH.ok = false; rig.position.set(ME.x, ME.y, ME.z); rig.rotation.set(0, 0, 0); camera.position.set(0, 1.6, 0); camera.rotation.set(pitch, yaw, 0, "YXZ"); }
   sunL.position.set(ME.x + sd.x * 200, ME.y + Math.max(sd.y, 0.05) * 200, ME.z + sd.z * 200); sunL.target.position.set(ME.x, ME.y, ME.z); sky.position.copy(rig.position);
   // the streetcars (a stop at Etta), the buggy, the train, the boat
   for (const C of CARS) { if (C.wait > 0) C.wait -= dt; else { const before = C.s; C.s += C.dir * 7 * dt; if ((before - ETTA_S) * (C.s - ETTA_S) < 0) C.wait = 15; if (C.s > BW_LEN - 6) { C.s = BW_LEN - 6; C.dir = -1; C.wait = 30; } if (C.s < 6) { C.s = 6; C.dir = 1; C.wait = 30; } }
