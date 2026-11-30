@@ -55021,7 +55021,7 @@ let placeI = 0;
 // there can be stood on, the ground counts after all
 const floorAt = (x, z, yRef) => { const g = ground(x, z); let best = -1e9, inside = false; for (const R of FLOORS) { const [lx, lz] = toLocal(R, x, z), e = 0.06; if (lx < R.x0 - e || lx > R.x1 + e || lz < R.z0 - e || lz > R.z1 + e) continue; inside = true; if (R.holes.some(([a, b, c, d]) => lx > a && lx < c && lz > b && lz < d)) continue;
     const y = R.y2 === null ? R.y : R.along === "x" ? lerpN(R.y, R.y2, (lx - R.x0) / (R.x1 - R.x0)) : lerpN(R.y, R.y2, (lz - R.z0) / (R.z1 - R.z0)); if (y <= yRef + 0.45 && y > best) best = y; } if (!inside && g > best) best = g; return best > -1e8 ? best : g; };
-function goPlace(i) { placeI = (i + PLACES.length) % PLACES.length; const [n, f, h] = PLACES[placeI], p = f(); ME.x = p.x; ME.z = p.z; ME.y = floorAt(p.x, p.z, p.y + 0.1); ME.vy = 0; yaw = h; pitch = PLACES[placeI][3] ?? -0.05; vrYaw = yaw; say(`<b>${n}</b>`, 6); updateGround(true); fillTrees(); menuEl.style.display = "none"; }
+function goPlace(i) { placeI = (i + PLACES.length) % PLACES.length; const [n, f, h] = PLACES[placeI], p = f(); ME.x = p.x; ME.z = p.z; ME.y = floorAt(p.x, p.z, p.y + 0.1); ME.vy = 0; yaw = h; pitch = PLACES[placeI][3] ?? -0.05; vrFace(yaw); say(`<b>${n}</b>`, 6); updateGround(true); fillTrees(); menuEl.style.display = "none"; }
 function moveTo(nx, nz) { const r = 0.22; let x = nx, z = nz;
   for (let it = 0; it < 3; it++) { for (const w of WALLS) { if (ME.y + 1.7 < w.y0 || ME.y > w.y1 - 0.2) continue; if (Math.max(w.ax, w.bx) < x - 1 || Math.min(w.ax, w.bx) > x + 1 || Math.max(w.az, w.bz) < z - 1 || Math.min(w.az, w.bz) > z + 1) continue;
       const dx = w.bx - w.ax, dz = w.bz - w.az, L2 = dx * dx + dz * dz || 1, t = clampN(((x - w.ax) * dx + (z - w.az) * dz) / L2, 0, 1), px = w.ax + t * dx, pz = w.az + t * dz, d = Math.hypot(x - px, z - pz); if (d < r && d > 1e-6) { x = px + (x - px) / d * r; z = pz + (z - pz) / d * r; } }
@@ -55051,7 +55051,9 @@ addEventListener("pointermove", e => { if (!drag) return; yaw -= (e.clientX - dr
 function start() { if (started) return; started = true; document.getElementById("intro")?.classList.add("gone"); CLOCK.style.display = "block"; goPlace(0);
   say("<b>Saturday, 18 July 1964, half past two.</b> North Main Street, Edwardsville, in front of the Madison County jail: the sheriff's house of 1869 with the jail behind it. Walk in by the front door; the way into the jail is through the booking area and the prisoners' side of the visiting room. <b>M</b> lists places to go (or <b>1</b>-<b>0</b>, <b>N</b>, <b>P</b>); <b>E</b> reads the blue <b>i</b> points, which say what is known and what is guessed; <b>T</b> speeds up time.", 30); }
 document.getElementById("intro")?.addEventListener("click", start);
-const VRB = document.getElementById("vr"), prevB = {};
+const VRB = document.getElementById("vr"), prevB = {}, VRH = { ok: false, x: 0, z: 0 };
+// in VR, turn the rig so that where the head now looks becomes the heading wanted
+function vrFace(h) { vrYaw = renderer.xr.isPresenting ? h - new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y : h; }
 if (navigator.xr) navigator.xr.isSessionSupported("immersive-vr").then(ok => { if (!ok) return; VRB.style.display = "block"; VRB.onclick = async () => { const s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] }); renderer.xr.setReferenceSpaceType("local-floor"); await renderer.xr.setSession(s); start(); vrYaw = yaw; }; });
 
 // ---------- the loop ----------
@@ -55066,7 +55068,12 @@ renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.1), vr
   else { if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; run = keys.ShiftLeft || keys.ShiftRight; }
   if (started && (mx || my)) { const f = V3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); f.y = 0; f.normalize(); const sdv = V3(-f.z, 0, f.x), sp = (run ? 6 : 2.6) * dt; moveTo(ME.x + (f.x * -my + sdv.x * mx) * sp, ME.z + (f.z * -my + sdv.z * mx) * sp); }
   { const fy = floorAt(ME.x, ME.z, ME.y); if (fy >= ME.y - 0.02) { ME.y = fy; ME.vy = 0; } else { ME.vy -= 9.8 * dt; ME.y = Math.max(fy, ME.y + ME.vy * dt); } }
-  rig.position.set(ME.x, ME.y, ME.z); rig.rotation.set(0, vr ? vrYaw : 0, 0); if (!vr) { camera.position.set(0, 1.6, 0); camera.rotation.set(pitch, yaw, 0, "YXZ"); }
+  // in VR, ME is where the head is, not the middle of the play space: walking in the room moves ME (through the walls' collision), and the
+  // rig is set so the head lands on ME, so a snap turn turns about the head and a jump to a place puts the head there
+  if (vr) { const hx = camera.position.x, hz = camera.position.z, c = Math.cos(vrYaw), s = Math.sin(vrYaw);
+    if (VRH.ok) { const dx = hx - VRH.x, dz = hz - VRH.z; if ((dx || dz) && Math.hypot(dx, dz) < 1) { moveTo(ME.x + dx * c + dz * s, ME.z - dx * s + dz * c); const fy = floorAt(ME.x, ME.z, ME.y); if (fy >= ME.y - 0.02) ME.y = fy; } }
+    VRH.ok = true; VRH.x = hx; VRH.z = hz; rig.position.set(ME.x - (hx * c + hz * s), ME.y, ME.z - (-hx * s + hz * c)); rig.rotation.set(0, vrYaw, 0); }
+  else { VRH.ok = false; rig.position.set(ME.x, ME.y, ME.z); rig.rotation.set(0, 0, 0); camera.position.set(0, 1.6, 0); camera.rotation.set(pitch, yaw, 0, "YXZ"); }
   sunL.position.set(ME.x + sd.x * 250, ME.y + Math.max(sd.y, 0.05) * 250, ME.z + sd.z * 250); sunL.target.position.set(ME.x, ME.y, ME.z); sky.position.copy(rig.position);
   if (PH.HOLE) { const dx = ME.x - JO[0], dz = ME.z - JO[1], X = dx * JUX + dz * JUZ, Z = -dx * JUZ + dz * JUX; PH.HOLE.visible = X > -8 && X < 28 && Z > 54 && Z < 85 && ME.y - JY < PH.GF - 1.5; }
   if (COURT.HOLE) { const v = COURT.V.set(ME.x, ME.y, ME.z).applyMatrix4(COURT.INV); COURT.HOLE.visible = Math.abs(v.x) < COURT.W - 0.3 && v.z < -0.3 && v.z > -COURT.D + 0.3 && v.y < 17; }
