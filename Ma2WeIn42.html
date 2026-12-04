@@ -54181,13 +54181,9 @@ function placeVR() { const vr = renderer.xr.isPresenting || self.__fakeVR; setNe
     /* put the rider's actual head on the seat's eye point, wherever they stand or sit in their room and however tall they are:
        the anchor is the headset position (rig coordinates) taken when they sat down; it is retaken if the head wanders more than 0.45 m, or on the left stick click */
     const head = self.__fakeVR ? V3(...(self.__fakeHead || [0, 1.25, 0])) : camera.position.clone(), live = renderer.xr.isPresenting && head.lengthSq() > 1e-6;
-    if (!VR.anchor || VR.reAnchor || (live && head.distanceTo(VR.anchor) > 0.45)) { VR.anchor = live || self.__fakeVR ? head.clone() : V3(0, 1.2, 0); if (self.__fakeBad) VR.anchor.set(0, 0, 0); VR.reAnchor = false; VR.reset = true; }
+    if (!VR.anchor || VR.reAnchor || (live && head.distanceTo(VR.anchor) > 0.45)) { VR.anchor = live || self.__fakeVR ? head.clone() : V3(0, 1.2, 0); if (self.__fakeBad) VR.anchor.set(0, 0, 0); VR.reAnchor = false; }
     const eye = CAM.seat.clone().sub(SEAT.pivot).applyEuler(rig.rotation).add(SEAT.pivot);   // the seat's eye point, turned with the cradle
-    if (VR.reset) { VR.corr = V3(); VR.reset = false; }
-    /* closed loop: measure where the headset was actually drawn last frame, in capsule coordinates; if it is more than 0.3 m from the seat's eye point, shift the rig to fix it */
-    if (VR.lastEye && VR.corr) { const xc = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera, a = V3(); xc.getWorldPosition(a); cabinGroup.worldToLocal(a);
-      const err = VR.lastEye.clone().sub(a); VR.err = err.length(); if (VR.err > 0.3 && VR.err < 50) VR.corr.add(err.applyQuaternion(new THREE.Quaternion().setFromEuler(rig.rotation).invert())); }   /* kept in seat coordinates, so it turns with the seat */
-    VR.lastEye = eye.clone(); rig.position.copy(eye.sub(VR.anchor.clone().applyEuler(rig.rotation))).add((VR.corr || V3()).clone().applyEuler(rig.rotation)); }
+    rig.position.copy(eye.sub(VR.anchor.clone().applyEuler(rig.rotation))); }
   else if (CAM.view === "station") { rig.scale.setScalar(1); rig.position.set(ST_CAM.pos.x, 0, ST_CAM.pos.z); rig.rotation.set(0, ST_CAM.yaw + VR.yaw, 0); }
   else { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); } }
 // dioramas in VR: whole scenes are scaled down around the rig
@@ -54252,7 +54248,7 @@ function frame() {
   if (CAM.view === "section") { const [x, y] = secXY(w.f, w.z), k = CAM.sec.dist / 2600; secCap.position.set(x, y, SEC.W + 4); secCap.scale.setScalar(Math.max(4, 7 * k)); secCapLbl.position.set(x, y, SEC.W + 4); secLabels.visible = showLabels; secCapLbl.visible = showLabels; }
   if (CAM.view === "globe") { const p = E2W(scl(F.P, 1e-3)).addScaledVector(NW, 12); gCap.position.copy(p); gCapLbl.position.copy(p); gLabels.visible = showLabels; gCapLbl.visible = showLabels; gCap.scale.setScalar(CAM.glb.dist / 17000); }
   vrDiorama(); placeCamera();
-  if (frameN % 6 === 0) { pausedTag(); const lines = hudLines(F, w, T, P, rk); HUD.innerHTML = lines.join("<br>"); if (vr || self.__fakeVR) { if (frameN % 30 === 0) drawWrist(CAM.view === "cabin" ? [...lines, `VR seat check: your head is ${Math.round((VR.err || 0) * 100)} cm from the seat (left stick click re-centres)`] : lines); } drawProfile(); if (frameN % 30 === 0) $("play").textContent = playing ? "❚❚ Pause" : (cur.t >= TR.T - 0.01 ? "↺ Again" : "▶ Go"); }
+  if (frameN % 6 === 0) { pausedTag(); const lines = hudLines(F, w, T, P, rk); HUD.innerHTML = lines.join("<br>"); if (vr || self.__fakeVR) { if (frameN % 30 === 0) drawWrist(lines); } drawProfile(); if (frameN % 30 === 0) $("play").textContent = playing ? "❚❚ Pause" : (cur.t >= TR.T - 0.01 ? "↺ Again" : "▶ Go"); }
   wrist.visible = (vr || !!self.__fakeVR) && started; if (self.__fakeVR && !wrist.parent) { rig.add(wrist); wrist.position.set(-0.25, 0.95, -0.45); wrist.rotation.set(-0.6, 0.3, 0); }
   renderer.render(scene, camera); }
 function hudLines(F, w, T, P, rk) { const v = cur.v, to = ST.dir > 0 ? "Wellington" : "Madrid", fr = ST.dir > 0 ? "Madrid" : "Wellington";
