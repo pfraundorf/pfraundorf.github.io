@@ -53466,7 +53466,7 @@ for (let row = 0; row < 7; row++) for (const x of [-0.95, -0.45, 0.45, 0.95]) { 
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.09), seatMat); head.position.set(0, y0 + 0.92, 0.2); g.add(head);
   const foot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.22), seatMat2); foot.position.set(0, y0 - 0.4, -0.34); g.add(foot);
   const shin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.05), seatMat2); shin.position.set(0, y0 - 0.2, -0.25); g.add(shin);
-  for (const sx of [-0.235, 0.235]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95, 0.5), seatMat2); side.position.set(sx, y0 + 0.4, 0.0); g.add(side);   // cradle cheeks, up to the pivot
+  for (const sx of [-0.235, 0.235]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 0.05), seatMat2); side.position.set(sx, y0 + 0.3, 0.0); g.add(side); const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.4), seatMat2); arm.position.set(sx, y0 + 0.22, -0.05); g.add(arm);   // slim cradle arms up to the pivot, and armrests
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 14), seatMat2); hub.rotation.z = Math.PI / 2; hub.position.set(sx * 1.12, 0, 0); g.add(hub); }
   g.position.set(x, SEAT.pivot.y, z); cabin.add(g); SEATS.push(g);
   for (const sx of [-0.27, 0.27]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, SEAT.pivot.y, 0.06), seatMat2); post.position.set(x + sx, SEAT.pivot.y / 2, z); cabin.add(post); } }   // the yoke (fixed to the floor)
@@ -54020,7 +54020,7 @@ const SFX = { nodes: null,
 const VIEWS = ["station", "cabin", "section", "globe"], VIEW_NAMES = { station: "Platform", cabin: "Cabin", section: "Cross-section", globe: "Whole Earth" };
 const CAM = { view: "station", yaw: 0, pitch: -0.03, seat: V3(-0.45, 1.12, -3.43), sec: { yaw: 0.0, pitch: 0.12, dist: 10500, tx: 0, ty: -3000, follow: false }, glb: { yaw: 0.55, pitch: 0.42, dist: 13500 } };
 let scene = cabin;
-function setView(v) { CAM.view = v; scene = v === "station" ? stationScene : v === "cabin" ? cabin : v === "section" ? section : globe; if (v === "station") updateStation(true); if (v === "cabin") { cabinGroup.add(rig); syncCabin(); if (Math.abs(SEAT.th) > 0.8 && Math.abs(CAM.yaw) < 0.3) { CAM.yaw = 1.3; CAM.pitch = 0; } }   /* seat swung right round at a station: face a window, not the floor */ else scene.add(rig); setNearFar(); updateUI(); placeVR(); }
+function setView(v) { CAM.view = v; scene = v === "station" ? stationScene : v === "cabin" ? cabin : v === "section" ? section : globe; if (v === "station") updateStation(true); if (v === "cabin") { VR.reAnchor = true; cabinGroup.add(rig); syncCabin(); if (Math.abs(SEAT.th) > 0.8 && Math.abs(CAM.yaw) < 0.3) { CAM.yaw = 1.3; CAM.pitch = 0; } }   /* seat swung right round at a station: face a window, not the floor */ else scene.add(rig); setNearFar(); updateUI(); placeVR(); }
 function setNearFar() { const vr = renderer.xr.isPresenting || !!self.__fakeVR; const near = CAM.view === "cabin" || CAM.view === "station"; camera.near = vr ? 0.03 : near ? 0.05 : 2; camera.far = vr ? 2500 : near ? 4000 : 4e5; camera.updateProjectionMatrix(); }
 function secCenter() { if (!CAM.sec.follow) return [CAM.sec.tx, CAM.sec.ty]; const w = where(forces(cur.s, cur.v).P); const [x, y] = secXY(w.f, w.z); return [x, y]; }
 const glbBasis = (() => { const z = NW.clone(), y = V3(0, 1, 0).sub(z.clone().multiplyScalar(z.y)).normalize(), x = y.clone().cross(z); return { x, y, z }; })();
@@ -54032,7 +54032,7 @@ function seatRig() { if (self.__noSeatRig) { rig.rotation.set(0, 0, 0); rig.posi
   rig.position.set(0, p.y - (c * p.y - sn * p.z), p.z - (sn * p.y + c * p.z)); }
 function placeCamera() {
   if (renderer.xr.isPresenting && !self.__fakeVR) return;
-  if (self.__fakeVR) { camera.position.set(0, 1.25, 0); camera.rotation.set(CAM.pitch, CAM.yaw, 0, "YXZ"); return; }
+  if (self.__fakeVR) { camera.position.set(...(self.__fakeHead || [0, 1.25, 0])); camera.rotation.set(CAM.pitch, CAM.yaw, 0, "YXZ"); return; }
   if (CAM.view === "cabin") { seatRig(); rig.scale.setScalar(1); camera.position.copy(CAM.seat); camera.rotation.set(CAM.pitch, CAM.yaw, 0, "YXZ"); return; }
   if (CAM.view === "station") { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); camera.position.copy(ST_CAM.pos); camera.rotation.set(ST_CAM.pitch, ST_CAM.yaw, 0, "YXZ"); return; }
   rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1);
@@ -54167,8 +54167,13 @@ function drawWrist(lines) { const g = wristTex.userData.g; g.clearRect(0, 0, 640
 const VR = { yaw: 0, scale: 1, rot: 0, tilt: 0, prev: {} };
 function placeVR() { const vr = renderer.xr.isPresenting || self.__fakeVR; setNearFar(); vrPanel.position.set(0, 1.0, -0.75); vrPanel.rotation.set(-0.35, 0, 0);
   if (!vr) { secRoot.position.set(0, 0, 0); secRoot.scale.setScalar(1); secRoot.rotation.set(0, 0, 0); for (const o of globe.children) if (o.userData.vrMoved) {} return; }
-  if (CAM.view === "cabin") { rig.scale.setScalar(1); const p = SEAT.pivot.clone(), c = Math.cos(SEAT.th), sn = Math.sin(SEAT.th); rig.rotation.set(SEAT.th, VR.yaw, 0, "XYZ");
-    rig.position.set(CAM.seat.x, p.y - (c * p.y - sn * p.z) + 0 * c, p.z - (sn * p.y + c * p.z) + (CAM.seat.z + 0.3) * 0); rig.position.y += 0; rig.position.z += 0; const q = V3(CAM.seat.x, 0, CAM.seat.z).sub(p).applyEuler(rig.rotation).add(p); rig.position.copy(q); }
+  if (CAM.view === "cabin") { rig.scale.setScalar(1); rig.rotation.set(SEAT.th, VR.yaw, 0, "XYZ");
+    /* put the rider's actual head on the seat's eye point, wherever they stand or sit in their room and however tall they are:
+       the anchor is the headset position (rig coordinates) taken when they sat down; it is retaken if the head wanders more than 0.45 m, or on the left stick click */
+    const head = self.__fakeVR ? V3(...(self.__fakeHead || [0, 1.25, 0])) : camera.position.clone(), live = renderer.xr.isPresenting && head.lengthSq() > 1e-6;
+    if (!VR.anchor || VR.reAnchor || (live && head.distanceTo(VR.anchor) > 0.45)) { VR.anchor = live || self.__fakeVR ? head.clone() : V3(0, 1.2, 0); VR.reAnchor = false; }
+    const eye = CAM.seat.clone().sub(SEAT.pivot).applyEuler(rig.rotation).add(SEAT.pivot);   // the seat's eye point, turned with the cradle
+    rig.position.copy(eye.sub(VR.anchor.clone().applyEuler(rig.rotation))); }
   else if (CAM.view === "station") { rig.scale.setScalar(1); rig.position.set(ST_CAM.pos.x, 0, ST_CAM.pos.z); rig.rotation.set(0, ST_CAM.yaw + VR.yaw, 0); }
   else { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); } }
 // dioramas in VR: whole scenes are scaled down around the rig
@@ -54187,10 +54192,10 @@ function vrInput() { const s = renderer.xr.getSession(); if (!s) return; const P
     if (h === "right") { if (edge("rt", b(0))) nextStop(1); if (edge("rg", b(1))) togglePlay(); if (edge("ra", b(4))) { warp = WARPS[Math.min(WARPS.length - 1, WARPS.indexOf(warp) + 1)]; updateUI(); } if (edge("rb", b(5))) { tubeU.uXray.value = 1 - tubeU.uXray.value; updateUI(); }
       const tx = a[ax] || 0, ty = a[ax + 1] || 0; if (CAM.view === "cabin" || CAM.view === "station") { if (Math.abs(tx) > 0.7 && !P.turn) { VR.yaw -= Math.sign(tx) * Math.PI / 6; P.turn = true; } else if (Math.abs(tx) < 0.3) P.turn = false; }
       else { VR.rot += tx * 0.03; VR.scale = clampN(VR.scale * Math.exp(-ty * 0.03), 0.3, 8); } }
-    else { if (edge("lt", b(0))) nextStop(-1); if (edge("lg", b(1))) togglePlay(); if (edge("lx", b(4))) setView(VIEWS[(VIEWS.indexOf(CAM.view) + 1) % VIEWS.length]); if (edge("ly", b(5))) { warp = WARPS[Math.max(0, WARPS.indexOf(warp) - 1)]; updateUI(); }
+    else { if (edge("lt", b(0))) nextStop(-1); if (edge("lg", b(1))) togglePlay(); if (edge("ls", b(3))) VR.reAnchor = true; if (edge("lx", b(4))) setView(VIEWS[(VIEWS.indexOf(CAM.view) + 1) % VIEWS.length]); if (edge("ly", b(5))) { warp = WARPS[Math.max(0, WARPS.indexOf(warp) - 1)]; updateUI(); }
       const ty = a[ax + 1] || 0; if (CAM.view === "section" || CAM.view === "globe") VR.tilt = clampN(VR.tilt + ty * 0.02, -1.2, 1.2); } } }
 if (navigator.xr) navigator.xr.isSessionSupported("immersive-vr").then(ok => { if (!ok) return; const B = $("vr"); B.style.display = "block";
-  B.onclick = async () => { const s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] }); renderer.xr.setReferenceSpaceType("local-floor"); await renderer.xr.setSession(s); start(); audioInit(); placeVR();
+  B.onclick = async () => { const s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] }); renderer.xr.setReferenceSpaceType("local-floor"); await renderer.xr.setSession(s); start(); audioInit(); VR.reAnchor = true; placeVR();
     s.addEventListener("end", () => { placeVR(); vrDiorama(); camera.position.set(0, 0, 0); }); }; }).catch(() => {});
 
 // ======================= per-frame =======================
@@ -54210,7 +54215,7 @@ function pausedTag() { if (!FROZ.tag) { const d = document.createElement("div");
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.1), vr = renderer.xr.isPresenting; frameN++;
   if (msgTimer < 1e8) { msgTimer -= dt; if (msgTimer <= 0) { MSG.style.display = "none"; vrPanel.visible = false; msgTimer = 1e9; } }
-  if (vr) { vrInput(); if (CAM.view === "cabin" || CAM.view === "station") placeVR(); }
+  if (vr) vrInput(); if ((vr || self.__fakeVR) && (CAM.view === "cabin" || CAM.view === "station")) placeVR();
   if (playing && started && !seqStep(dt * warp)) { const t1 = Math.min(TR.T, cur.t + dt * warp), prev = cur; cur = stateAt(t1); cabinEvents(prev.s, cur.s);
     if (pauseAtStops) for (const S of orderedStops()) { const sS = stopS(S); if (S.i !== lastStop && sS > 0 && sS < TR.L - 1 && ((prev.s < sS && cur.s >= sS) || (prev.s > sS && cur.s <= sS))) { const tt = timeAtS(sS); cur = stateAt(tt !== null && tt <= t1 ? tt : t1); lastStop = S.i; playing = false; showStop(S); updateUI(); break; } }
     emgEvents(prev.t, cur.t);
