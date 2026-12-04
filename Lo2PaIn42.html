@@ -53332,8 +53332,8 @@ const tubeMat = new THREE.ShaderMaterial({ uniforms: tubeU, side: THREE.BackSide
   vertexShader: `varying float vAl; varying vec2 vQ; varying float vH;
     void main(){ vAl = -position.z; float ang = atan(position.y, position.x); vQ = vec2(ang * ${RT.toFixed(2)}, 0.0); vH = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `uniform float uOff, uBlur, uA, uB, uC, uEdgeF, uEdgeB, uXray, uLight, uSharp; uniform vec3 uGlow; varying float vAl; varying vec2 vQ; varying float vH;
-    float hsh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hsh(i), hsh(i + vec2(1,0)), f.x), mix(hsh(i + vec2(0,1)), hsh(i + vec2(1,1)), f.x), f.y); }
+    float hsh(vec2 p){ p = mod(p, 1024.0); vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }   // precision-safe hash
+    float vn(vec2 p){ p = mat2(0.866, -0.5, 0.5, 0.866) * p; vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); return mix(mix(hsh(i), hsh(i + vec2(1,0)), f.x), mix(hsh(i + vec2(0,1)), hsh(i + vec2(1,1)), f.x), f.y); }
     float fbm(vec2 p){ return 0.5 * vn(p) + 0.3 * vn(p * 2.03 + 7.1) + 0.2 * vn(p * 4.1 + 3.3); }
     vec3 rock(float t, vec2 q, float h){   // q = (along m, around m), h = height m; t = formation index
       float n1 = vn(q * 40.0), n2 = vn(q * 9.0 + 3.1), b = fbm(vec2(h * 3.0 + 0.2 * vn(q * 0.4), q.x * 0.02));
@@ -54133,7 +54133,7 @@ function frame() {
   const F = forces(cur.s, cur.v), w = where(F.P), T = tempAt(w.f, w.z), P = pressAt(w.f, w.z), rk = rockAt(w.f, w.z);
   // cabin
   const moving = playing && !(SEQ.kind) && Math.abs(cur.v) > 0.05; FROZ.k += ((moving ? 0 : 1) - FROZ.k) * Math.min(1, dt * 4);
-  if (CAM.view === "cabin") { tubeU.uOff.value = cur.s % 10000; tubeU.uBlur.value = (Math.abs(cur.v) / 60) * (1 - FROZ.k); tubeU.uSharp.value = FROZ.k * FROZ.k; const sg = Math.sign(cur.v) || 1;
+  if (CAM.view === "cabin") { tubeU.uOff.value = cur.s % 400; /* small offsets keep float32 precision for fine rock detail */ tubeU.uBlur.value = (Math.abs(cur.v) / 60) * (1 - FROZ.k); tubeU.uSharp.value = FROZ.k * FROZ.k; const sg = Math.sign(cur.v) || 1;
     const [dF, tF] = rockAhead(cur.s, 1), [dB, tB] = rockAhead(cur.s, -1); tubeU.uA.value = rk; tubeU.uB.value = tF; tubeU.uEdgeF.value = dF; tubeU.uC.value = tB; tubeU.uEdgeB.value = -dB; tubeU.uGlow.value.set(0, 0, 0);
     strap.rotation.z = Math.atan2(-F.side, F.up); strap.rotation.x = Math.atan2(-(F.along * 0), F.up);
     if (frameN % 12 === 0) drawScreen(F, w, T, P, rk); }
