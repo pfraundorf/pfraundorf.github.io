@@ -96,6 +96,8 @@ site.rotation.y = Math.PI / 2 - NORTH_TILT;
 scene.add(site);
 const brewery = new THREE.Group(); site.add(brewery);
 const labels = new THREE.Group(); site.add(labels);
+const stepsG = new THREE.Group(); site.add(stepsG);  // outside steps (always shown, whatever building you are in)
+const FLIGHTS = [], PADS = [];                      // ...their heights, and raised porch floors, for walking (map px)
 
 // ---------------------------------------------------------------- materials
 function canvasTex(w, h, draw, rep = [1, 1]) {
@@ -145,6 +147,22 @@ function prism(poly, y0, y1, mat, parent = site) {
 }
 const rect = (u0, v0, u1, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 function block(u0, v0, u1, v1, y0, y1, mat, parent) { return prism(rect(u0, v0, u1, v1), y0, y1, mat, parent); }
+// A flight of n steps over a map rectangle, rising to `top` at its `side` ('u-', 'u+', 'v-' or 'v+'), kept for walking.
+function flight(u0, v0, u1, v1, side, n, top, mat = MAT.stone) {
+  [u0, u1] = [Math.min(u0, u1), Math.max(u0, u1)]; [v0, v1] = [Math.min(v0, v1), Math.max(v0, v1)];
+  FLIGHTS.push({ u0, v0, u1, v1, side, n, top });
+  for (let k = 0; k < n; k++) { const fr = (n - k) / n; let a = u0, b = v0, c = u1, d = v1;
+    if (side === 'u-') c = u0 + (u1 - u0) * fr; else if (side === 'u+') a = u1 - (u1 - u0) * fr;
+    else if (side === 'v-') d = v0 + (v1 - v0) * fr; else b = v1 - (v1 - v0) * fr;
+    block(a, b, c, d, 0, top * (k + 1) / n, mat, stepsG); }
+}
+function stepHeight(u, v) {                           // height of an outside step or porch floor at map px, or null
+  for (const F of FLIGHTS) if (u >= F.u0 && u <= F.u1 && v >= F.v0 && v <= F.v1) {
+    const t = F.side[0] === 'u' ? (u - F.u0) / (F.u1 - F.u0) : (v - F.v0) / (F.v1 - F.v0), a = F.side[1] === '-' ? t : 1 - t;
+    return F.top * (Math.min(F.n - 1, Math.floor((1 - a) * F.n)) + 1) / F.n; }
+  for (const P of PADS) if (u >= P[0] && u <= P[2] && v >= P[1] && v <= P[3]) return P[4];
+  return null;
+}
 // Hip roof over a map rectangle; ridge along the long side.
 function hipRoof(u0, v0, u1, v1, y, rise, mat = MAT.slate, parent = site, over = 0.35) {
   let x0 = mx(u0) - over, x1 = mx(u1) + over, z0 = mz(v0) - over, z1 = mz(v1) + over;
@@ -360,15 +378,15 @@ const _n0 = site.children.length;
   // REVISED: the 1915a photo shows the entrance bay right beside the NW tower, which is where the
   // 1896 map draws the loggia, so the front door is placed at the back of the loggia.
   { block(...r(1172, 356, 1238, 362), H1, H1 + f(10), MAT.stone);               // stone door surround
-    block(...r(1182, 354, 1228, 358), H1, H1 + f(9), MAT.door);                  // arched double doors
-    const ah = new THREE.Mesh(new THREE.CircleGeometry(23 * S, 16, 0, Math.PI), MAT.door); ah.material.side = THREE.DoubleSide;
+    block(...r(1182, 354, 1228, 358), f(10.5), H1 + f(9), MAT.window);           // transom over the doorway (doors stand open inside)
+    const ah = new THREE.Mesh(new THREE.CircleGeometry(23 * S, 16, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x1d2228, roughness: .2, metalness: .3, side: THREE.DoubleSide }));
     { const [u, v] = R(1205, 353.8); ah.position.set(mx(u), H1 + f(9), mz(v)); site.add(ah); }
     block(...r(1190, 352, 1220, 357), H1 + f(12.5), H1 + f(14.5), MAT.stone);    // AB cartouche (photo 1915b)
-    for (let i = 0; i < 4; i++) block(...r(1160, 220 + i * 14, 1250, 276), 0, H1 - i * f(1), MAT.stone);
+    flight(...r(1160, 220, 1250, 276), 'v+', 4, H1);                              // steps up to the loggia
     const fp = addMesh(new THREE.CylinderGeometry(.06, .08, f(20), 6), MAT.dark); const [u, v] = R(1205, 300);
     fp.position.set(mx(u), EAVE_NEW + f(6), mz(v)); }
   // north terrace and steps with a stone balustrade (Whipple steps; photo 1899a)
-  for (let i = 0; i < 5; i++) block(...r(1470 + i * 13, 595, 1535, 785), 0, H1 - i * f(0.8), MAT.stone);
+  flight(...r(1470, 595, 1535, 785), 'u-', 5, H1);
   balustrade(...r(1470, 590, 1535, 600), H1, f(3)); balustrade(...r(1470, 780, 1535, 790), H1, f(3));
   // stone quoins and dormers on the north block; chimneys (photos 1899a, 1915a, 1915c)
   quoins(...r(1060, 360, 1420, 780), H1, EAVE_NEW);
@@ -377,6 +395,9 @@ const _n0 = site.children.length;
   for (const [x, y, h] of [[1120, 470, 58], [1330, 690, 58], [700, 640, 50], [380, 700, 46]]) block(...r(x - 14, y - 10, x + 14, y + 10), f(30), f(h), MAT.brick);
   // piazzas (frame porches) on the east side of the old house
   porch(...r(245, 792, 530, 850)); porch(...r(480, 892, 905, 955));
+  PADS.push([...r(245, 788, 530, 850), f(3)], [...r(480, 888, 905, 955), f(3)]);
+  flight(...r(380, 850, 435, 878), 'v-', 3, f(3), MAT.frame); flight(...r(720, 955, 775, 983), 'v-', 3, f(3), MAT.frame);
+  flight(...r(295, 360, 345, 400), 'v+', 3, f(3));                                 // kitchen yard door
   // cast-iron and glass porte-cochère with cresting, just SOUTH of the oculus tower, against the old house's
   // west face, over an arched side door the family knows as the servants' door (photos 1915a, 1915e).
   // Not on the 1896 plate; on the 1909 Sanborn (glass, about 10 x 13 ft).  Date of building unknown.
@@ -386,7 +407,7 @@ const _n0 = site.children.length;
     block(...r(812, 290, 818, 400), top, top + f(1.5), MAT.iron);
     for (const [x, y] of [[715, 293], [815, 293]]) post(...R(x, y), top, .09, MAT.iron);
     for (const [x, y] of [[715, 293], [815, 293]]) { const fn = addMesh(new THREE.ConeGeometry(.12, f(2.5), 6), MAT.iron); const [u, v] = R(x, y); fn.position.set(mx(u), top + f(2.7), mz(v)); }
-    block(...r(745, 394, 790, 399), f(3), f(11), MAT.dark);                   // arched side door
+    flight(...r(740, 360, 795, 400), 'v+', 3, f(3));                              // steps up to the side door
     post(...R(840, 262), f(12), .07, MAT.iron);                                    // lamp post
     const lamp = addMesh(new THREE.SphereGeometry(.22, 10, 8), MAT.lampGlass); const [u, v] = R(840, 262); lamp.position.set(mx(u), f(12) + .15, mz(v));
     label('Side door (servants’ door?)', ...R(767, 400), f(16)); }
@@ -762,6 +783,7 @@ const CN1 = f(31);
 
 // Floor height under a point (crop px), for walking: stairs, upper floors, ground floor, loggia.
 function floorAt(x, y, prev) {
+  const sh = stepHeight(x + 3900, y + 3400); if (sh !== null) return sh;                           // outside steps, porches
   if (x > -1000 && x < -480 && y > -1400 && y < -760) return floorNo2(x + 1150, y + 1500, prev);   // No. 2
   if (inPlayhouse(x, y)) return PH.FL;
   const { L0, L1 } = IN, hi = prev > (L0 + L1) / 2;
@@ -769,11 +791,11 @@ function floorAt(x, y, prev) {
   if (x >= 908 && x <= 963 && y >= 455 && y <= 580) return L0 + (580 - y) / 125 * (L1 - L0);    // main stair
   const inR = (x0, y0, x1, y1) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
   const UP = [[500, 400, 820, 580], [820, 545, 905, 580], [905, 360, 1060, 455], [1010, 455, 1060, 580], [905, 580, 1060, 715],
-    [200, 580, 905, 890], [1060, 360, 1420, 780], [1060, 275, 1340, 360], [1340, 255, 1460, 365]];
+    [200, 580, 530, 790], [530, 580, 905, 890], [1060, 360, 1420, 780], [1060, 275, 1340, 360], [1340, 255, 1460, 365]];
   if (hi && (UP.some(q => inR(...q)) || Math.hypot(x - 1260, y - 780) < 78)) return L1;
   if (inR(245, 400, 905, 580)) return L0;
   if (inR(905, 360, 1060, 715)) return L0;
-  if (inR(200, 580, 905, 890) || inR(1060, 360, 1420, 780) || inR(1420, 585, 1470, 790)) return L0;
+  if (inR(200, 580, 530, 790) || inR(530, 580, 905, 890) || inR(1060, 360, 1420, 780) || inR(1420, 585, 1470, 790)) return L0;
   if (Math.hypot(x - 1260, y - 780) < 78) return L0;                                              // east bay
   if (inR(1060, 275, 1340, 360)) return H1;                                                        // loggia
   return 0;
@@ -836,10 +858,8 @@ const _s0 = site.children.length;
     const sur = new THREE.Mesh(new THREE.RingGeometry(w / 2, w / 2 + .25, 14, 1, 0, Math.PI), MAT.stone); sur.position.set(0, f(12), .01); g.add(sur);
   }
   for (const [v, s] of [[2250, -1], [3275, 1]]) {
-    if (s < 0) {   // the west doors stand open: the way in
-      block(6350, v - 56, 6356, v + 6, 0, f(8.5), MAT.doorGreen); block(6469, v - 56, 6475, v + 6, 0, f(8.5), MAT.doorGreen);
-      block(6356, v + 5, 6469, v + 8, 0, f(8.5), MAT.dark);
-    } else block(6350, v - 6, 6475, v + 6, 0, f(8.5), MAT.doorGreen);
+    { const a = s < 0 ? v - 56 : v - 6, b = s < 0 ? v + 6 : v + 56;   // both pairs of doors stand open, swung outward
+      block(6350, a, 6356, b, 0, f(8.5), MAT.doorGreen); block(6469, a, 6475, b, 0, f(8.5), MAT.doorGreen); }
     const fan = new THREE.Mesh(new THREE.CircleGeometry(f(7.8), 20, 0, Math.PI), MAT.stained); fan.material.side = THREE.DoubleSide;
     fan.position.set(mx(6412), f(8.5), mz(v + s * 8)); site.add(fan);
     const arch = new THREE.Mesh(new THREE.RingGeometry(f(7.8), f(9.3), 20, 1, 0, Math.PI), MAT.brick); arch.material.side = THREE.DoubleSide;
@@ -1074,9 +1094,8 @@ function inStable(x, y) {                      // crop px, like inHouse
   // ---- east wing: the two waiting rooms either side of the east passage
   Wv(3115, 6149, 6349); B(6349, 3113, 6476, 3117, f(13), f(16.5), P.paint); Wv(3115, 6476, 6651);
   Wu(6349, 3115, 3262, [[3150, 3190]]); Wu(6476, 3115, 3262, [[3150, 3190]]);
-  Wv(3262, 6187, 6618); Wu(6188, 3115, 3262); Wu(6617, 3115, 3262);
+  Wv(3262, 6187, 6618, [[6354, 6476]]); Wu(6188, 3115, 3262); Wu(6617, 3115, 3262);
   B(6187, 3115, 6618, 3262, f(16.5), f(16.8), P.board, insC);
-  B(6355, 3252, 6470, 3257, 0, f(8.5), MAT.doorGreen);
   { const fan = new THREE.Mesh(new THREE.CircleGeometry(f(7.2), 20, 0, Math.PI), G2); fan.position.set(mx(6412), f(8.5), mz(3254)); stabIn.add(fan); }
   for (const [u0, u1] of [[6190, 6347], [6478, 6615]]) {
     B(u0 + 6, 3240, u1 - 6, 3258, 0, f(1.6), P.wood); B(u0 + 6, 3254, u1 - 6, 3258, f(1.6), f(3.4), P.wood);
@@ -1129,7 +1148,7 @@ const _l0 = site.children.length;
   for (const x of [390, 465]) wnd(x, 130, Math.PI);
   for (const y of [230, 305]) { wnd(195, y, -Math.PI / 2); wnd(640, y, Math.PI / 2); }
   wnd(365, 290, 0); wnd(475, 290, 0);
-  block(...L(400, 287), ...L(440, 292), 0, f(7.5), MAT.door);                               // door from the porch
+  PADS.push([...L(335, 290), ...L(505, 356), f(1)]);                                         // stone porch floor (the doorway is cut below)
   label('Private laundry', ...L(420, 250), f(40), '1 storey, 15 ft');
 })();
 const lauExt = new THREE.Group(); site.add(lauExt);
@@ -1267,9 +1286,9 @@ const _n2 = site.children.length;
     for (const y of [150, 200]) wnd(470, y, 'N', y0, f(6)); for (const y of [160, 220, 300, 370]) wnd(310, y, 'S', y0, f(6));
     for (const x of [360, 420]) wnd(x, 120, 'W', y0, f(6)); }
   wnd(470, 290, 'N', f(17.5), f(6));
-  block(...N(385, 662), ...N(425, 668), f(3), f(11), MAT.door);                                   // front door
-  block(...N(385, 662), ...N(425, 668), f(11.3), f(13), MAT.window);                              // transom
-  block(...N(467, 270), ...N(473, 305), f(3), f(10.5), MAT.door);                                 // back door from the ell porch
+  block(...N(385, 662), ...N(425, 668), f(11.3), f(13), MAT.window);                              // transom over the front door
+  // front and back doorways are cut through below (doorways section); steps down from the veranda and the back porch
+  flight(...N(370, 735), ...N(440, 765), 'v-', 3, f(3), MAT.frame); flight(...N(510, 210), ...N(538, 245), 'u-', 3, f(3), MAT.frame);
   // cross gables with white bargeboards (photos), each with a small window
   function gable(face, c, s0, s1, y, rise, depth) {
     const w = Math.abs(s1 - s0) * S, sh = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, rise)]);
@@ -1293,7 +1312,7 @@ const _n2 = site.children.length;
   // chimneys and dormers
   for (const [x, y, h] of [[290, 418, 48], [545, 418, 48], [380, 124, 38], [600, 640, 46]]) block(...N(x, y), ...N(x + 22, y + 18), f(20), f(h), MAT.brick);
   for (const x of [260, 560]) dormer(...N(x, 445), 'v', f(34));
-  porch(...N(470, 250), ...N(510, 330), f(10));
+  porch(...N(470, 200), ...N(510, 330), f(10));                                                    // back porch, lengthened to the kitchen door
   label('No. 2 Busch Place', ...N(400, 420), f(58), 'August A. Busch Sr.');
 })();
 const no2Ext = new THREE.Group(); site.add(no2Ext);
@@ -1305,7 +1324,7 @@ function floorNo2(X, Y, prev) {                      // No. 2 crop px
   if (inR(400, 485, 438, 610)) return L0 + (610 - Y) / 125 * (L1 - L0);           // main stair, rising west
   if (inR(430, 260, 466, 385)) return L0 + (385 - Y) / 125 * (L1 - L0);           // back stair in the ell
   if (NO2_FOOT.some(q => inR(...q))) return hi ? L1 : L0;
-  if (inR(250, 665, 475, 735) || inR(165, 550, 250, 700) || inR(470, 250, 510, 330)) return L0;   // verandas
+  if (inR(250, 665, 475, 735) || inR(165, 550, 250, 700) || inR(470, 200, 510, 330)) return L0;   // verandas
   return 0;
 }
 
@@ -1329,7 +1348,7 @@ function floorNo2(X, Y, prev) {                      // No. 2 crop px
     ['x', 440, 419, 661, [[445, 480], [600, 640]], [[445, 480], [620, 655]], TOP],
     ['y', 530, 254, 370, [[295, 335]], [[295, 335]], TOP], ['x', 250, 530, 550, [], [], TOP],
     ['y', 560, 440, 616, [[500, 540]], [[500, 540]], TOP],
-    ['y', 124, 310, 470, [], [], ETOP], ['x', 314, 120, 415, [], [], ETOP], ['x', 466, 120, 330, [[270, 305]], [], ETOP],
+    ['y', 124, 310, 470, [], [], ETOP], ['x', 314, 120, 415, [], [], ETOP], ['x', 466, 120, 330, [[210, 245]], [], ETOP],
     ['y', 334, 470, 530, [], [], ETOP], ['x', 526, 330, 415, [], [], ETOP],
     ['y', 250, 314, 466, [[380, 415]], [[380, 415]], ETOP], ['x', 400, 250, 415, [[300, 340]], [[300, 340]], ETOP],
     ['x', 470, 334, 415, [[388, 412]], [[388, 412]], ETOP],
@@ -1698,6 +1717,7 @@ Every partition, the back stair, the room names and the furniture are assumption
 <b>No. 2 Busch Place</b> (August A. Busch Sr.): the footprint, the rear ell and the verandas are from the 1896 map. The steep hip roof, white-trimmed cross gables, tall chimneys, pointed corner roof and columned veranda follow photos 1899h and the gate view, with sizes and window counts estimated. Nothing documents the rooms: the centre-hall plan, the kitchen in the ell and the names are reconstructions.
 <b>The playhouse</b> is on the 1909 map only (one storey, frame, shingle roof, about 15 × 19 ft), so it may postdate 1899. Its cottage design, porch, colours and child-sized furnishings are assumptions; the fireplace follows descriptions of the copy later built at Grant's Farm.
 Walking follows the floors and stairs, and walls stop you (G lets you walk through them). Steps, porches, raised floors and furniture lower than about 3 ft are stepped over.
+Every outside door is a real opening with its door standing open, and steps lead up to the raised floors; where no steps are on the map (the side door, the kitchen yard door, the piazzas, No. 2's veranda and back porch), they are assumed. No. 2's back door is moved to the kitchen, since the back stair fills the space where it was.
 <div class="src">Whipple's Fire Insurance Map of St. Louis, 1896, vol. 5, pl. 238 (Washington Univ. Libraries, public domain) ·
 Sanborn Map Co., St. Louis vol. 4, sheet 59, Aug. 1909 (Univ. of Missouri Digital Library) · St. Louis Magazine, “Before Grant's Farm, There Was No. 1 Busch Place”.</div>`;
 function toggleInfo() { const on = info.style.display !== 'block'; info.style.display = on ? 'block' : 'none'; document.getElementById('bInfo').classList.toggle('on', on); }
@@ -1735,6 +1755,41 @@ function vrMove(dt) {
   curFloor = floorAt(cx, cy, curFloor); rig.position.y = curFloor;
   resExt.visible = cut === 0 && !inHouse(cx, cy); stabExt.visible = cut === 0 && !inStable(cx, cy);
   lauExt.visible = cut === 0 && !inLaundry(cx, cy); no2Ext.visible = cut === 0 && !inNo2(cx, cy);
+}
+
+// ---------------------------------------------------------------- doorways
+// Each building's outer shell is a solid mass.  Every way in now cuts a real opening through it (the shell's
+// materials discard what falls inside the doorway's box), so from outside you see into the room beyond,
+// and an open door leaf stands just inside.  The steps up to raised floors are built with flight() above.
+{ const DB = [], cut = (u0, v0, u1, v1, z0, z1) => DB.push([new THREE.Vector3(mx(Math.min(u0, u1)), z0, mz(Math.min(v0, v1))),
+                                                           new THREE.Vector3(mx(Math.max(u0, u1)), z1, mz(Math.max(v0, v1)))]);
+  const { L0, DOOR } = IN, cR = (x0, y0, x1, y1, z0, z1) => cut(...R(x0, y0), ...R(x1, y1), z0, z1);
+  const leaf = (a, b, z, par) => block(...a, ...b, z, z + DOOR - f(.3), IM.door, par);
+  // No. 1: side door, kitchen yard door, the two piazza doors, the front door off the loggia, the north vestibule
+  cR(745, 388, 790, 412, L0 + .02, L0 + DOOR); leaf(R(745, 403), R(748.5, 448), L0, ins0);
+  cR(300, 388, 340, 412, L0 + .02, L0 + DOOR); leaf(R(300, 403), R(303.5, 443), L0, ins0);
+  cR(390, 778, 425, 802, L0 + .02, L0 + DOOR); leaf(R(390, 752), R(393.5, 787), L0, ins0);
+  cR(730, 878, 765, 902, L0 + .02, L0 + DOOR); leaf(R(730, 852), R(733.5, 887), L0, ins0);
+  cR(1182, 345, 1228, 372, H1 + .02, f(10.5)); leaf(R(1182, 363), R(1185.5, 386), L0, ins0); leaf(R(1224.5, 363), R(1228, 386), L0, ins0);
+  cR(1458, 665, 1482, 715, L0 + .02, L0 + DOOR); leaf(R(1432, 665), R(1467, 668.5), L0, ins0);
+  // No. 2: front door off the veranda, kitchen door off the back porch
+  cut(...NO2(385, 653), ...NO2(425, 677), f(3) + .02, f(3) + DOOR); leaf(NO2(385, 621), NO2(388.5, 658), f(3), ins0);
+  cut(...NO2(458, 210), ...NO2(482, 245), f(3) + .02, f(3) + DOOR); leaf(NO2(431, 210), NO2(463, 213.5), f(3), ins0);
+  // the laundry's porch door; the stable's through-passage at both ends
+  cut(...LAU(400, 278), ...LAU(440, 300), f(1) + .02, DOOR); leaf(LAU(400, 256), LAU(403.5, 283), 0, lauIn);
+  cut(6356, 2236, 6469, 2280, -.05, f(8.5)); cut(6356, 3245, 6469, 3290, -.05, f(8.5));
+  const U = { uDMin: { value: DB.map(b => b[0]) }, uDMax: { value: DB.map(b => b[1]) }, uSiteInv: { value: new THREE.Matrix4() } }, n = DB.length;
+  site.updateMatrixWorld(true); U.uSiteInv.value.copy(site.matrixWorld).invert();
+  const made = new Map(), patch = m => {
+    if (!made.has(m)) { const c = m.clone();
+      c.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+        sh.vertexShader = 'uniform mat4 uSiteInv;\nvarying vec3 vSiteP;\n' + sh.vertexShader.replace('#include <project_vertex>',
+          '#include <project_vertex>\n  vSiteP = (uSiteInv * modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = `uniform vec3 uDMin[${n}];\nuniform vec3 uDMax[${n}];\nvarying vec3 vSiteP;\n` + sh.fragmentShader.replace('void main() {',
+          `void main() {\n  for (int i = 0; i < ${n}; i++) if (all(greaterThan(vSiteP, uDMin[i])) && all(lessThan(vSiteP, uDMax[i]))) discard;`); };
+      c.customProgramCacheKey = () => 'doorcut' + n; made.set(m, c); }
+    return made.get(m); };
+  for (const g of [resExt, stabExt, lauExt, no2Ext]) g.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material = patch(o.material); });
 }
 
 // ---------------------------------------------------------------- solid walls
@@ -1804,7 +1859,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-window.__site = { site, toWorld, goPlace, setMode, ground, camera, orbit, setCut, floorAt, COLL };
+window.__site = { site, toWorld, goPlace, setMode, ground, camera, orbit, setCut, floorAt, COLL, moveSolid, updateShell };
 </script>
 </body>
 </html>
