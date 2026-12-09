@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two Black Holes Merging</title>
+<meta name="claude:search" content="An interactive spaceship simulation of two black holes, 36 and 29 solar masses like LIGO's first detection, spiraling together and merging. You watch the lensed starfield from a ship parked above the orbit, scrub time down to the last milliseconds, and read the gravitational-wave strain, the tidal shaking of your body and a ring of free-floating test masses. Built from chapter 16 of Exploring Black Holes; dark space view with instrument panels, a chirp waveform and audio of the real chirp.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a ship's observation deck, calm and exact, the physics doing the talking
+   IDEA: an instrument console beside a window onto the binary
+   PICTURE: the live lensed sky: two black shadows whirling through warped stars
+   COLOUR and TYPE: near-black space, pale ice-blue for the wave, coral for danger; Plex Sans with condensed titles
+   LAYOUT: window left, instruments right, controls under the window, notes below */
+:root{color-scheme:dark;--bg:#04060b;--panel:#0b1019;--line:#1b2433;--ink:#e6ebf3;--mute:#8b96aa;--wave:#9fd3ff;--probe:#c8ef7e;--hot:#ff6a5c;--warm:#ffc08a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding:18px max(3vw,14px) 10px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+header h1{font-size:clamp(26px,3.4vw,40px)}
+header p{margin:0;color:var(--mute);max-width:70ch}
+</style>
+<header><h1>Two black holes, one last orbit</h1>
+<p>Your ship hangs above two black holes of 36 and 29 suns as they spiral together. The inspiral follows chapter&nbsp;16 of Taylor, Wheeler &amp; Bertschinger, <i>Exploring Black Holes</i>.</p></header>
+
+<style>
+.deck{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:0 max(3vw,14px)}
+.win{position:relative;background:#000;border:1px solid var(--line);border-radius:14px;overflow:hidden;min-height:420px;height:min(72vh,760px);touch-action:none;cursor:grab}
+.win canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:14px;top:12px;pointer-events:none;text-shadow:0 1px 3px #000}
+.tag .big{font:700 clamp(24px,3vw,36px)/1 "IBM Plex Sans Condensed",sans-serif}
+.tag .sub{color:var(--mute);font-size:13px;margin-top:4px}
+.phase{position:absolute;right:14px;top:12px;font-size:13px;padding:4px 10px;border-radius:99px;background:#0009;border:1px solid var(--line);pointer-events:none}
+.warn{position:absolute;left:14px;bottom:12px;right:14px;font-size:13px;color:var(--warm);pointer-events:none;text-shadow:0 1px 3px #000}
+#nogl{position:absolute;inset:0;display:none;place-items:center;padding:30px;text-align:center;color:var(--mute)}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h3{font-size:15px;font-weight:600;font-family:"IBM Plex Sans",sans-serif;color:var(--mute);margin-bottom:6px}
+.rows{display:grid;grid-template-columns:auto auto;gap:3px 10px;font-size:13.5px}
+.rows dt{color:var(--mute)} .rows dd{margin:0;text-align:right}
+.rows dd.hot{color:var(--hot)} .rows dd.wave{color:var(--wave)}
+.feel{margin-top:6px;font-size:13.5px;padding:6px 9px;border-radius:8px;background:#ffffff08}
+.inset{position:relative;height:200px}
+.inset canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:12.5px;color:var(--mute);margin-top:4px}
+@media(max-width:980px){.deck{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.win{height:62vh;min-height:340px}}
+</style>
+<section class="deck">
+ <div>
+  <div class="win" id="win">
+   <canvas id="gl"></canvas><canvas id="ov"></canvas>
+   <div class="tag"><div class="big num" id="tclock">T − 10 s</div><div class="sub num" id="tsub"></div></div>
+   <div class="phase" id="phase">Inspiral</div>
+   <div class="warn" id="warn"></div>
+   <div id="nogl">This view needs WebGL 2. The instruments still run.</div>
+  </div>
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 2px}
+.ctl .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#121a27;cursor:pointer}
+.btn:hover{border-color:#34445d}.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--wave);outline-offset:2px}
+.btn.on{background:#1d3046;border-color:var(--wave)}
+.btn.main{min-width:84px;background:#1d3046;border-color:#2e4a6a}
+select{min-height:40px;border-radius:10px;border:1px solid var(--line);background:#121a27;padding:0 8px}
+.tl{display:flex;gap:10px;align-items:center;width:100%}
+.tl input{flex:1;accent-color:var(--wave);height:30px}
+.lab{font-size:13px;color:var(--mute)}
+.sl{display:flex;gap:8px;align-items:center}.sl input{width:150px;accent-color:var(--wave)}
+</style>
+  <div class="ctl">
+   <div class="tl"><span class="lab">T−7 min</span><input type="range" id="tl" min="0" max="1000" step="0.1" aria-label="Time"><span class="lab">+50 ms</span></div>
+   <div class="grp"><button class="btn main" id="play">Play</button>
+    <select id="rate" aria-label="Playback speed"><option value="auto">Auto slow-motion</option><option value="1">Real time</option><option value="0.1">1/10</option><option value="0.01">1/100</option><option value="0.001">1/1000</option></select></div>
+   <div class="grp"><span class="lab">Jump to</span>
+    <button class="btn" data-j="-400">T−7 min</button><button class="btn" data-j="-10">T−10 s</button><button class="btn" data-j="-1">T−1 s</button><button class="btn" data-j="-0.1">T−0.1 s</button><button class="btn" data-j="-0.012">Merger</button></div>
+   <div class="grp sl"><span class="lab">Ship distance</span><input type="range" id="dist" min="0" max="1000" aria-label="Ship distance"><span class="num" id="distv"></span></div>
+   <div class="grp"><button class="btn on" id="frame">Auto-frame</button><button class="btn" id="marks">Mark true positions</button><button class="btn" id="chirp">Play the real chirp</button><button class="btn" id="hum">Hull hum: off</button></div>
+  </div>
+ </div>
+ <aside class="side">
+  <div class="card"><h3>The binary</h3><dl class="rows" id="r1"></dl></div>
+  <div class="card"><h3>At your ship</h3><dl class="rows" id="r2"></dl><div class="feel" id="feel"></div></div>
+  <div class="card"><h3>Ring of free test masses around the ship</h3><div class="inset"><canvas id="ring"></canvas></div><div class="cap" id="ringcap"></div></div>
+  <div class="card"><h3>The wave at your ship, h₊</h3><div class="inset"><canvas id="scope"></canvas></div><div class="cap">Top: the whole chirp, like the chapter's Figure 1. Bottom: the last few cycles, live.</div></div>
+  <div class="card"><h3>Seen from straight above, to scale</h3><div class="inset"><canvas id="map"></canvas></div><div class="cap">Filled discs are the event horizons (r = 2M). Dashed circles are the shadows they cast (b = 3√3 M).</div></div>
+ </aside>
+</section>
+
+<style>
+.notes{padding:clamp(24px,4vw,52px) max(3vw,14px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 40px;max-width:1400px}
+.notes h2{font-size:24px;margin-bottom:8px}
+.notes p,.notes li{color:#c9d1de;max-width:68ch}
+.notes ul{padding-left:20px;margin:0}.notes li{margin:4px 0}
+.notes b{color:var(--ink)}
+</style>
+<section class="notes">
+ <div><h2>What comes straight from the chapter</h2><ul>
+  <li><b>Masses</b> 36 and 29 suns, merging into 62: GW150914 as listed in §16.9. The missing 3 suns leave as gravitational waves.</li>
+  <li><b>Inspiral</b>: Newtonian circular orbits. The separation shrinks by eq. (28), so r⁴ falls linearly with time. The orbital frequency comes from eq. (35), and the wave frequency is twice that, eq. (36).</li>
+  <li><b>Strain at the ship</b> from eq. (29), h = 4M₁M₂/(r z), with both polarizations. Seen from straight above the orbit, they are equal, so the squeeze pattern turns with the binary (the chapter's Figures 3 and 4 together).</li>
+  <li><b>Power radiated</b> from eq. (27). <b>Ring of test masses</b>: the mirrors of §16.6, where separations change by the factor (1 ± h/2), eqs. (19)–(20).</li>
+ </ul></div>
+ <div><h2>What is a stand-in</h2><ul>
+  <li><b>The merger.</b> The Newtonian formulas fail once the holes are a few hundred km apart. Below r = 400 km (wave at 117 Hz), a smooth stand-in carries the frequency up to the ring-down's 272 Hz in 3 ms. It is tuned so the total radiated is the measured 3 suns. A real merger needs numerical relativity.</li>
+  <li><b>The ring-down</b> frequency and damping time (3.7 ms) come from standard fits for a 62-sun hole spinning at 0.67.</li>
+  <li><b>The lensing</b> is exact Schwarzschild bending for each hole on its own, added together. That is good while the shadows stay apart, and only sketchy when they crowd together.</li>
+  <li><b>The sky</b> is invented. The real source is 1.3 billion light-years away, in a galaxy no one has identified.</li>
+  <li><b>The ship</b> hovers on the axis. Real engines couldn't do it: the thrust readout says how hard they would push. The ship clock shows when light and wave reach you. Both left the binary z/c earlier and arrive together.</li>
+ </ul></div>
+ <div><h2>Things to notice</h2><ul id="facts">
+  <li>Minutes out, the holes circle once a second and nothing moves on your skin. The last tenth of a second does everything.</li>
+  <li>Each hole bends starlight into its own Einstein ring, far wider than its black shadow. Turn on <b>Mark true positions</b> to see where the holes really are.</li>
+  <li>The wave rises into hearing range (above about 20 Hz) only in the last second. <b>Play the real chirp</b> plays the final second at true speed and pitch.</li>
+ </ul></div>
+</section>
+
+<script>// Binary black hole physics, following Taylor, Wheeler & Bertschinger ch. 16.
+// Units: metres and seconds; masses as lengths (G = c = 1, "metric units").
+const PHYS = (() => {
+  const Ms = 1476.625, C = 299792458, P52 = 3.628e52; // c^5/G in watts
+  const M1 = 36 * Ms, M2 = 29 * Ms, MT = M1 + M2, MF = 62 * Ms;
+  const K = 256 / 5 * M1 * M2 * MT;           // r^4 = K (tc - t), eq. (28) integrated
+  const RJ = 400e3, DM = 3e-3, FRD = 272.4, TRD = 3.70e-3, PK = 0.936;
+  const tauNj = RJ ** 4 / K / C;              // s from r = 400 km to Newtonian r = 0
+  const TJ = -DM, TN = TJ + tauNj;            // t = 0 is the peak of the wave
+  const Om = r => Math.sqrt(MT / r ** 3) * C; // orbital angular frequency, eq. (35)
+  const C1 = C * Math.sqrt(MT) * Math.pow(K * C, -3 / 8) * 8 / 5;
+  const phiIns = t => -C1 * Math.pow(TN - t, 5 / 8);
+  const rIns = t => Math.pow(K * C * (TN - t), 0.25);
+  const WJ = Om(RJ), AJ = 4 * M1 * M2 / RJ, EJ = M1 * M2 / (2 * RJ);
+  const DT = 2e-6, TEND = 0.06, NT = Math.ceil((TEND - TJ) / DT) + 2;
+  const tPhi = new Float64Array(NT), tA = new Float64Array(NT), tW = new Float64Array(NT), tE = new Float64Array(NT);
+  {
+    let ph = 2 * phiIns(TJ), E = EJ;
+    for (let k = 0; k < NT; k++) {
+      const t = TJ + k * DT; let w, A;
+      if (t < 0) { const s = (t - TJ) / DM, S = s * s * (3 - 2 * s); w = 2 * WJ + (2 * Math.PI * FRD - 2 * WJ) * S; A = AJ * (1 + (PK - 1) * S); }
+      else { w = 2 * Math.PI * FRD; A = AJ * PK * Math.exp(-t / TRD); }
+      tPhi[k] = ph; tA[k] = A; tW[k] = w; tE[k] = E;
+      ph += w * DT; E += 0.1 * (A * w / C) ** 2 * C * DT;   // L = A^2 w^2 / 10, same as eq. (27)
+    }
+  }
+  // state at ship time t (s, 0 = wave peak); everything as received at the ship
+  function st(t) {
+    if (t < TJ) {
+      const r = rIns(t), phi = phiIns(t);
+      return { ph: 0, r, phi, Phi: 2 * phi, A: 4 * M1 * M2 / r, w: 2 * Om(r), E: M1 * M2 / (2 * r), w1: 1, wf: 0 };
+    }
+    const x = Math.min((t - TJ) / DT, NT - 1.001), k = Math.floor(x), f = x - k;
+    const L = a => a[k] + (a[k + 1] - a[k]) * f;
+    const Phi = L(tPhi);
+    let r = 0, wf = 1;
+    if (t < 0) { const s = (t - TJ) / DM, S = s * s * (3 - 2 * s); r = RJ * (1 - S); let q = Math.min(1, Math.max(0, (s - 0.55) / 0.45)); wf = q * q * (3 - 2 * q); }
+    return { ph: t < 0 ? 1 : 2, r, phi: Phi / 2, Phi, A: L(tA), w: L(tW), E: L(tE), w1: 1 - wf, wf };
+  }
+  // exact Schwarzschild bending angle table, M = 1, x = ln(b/bc - 1) in [-12, 8]
+  function alphaTable(n = 256) {
+    const out = new Float32Array(n), bc = 3 * Math.sqrt(3);
+    for (let i = 0; i < n; i++) {
+      const x = -12 + 20 * i / (n - 1), b = bc * (1 + Math.exp(x)), ib2 = 1 / (b * b);
+      const F = u => ib2 - u * u + 2 * u * u * u;
+      let lo = 0, hi = 1 / 3;
+      for (let j = 0; j < 80; j++) { const m = (lo + hi) / 2; if (F(m) > 0) lo = m; else hi = m; }
+      const u0 = lo, N = 20000, h = 1 / N;
+      const g = t => { if (t <= 0) return 2 * u0 / Math.sqrt(-(-2 * u0 + 6 * u0 * u0)); const u = u0 * (1 - t * t); return 2 * u0 * t / Math.sqrt(Math.max(F(u), 1e-300)); };
+      let s = g(1e-9) + g(1);
+      for (let j = 1; j < N; j++) s += (j % 2 ? 4 : 2) * g(j * h);
+      out[i] = 2 * s * h / 3 - Math.PI;
+    }
+    return out;
+  }
+  return { Ms, C, P52, M1, M2, MT, MF, K, RJ, DM, FRD, TRD, TJ, TN, TEND, Om, st, alphaTable, EEND: tE[NT - 1], NT, DT, tA, tW };
+})();
+if (false && typeof module !== 'undefined') module.exports = PHYS;
+</script>
+<script>
+{
+const P=PHYS, $=id=>document.getElementById(id);
+const L_BODY=2, G0=9.81, ZEARTH=1.265e25; // 410 Mpc
+let t=-10, playing=false, zkm=2e4, fovT=14, fov=14, yaw=0, pitch=0, autoFrame=true, marks=false, rateSel='auto';
+const TMIN=-400, TMAX=P.TEND-1e-4;
+// ---------- formatting
+const sup={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sci(x,d=2){if(x===0)return'0';const a=Math.abs(x);if(a>=0.01&&a<1e5)return x.toLocaleString('en-US',{maximumSignificantDigits:d});const e=Math.floor(Math.log10(a)),m=x/10**e;return m.toFixed(d-1)+'×10'+String(e).split('').map(c=>sup[c]).join('')}
+function fmt(x,d=3){const a=Math.abs(x);if(a>=1e5||a<0.01)return sci(x,d);return Number(x.toPrecision(d)).toLocaleString('en-US')}
+function tfmt(t){const a=Math.abs(t),s=t<0?'T − ':'T + ';if(a>=60)return s+Math.floor(a/60)+' min '+Math.floor(a%60)+' s';if(a>=1)return s+a.toFixed(2)+' s';if(a>=0.01)return s+(a*1e3).toFixed(1)+' ms';return s+(a*1e3).toFixed(2)+' ms'}
+function dfmt(km){return km>=1e6?fmt(km/1e6,3)+' million km':fmt(km,3)+' km'}
+// ---------- timeline mapping
+const tl=$('tl');
+function u2t(u){u/=1000;if(u<=0.9)return -400*Math.pow(0.004/400,u/0.9);return -0.004+(u-0.9)/0.1*(TMAX+0.004)}
+function t2u(t){if(t<=-0.004)return 1000*0.9*Math.log(-t/400)/Math.log(0.004/400);return 1000*(0.9+0.1*(t+0.004)/(TMAX+0.004))}
+// ---------- distance mapping 10^4..10^6 km
+const dist=$('dist');const u2z=u=>1e4*Math.pow(100,u/1000), z2u=z=>1000*Math.log(z/1e4)/Math.log(100);
+dist.value=z2u(zkm);
+// ---------- derived numbers
+function derive(t){
+ const s=P.st(t), z=zkm*1e3, f=s.w/2/Math.PI, h=s.A/z, Mt=P.MT-s.E;
+ const gw=s.w*s.w*h/2*L_BODY/G0, gst=2*Mt*L_BODY*P.C*P.C/z**3/G0, ghov=Mt*P.C*P.C/z**2/G0;
+ const Lw=0.1*(s.A*s.w/P.C)**2*P.P52, lam=P.C/Math.max(f,1e-9);
+ return {s,z,f,h,Mt,gw,gst,ghov,Lw,lam};
+}
+// peak of the wave tide x distance, for the safe-distance fact
+let peakWA=0;for(let k=0;k<P.NT;k+=5)peakWA=Math.max(peakWA,P.tW[k]**2*P.tA[k]);
+const zSafe=peakWA/2*L_BODY/G0; // metres for 1 g
+$('facts').insertAdjacentHTML('beforeend',`<li>The final cycles shake a 2-metre body with a tidal acceleration that falls off as 1/z. To keep the peak under 1 g, you would have to watch from about <b>${fmt(zSafe/1e9,2)} million km</b>, roughly ${fmt(zSafe/P.C,2)} light-seconds away. "Lethal," the chapter says, and the numbers agree.</li>`+
+`<li>At Earth, 1.3 billion light-years away, the same wave peaks near h ≈ ${sci(P.tA[Math.round(-P.TJ/P.DT)]/ZEARTH,2)}. LIGO's 4 km arms then change length by a few thousandths of a proton.</li>`);
+// ---------- WebGL
+const cv=$('gl'), gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:false});
+let prog,uni={};
+if(!gl){$('nogl').style.display='grid'}else{
+ const vs=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
+ const fs=`#version 300 es
+precision highp float;
+uniform vec2 uRes;uniform vec3 uCam;uniform mat3 uB;uniform float uTH;uniform vec4 uL[3];uniform sampler2D uA;
+out vec4 o;
+float al(float q){float x=log(q-1.0);if(x>7.9){float b=q*5.196152;return 4.0/b+11.780972/(b*b);}
+ float u=clamp((x+12.0)/20.0*255.0,0.0,254.999);int i=int(u);float a0=texelFetch(uA,ivec2(i,0),0).r,a1=texelFetch(uA,ivec2(i+1,0),0).r;return mix(a0,a1,fract(u));}
+float h12(vec2 p,float s){vec3 p3=fract(vec3(p.xyx)*.1031+s);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+vec3 layer(vec3 d,float N,float seed,float s2,float wi,float gain){
+ vec3 a=abs(d);vec2 uv;float fid;int ax;
+ if(a.z>=a.x&&a.z>=a.y){uv=d.xy/a.z;ax=2;fid=d.z>0.?0.:1.;}else if(a.x>=a.y){uv=d.yz/a.x;ax=0;fid=d.x>0.?2.:3.;}else{uv=d.xz/a.y;ax=1;fid=d.y>0.?4.:5.;}
+ float sg=(fid==0.||fid==2.||fid==4.)?1.:-1.;vec2 c0=floor((uv*.5+.5)*N);vec3 col=vec3(0);
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 c=c0+vec2(i,j);if(c.x<0.||c.y<0.||c.x>=N||c.y>=N)continue;
+  vec2 k=c+fid*977.;vec2 r=vec2(h12(k,seed),h12(k+17.3,seed+.71));vec2 su=((c+.15+.7*r)/N)*2.-1.;
+  vec3 sd=ax==2?vec3(su,sg):ax==0?vec3(sg,su):vec3(su.x,sg,su.y);sd=normalize(sd);vec3 dd=d-sd;float q=dot(dd,dd);
+  float h=h12(k+5.1,seed+.3);float F=gain*(pow(h,9.)*2.5+.02*h);float tc=h12(k+9.7,seed+.9);
+  vec3 tint=mix(vec3(1.,.66,.42),vec3(.7,.8,1.),smoothstep(.15,.85,tc));col+=tint*F*exp(-q/(2.*s2))*wi/s2;}
+ float cell=2./N;col+=vec3(.85,.85,.95)*gain*.09*wi/(cell*cell)*.5*smoothstep(.6,2.5,sqrt(s2)/cell);
+ return col;}
+float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float n=0.;
+ for(int k=0;k<8;k++){vec3 o=vec3(k&1,(k>>1)&1,(k>>2)&1);float h=fract(sin(dot(i+o,vec3(127.1,311.7,74.7)))*43758.5453);vec3 w=mix(1.-f,f,o);n+=h*w.x*w.y*w.z;}return n;}
+void main(){
+ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y*2.*uTH;
+ vec3 d0=normalize(uB*vec3(p,-1.));vec3 d=d0;float blk=0.;
+ for(int i=0;i<3;i++){float m=uL[i].z;if(m<=0.)continue;vec3 v=vec3(uL[i].xy,0.)-uCam;float a=dot(v,d0);vec3 bv=v-a*d0;float b=length(bv);float bc=5.196152*m;
+  if(b<bc*1.00001){if(a>0.)blk=1.;continue;}
+  float an=al(b/bc)*.5*(1.+a/length(v));vec3 bh=bv/b;vec3 k=normalize(cross(d0,bh));float c=cos(an),sn=sin(an);
+  d=normalize(d*c+cross(k,d)*sn+k*dot(k,d)*(1.-c));}
+ float Os=length(cross(dFdx(d),dFdy(d))),Oi=length(cross(dFdx(d0),dFdy(d0)));
+ float s2=.3*Os+4e-12,wi=.3*Oi;
+ vec3 col=layer(d,260.,1.3,s2,wi,1.)+layer(d,70.,7.7,s2,wi,4.);
+ vec3 gn=normalize(vec3(.35,.82,.45));float g=dot(d,gn);float band=exp(-g*g/.018);
+ float nz=vn(d*7.)*.6+vn(d*19.)*.4;col+=band*(.5+.7*nz)*vec3(.050,.046,.060)+band*band*smoothstep(.55,.8,vn(d*11.))*vec3(-.02,-.02,-.02);
+ col=max(col,0.);col=1.-exp(-col*1.4);col=pow(col,vec3(1./2.2));
+ o=vec4(blk>.5?vec3(0):col,1);}`;
+ const sh=(ty,src)=>{const s=gl.createShader(ty);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+ const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const lp=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
+ for(const n of['uRes','uCam','uB','uTH','uL','uA'])uni[n]=gl.getUniformLocation(prog,n);
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,256,1,0,gl.RED,gl.FLOAT,P.alphaTable());gl.uniform1i(uni.uA,0);
+}
+// ---------- camera basis
+function basis(){const cp=Math.cos(pitch),f=[Math.sin(yaw)*cp,Math.sin(pitch),-Math.cos(yaw)*cp];
+ let r=[f[1]*0-f[2]*1,f[2]*0-f[0]*0,f[0]*1-f[1]*0];const rl=Math.hypot(...r);r=r.map(x=>x/rl);
+ const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];return{f,r,u}}
+function lenses(s){const r1=s.r*P.M2/P.MT,r2=s.r*P.M1/P.MT,c=Math.cos(s.phi),n=Math.sin(s.phi);
+ return[[r1*c/1e3,r1*n/1e3,P.M1*s.w1/1e3],[-r2*c/1e3,-r2*n/1e3,P.M2*s.w1/1e3],[0,0,P.MF*s.wf/1e3]]}
+// ---------- sizing
+const ov=$('ov'),oc=ov.getContext('2d');let W=0,H=0,DPR=1;
+function size(){const b=cv.getBoundingClientRect();DPR=Math.min(devicePixelRatio||1,1.5);W=Math.max(1,Math.round(b.width*DPR));H=Math.max(1,Math.round(b.height*DPR));
+ for(const c of[cv,ov]){if(c.width!==W||c.height!==H){c.width=W;c.height=H}}}
+function insetCtx(c){const b=c.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(b.width*d),h=Math.round(b.height*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);return[x,b.width,b.height]}
+// ---------- draw view
+function drawView(D){
+ size();const s=D.s,B=basis(),L=lenses(s);
+ if(autoFrame){const ext=Math.max(0.75*s.r/1e3,Math.sqrt(4*P.MT/1e3*zkm)*0.95,5.2*P.MF/1e3*2.6);fovT=Math.min(110,Math.max(0.02,2*Math.atan(ext/zkm)*180/Math.PI))}
+ fov+=(fovT-fov)*0.15;const th=Math.tan(fov*Math.PI/360);
+ if(gl){gl.viewport(0,0,W,H);gl.uniform2f(uni.uRes,W,H);gl.uniform3f(uni.uCam,0,0,zkm);gl.uniform1f(uni.uTH,th);
+  gl.uniformMatrix3fv(uni.uB,false,[...B.r,...B.u,...B.f.map(x=>-x)]);gl.uniform4fv(uni.uL,L.flatMap(l=>[l[0],l[1],l[2],0]));gl.drawArrays(gl.TRIANGLES,0,3)}
+ oc.clearRect(0,0,W,H);
+ if(marks){oc.font=`${12*DPR}px IBM Plex Sans,sans-serif`;oc.textAlign='left';
+  const names=['36 M☉','29 M☉','62 M☉'];
+  L.forEach((l,i)=>{if(l[2]<=1e-3||(s.ph===1&&(i<2?s.w1<0.5:s.wf<0.5)))return;const v=[l[0],l[1],-zkm],a=v[0]*B.f[0]+v[1]*B.f[1]+v[2]*B.f[2];if(a<=0)return;
+   const x=(v[0]*B.r[0]+v[1]*B.r[1]+v[2]*B.r[2])/a/th*H/2+W/2,y=H/2-(v[0]*B.u[0]+v[1]*B.u[1]+v[2]*B.u[2])/a/th*H/2;
+   const rp=Math.max(3*DPR,2*l[2]/zkm/th*H/2);oc.strokeStyle='#c8ef7e';oc.lineWidth=1.5*DPR;oc.beginPath();oc.arc(x,y,rp,0,7);oc.stroke();
+   oc.fillStyle='#c8ef7e';oc.fillText(names[i],x+rp+5*DPR,y-rp-3*DPR)})}
+}
+// ---------- readouts
+function rows(el,list){el.innerHTML=list.map(([k,v,c])=>`<dt>${k}</dt><dd class="num ${c||''}">${v}</dd>`).join('')}
+function feelText(g){if(g<1e-4)return['Far too small to feel.','var(--mute)'];if(g<0.01)return['A faint hum in the hull, too weak for your body to notice.','var(--mute)'];
+ if(g<0.3)return['A buzz you would feel in your bones.','var(--warm)'];if(g<3)return['Hard shaking, head to foot, many times a second.','var(--warm)'];
+ if(g<20)return['Violent shaking: serious injury.','var(--hot)'];return['Far beyond survivable: the wave tears a body apart.','var(--hot)']}
+let lastUI=0;
+function readouts(D,now){if(now-lastUI<90)return;lastUI=now;const s=D.s;
+ const v1=s.r*P.M2/P.MT*s.w/2/P.C,v2=s.r*P.M1/P.MT*s.w/2/P.C;
+ rows($('r1'),[
+  ['Separation',s.ph===2?'merged':s.ph===1?'stand-in':fmt(s.r/1e3)+' km'],
+  ['Orbits per second',s.ph===0?fmt(s.w/4/Math.PI):'—'],
+  ['Speeds (36, 29 M☉)',s.ph===0?`${fmt(v1,2)} c, ${fmt(v2,2)} c`:'—'],
+  ['Wave frequency',fmt(D.f)+' Hz','wave'],
+  ['Wavelength',dfmt(D.lam/1e3)],
+  ['Power in waves',sci(D.Lw,2)+' W'],
+  ['… that is',sci(D.Lw/3.828e26,2)+' suns'],
+  ['Mass radiated so far',fmt(s.E/P.Ms,3)+' M☉']]);
+ const ring=D.h/2;
+ rows($('r2'),[
+  ['Strain h',sci(D.h,2),'wave'],
+  ['Stretch of a 2 m body',sci(ring*2,2)+' m'],
+  ['Wave tide across body',sci(D.gw,2)+' g',D.gw>0.3?'hot':''],
+  ['Steady tide across body',sci(D.gst,2)+' g'],
+  ['Thrust to hold station',sci(D.ghov,2)+' g','hot'],
+  ['Light and wave delay',fmt(D.z/P.C,3)+' s'],
+  ['Same wave at Earth',sci(D.s.A/ZEARTH,2)]]);
+ const[ft,fc]=feelText(D.gw);const fe=$('feel');fe.textContent=ft;fe.style.color=fc;
+ $('tclock').textContent=tfmt(t);
+ $('tsub').textContent=(playing?(rateSel==='auto'?'auto slow-motion ×'+fmtRate(curRate):'×'+fmtRate(curRate)):'paused')+' · field of view '+fmt(fov,2)+'°';
+ $('phase').textContent=['Inspiral · chapter 16 formulas','Merger · smooth stand-in','Ring-down'][s.ph];
+ const far=D.z>2*D.lam;$('warn').textContent=far?'':`You are inside about two wavelengths of the source (λ = ${dfmt(D.lam/1e3)}). Formula (29) is a far-zone result, so the strain here is only indicative.`;
+ $('distv').textContent=dfmt(zkm);
+ $('ringcap').textContent=`Shown ${sci(ringExag,2)} times exaggerated. A real 100 m ring changes by ${sci(D.h/2*100,2)} m. The ship's rigid hull barely follows; free masses do.`;
+}
+function fmtRate(r){return r>=1?'1':'1/'+fmt(1/r,2)}
+// ---------- ring of probes
+let ringExag=1;
+function drawRing(D){const[x,w,h]=insetCtx($('ring'));x.clearRect(0,0,w,h);const cx=w/2,cy=h/2,R=Math.min(w,h)*0.36;
+ const hp=-D.h*Math.cos(D.s.Phi),hx=-D.h*Math.sin(D.s.Phi);ringExag=0.36/Math.max(D.h,1e-30);const e=ringExag;
+ x.strokeStyle='#2a3547';x.setLineDash([3,4]);x.beginPath();x.arc(cx,cy,R,0,7);x.stroke();x.setLineDash([]);
+ x.fillStyle='#5a6880';x.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;x.lineTo(cx+9*Math.cos(a),cy+9*Math.sin(a))}x.fill();
+ x.fillStyle='#c8ef7e';for(let i=0;i<24;i++){const a=i*Math.PI/12,px=Math.cos(a),py=Math.sin(a);
+  const dx=e/2*(hp*px+hx*py),dy=e/2*(hx*px-hp*py);x.beginPath();x.arc(cx+R*(px+dx),cy-R*(py+dy),3.2,0,7);x.fill()}
+ // binary direction (retarded) for reference
+ const c=Math.cos(D.s.phi),n=Math.sin(D.s.phi);x.strokeStyle='#9fd3ff55';x.beginPath();x.moveTo(cx-R*1.15*c,cy+R*1.15*n);x.lineTo(cx+R*1.15*c,cy-R*1.15*n);x.stroke();
+ x.fillStyle='#8b96aa';x.font='11px IBM Plex Sans,sans-serif';x.fillText('pale line: the holes’ direction',8,h-8)}
+// ---------- scope
+const hp=tt=>{const s=P.st(tt);return-s.A*Math.cos(s.Phi)};const AMAX=P.tA[Math.round(-P.TJ/P.DT)];
+let chirpCache=null;
+function drawScope(D){const[x,w,h]=insetCtx($('scope'));x.clearRect(0,0,w,h);const h1=h*0.45,t0=-0.3,t1=0.03;
+ if(!chirpCache||chirpCache.w!==w){const pts=[];for(let i=0;i<=w*4;i++){const tt=t0+(t1-t0)*i/(w*4);pts.push(hp(tt)/AMAX)}chirpCache={w,pts}}
+ x.strokeStyle='#9fd3ff';x.lineWidth=1;x.beginPath();chirpCache.pts.forEach((v,i)=>{const X=i/4,Y=h1/2-v*h1*0.45;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+ const cx=Math.max(0,Math.min(w,(t-t0)/(t1-t0)*w));x.strokeStyle='#ff6a5c';x.lineWidth=2;x.beginPath();x.moveTo(cx,2);x.lineTo(cx,h1-2);x.stroke();
+ x.fillStyle='#8b96aa';x.font='11px IBM Plex Sans,sans-serif';x.fillText(t<t0?'◀ now: earlier than T − 0.3 s':'T − 0.3 s … T + 30 ms',6,12);
+ x.strokeStyle='#1b2433';x.beginPath();x.moveTo(0,h1+4);x.lineTo(w,h1+4);x.stroke();
+ const Wn=Math.min(6/Math.max(D.f,0.05),60),y0=h1+8,hh=h-y0-14,sc=1/Math.max(D.s.A,1);
+ x.strokeStyle='#c8ef7e';x.lineWidth=1.4;x.beginPath();for(let i=0;i<=w;i++){const tt=t-Wn+Wn*i/w;const v=hp(tt)*sc,Y=y0+hh/2-v*hh*0.45;i?x.lineTo(i,Y):x.moveTo(i,Y)}x.stroke();
+ x.fillStyle='#8b96aa';x.fillText(`last ${Wn>=1?fmt(Wn,2)+' s':fmt(Wn*1e3,2)+' ms'} · peak h = ${sci(D.h,2)}`,6,h-3)}
+// ---------- map
+function drawMap(D){const[x,w,h]=insetCtx($('map'));x.clearRect(0,0,w,h);const s=D.s,cx=w/2,cy=h/2;
+ const half=Math.max(0.75*s.r,600e3),k=Math.min(w,h)/2/half;
+ const T=s.ph===0?2*Math.PI/(s.w/2):0.004;x.lineWidth=1;
+ for(const[q,col]of[[P.M2/P.MT,'#9fd3ff'],[-P.M1/P.MT,'#ffc08a']]){x.strokeStyle=col+'88';x.beginPath();for(let i=0;i<=90;i++){const tt=t-1.5*T*(1-i/90);const a=P.st(tt);const X=cx+a.r*q*Math.cos(a.phi)*k,Y=cy-a.r*q*Math.sin(a.phi)*k;i?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke()}
+ L=lenses(s);const cols=['#9fd3ff','#ffc08a','#e6ebf3'];
+ L.forEach((l,i)=>{if(l[2]<=1e-3)return;const X=cx+l[0]*1e3*k,Y=cy-l[1]*1e3*k;x.fillStyle=cols[i];x.beginPath();x.arc(X,Y,Math.max(1.5,2*l[2]*1e3*k),0,7);x.fill();
+  x.strokeStyle=cols[i]+'99';x.setLineDash([3,3]);x.beginPath();x.arc(X,Y,5.196*l[2]*1e3*k,0,7);x.stroke();x.setLineDash([])});
+ const bar=Math.pow(10,Math.floor(Math.log10(half/1e3)));x.strokeStyle='#8b96aa';x.beginPath();x.moveTo(10,h-12);x.lineTo(10+bar*1e3*k,h-12);x.stroke();
+ x.fillStyle='#8b96aa';x.font='11px IBM Plex Sans,sans-serif';x.fillText(fmt(bar)+' km',12,h-16)}
+let L;
+// ---------- audio
+let ac=null,osc=null,gain=null,humOn=false;
+function ensureAC(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)()}if(ac.state==='suspended')ac.resume();return ac}
+$('chirp').onclick=()=>{try{const a=ensureAC(),sr=a.sampleRate,n=Math.round(sr*1.1),buf=a.createBuffer(1,n,sr),d=buf.getChannelData(0);
+ for(let i=0;i<n;i++){const tt=-1+i/sr;d[i]=0.7*hp(tt)/AMAX*Math.min(1,i/2000)}const src=a.createBufferSource();src.buffer=buf;src.connect(a.destination);src.start()}catch(e){$('chirp').textContent='Audio unavailable'}};
+$('hum').onclick=()=>{try{ensureAC();if(!osc){osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;osc.type='sine';osc.connect(gain).connect(ac.destination);osc.start()}
+ humOn=!humOn;$('hum').textContent='Hull hum: '+(humOn?'on':'off');$('hum').classList.toggle('on',humOn)}catch(e){$('hum').textContent='Audio unavailable'}};
+function hum(D){if(!osc)return;const f=D.f,g=humOn&&f>=20&&playing?Math.min(1,Math.max(0,(Math.log10(D.gw)+4)/6))*0.22:0;
+ osc.frequency.setTargetAtTime(Math.min(Math.max(f,20),500),ac.currentTime,0.03);gain.gain.setTargetAtTime(g,ac.currentTime,0.05)}
+// ---------- controls
+const playB=$('play');
+function setPlay(p){playing=p;playB.textContent=p?'Pause':'Play';if(p&&t>=TMAX-1e-6)t=-10}
+playB.onclick=()=>setPlay(!playing);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();setPlay(!playing)}});
+$('rate').onchange=e=>{rateSel=e.target.value};
+tl.oninput=()=>{t=u2t(+tl.value)};
+document.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{t=+b.dataset.j;tl.value=t2u(t)});
+dist.oninput=()=>{zkm=u2z(+dist.value)};
+$('frame').onclick=()=>{autoFrame=!autoFrame;$('frame').classList.toggle('on',autoFrame);if(autoFrame){yaw=0;pitch=0}};
+$('marks').onclick=()=>{marks=!marks;$('marks').classList.toggle('on',marks)};
+const win=$('win');let drag=null;
+win.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};win.setPointerCapture(e.pointerId);win.style.cursor='grabbing'});
+win.addEventListener('pointermove',e=>{if(!drag)return;const k=fov*Math.PI/180/win.clientHeight;yaw-=(e.clientX-drag.x)*k;pitch=Math.max(-1.45,Math.min(1.45,pitch+(e.clientY-drag.y)*k));drag={x:e.clientX,y:e.clientY};
+ if(autoFrame){autoFrame=false;$('frame').classList.remove('on')}});
+win.addEventListener('pointerup',()=>{drag=null;win.style.cursor='grab'});
+win.addEventListener('wheel',e=>{e.preventDefault();autoFrame=false;$('frame').classList.remove('on');fovT=Math.min(110,Math.max(0.02,fovT*Math.exp(e.deltaY*0.0012)))},{passive:false});
+// ---------- loop
+let curRate=1,last=performance.now();
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(playing){let s=P.st(t);curRate=rateSel==='auto'?(s.ph===0?Math.min(1,Math.max(1/400,2*Math.PI/(s.w/2)/0.6)):1/400):+rateSel;
+  t+=dt*curRate;if(t>=TMAX){t=TMAX;setPlay(false)}if(document.activeElement!==tl)tl.value=t2u(t)}
+ const D=derive(t);drawView(D);readouts(D,now);drawRing(D);drawScope(D);drawMap(D);hum(D);requestAnimationFrame(frame)}
+tl.value=t2u(t);requestAnimationFrame(frame);
+self.SIM={get t(){return t},set t(v){t=v;tl.value=t2u(v)},setZ(v){zkm=v;dist.value=z2u(v)},derive,P};
+}
+</script>
+</body></html>
