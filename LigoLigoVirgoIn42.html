@@ -37,6 +37,7 @@
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:20;transition:opacity .6s}
   #fade.on,.walking #fade{opacity:1} .walking #intro,.skipintro #intro{display:none}
   .lines{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px} .lines button{font-size:13.5px;padding:6px 11px}
+  #vr.pulse{animation:vrp 1.2s ease-in-out infinite} @keyframes vrp{50%{box-shadow:0 0 0 8px rgba(242,201,76,.45)}}
   #walk{background:#3a2f12;border-color:#c9a24a} #walk:hover{background:#4a3c18}
 </style></head><body>
 <div id="intro"><div class="card">
@@ -54435,7 +54436,8 @@ wrist.position.set(0, 0.06, 0.1); wrist.rotation.x = -1.1; wrist.renderOrder = 9
 for (const i of [0, 1]) { const grip = renderer.xr.getControllerGrip(i); rig.add(grip); grip.addEventListener("connected", e => { if (e.data.handedness === "left") grip.add(wrist); }); }
 function drawWrist(lines) { const g = wristTex.userData.g; g.clearRect(0, 0, 640, 640); g.fillStyle = "rgba(6,16,24,0.9)"; g.beginPath(); g.roundRect(0, 0, 640, 640, 24); g.fill(); g.font = "25px sans-serif"; let y = 38;
   for (const ln of lines) { const t = ln.replace(/<[^>]+>/g, ""); g.fillStyle = /^<b>/.test(ln) ? "#9fe8ff" : "#e8f2f7"; y = wrapText(g, t, 18, y, 600, 30, 620) - 6; }
-  g.fillStyle = "#8fa3b0"; g.font = "20px sans-serif"; wrapText(g, "Triggers: next/previous stop · grip: go/pause · A/Y: time faster/slower · X: view · B: rock/steel", 18, Math.max(y, 560), 600, 25, 636); wristTex.needsUpdate = true; }
+  if (CAM.view === "station" && !WALK.on && !SEQ.kind && TR) { g.fillStyle = "#f2c94c"; g.font = "bold 24px sans-serif"; wrapText(g, "Right stick click: " + walkLabel().replace(/ →$/, ""), 18, Math.max(y + 8, 500), 600, 28, 556); }
+  g.fillStyle = "#8fa3b0"; g.font = "20px sans-serif"; wrapText(g, "Triggers: next/previous stop · grip: go/pause · A/Y: time faster/slower · X: view · B: rock/steel · right stick click: change lines", 18, Math.max(y, 560), 600, 25, 636); wristTex.needsUpdate = true; }
 const VR = { yaw: 0, scale: 1, rot: 0, tilt: 0, prev: {} };
 function placeVR() { const vr = renderer.xr.isPresenting || self.__fakeVR; setNearFar(); vrPanel.position.set(0, 1.0, -0.75); vrPanel.rotation.set(-0.35, 0, 0);
   if (!vr) { secRoot.position.set(0, 0, 0); secRoot.scale.setScalar(1); secRoot.rotation.set(0, 0, 0); for (const o of globe.children) if (o.userData.vrMoved) {} return; }
@@ -54461,7 +54463,7 @@ function vrDiorama() { const vr = renderer.xr.isPresenting || self.__fakeVR; if 
 function vrInput() { const s = renderer.xr.getSession(); if (!s) return; const P = VR.prev;
   for (const src of s.inputSources) { const gp = src.gamepad; if (!gp) continue; const a = gp.axes, ax = a.length >= 4 ? 2 : 0, b = i => !!gp.buttons[i]?.pressed, h = src.handedness;
     const edge = (key, v) => { const r = v && !P[key]; P[key] = v; return r; };
-    if (h === "right") { if (edge("rt", b(0))) nextStop(1); if (edge("rg", b(1))) togglePlay(); if (edge("ra", b(4))) { warp = WARPS[Math.min(WARPS.length - 1, WARPS.indexOf(warp) + 1)]; updateUI(); } if (edge("rb", b(5))) { tubeU.uXray.value = 1 - tubeU.uXray.value; updateUI(); }
+    if (h === "right") { if (edge("rt", b(0))) nextStop(1); if (edge("rg", b(1))) togglePlay(); if (edge("ra", b(4))) { warp = WARPS[Math.min(WARPS.length - 1, WARPS.indexOf(warp) + 1)]; updateUI(); } if (edge("rb", b(5))) { tubeU.uXray.value = 1 - tubeU.uXray.value; updateUI(); } if (edge("rs", b(3))) walkTo();
       const tx = a[ax] || 0, ty = a[ax + 1] || 0; if (CAM.view === "cabin" || CAM.view === "station") { if (Math.abs(tx) > 0.7 && !P.turn) { VR.yaw -= Math.sign(tx) * Math.PI / 6; P.turn = true; } else if (Math.abs(tx) < 0.3) P.turn = false; }
       else { VR.rot += tx * 0.03; VR.scale = clampN(VR.scale * Math.exp(-ty * 0.03), 0.3, 8); } }
     else { if (edge("lt", b(0))) nextStop(-1); if (edge("lg", b(1))) togglePlay(); if (edge("ls", b(3))) VR.reAnchor = true; if (edge("lx", b(4))) setView(VIEWS[(VIEWS.indexOf(CAM.view) + 1) % VIEWS.length]); if (edge("ly", b(5))) { warp = WARPS[Math.max(0, WARPS.indexOf(warp) - 1)]; updateUI(); }
@@ -54480,9 +54482,13 @@ function walkLabel() { const w = walkInfo(); return w.s === "V" ? `Binario ${w.t
 function walkTo() { if (WALK.on || CAM.view !== "station" || SEQ.kind) return; const w = walkInfo(), X = 2 * PASS.xm, y = 1.65;
   const pts = [ST_CAM.pos.clone().setY(y), V3(6.9, y, 1.5), V3(8.1, y, 0), V3(X - 8.1, y, 0), V3(X - 6.9, y, -1.5), V3(X - ST_CAM0.x, y, -ST_CAM0.z)];
   const lens = [0]; for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + pts[i].distanceTo(pts[i - 1]));
-  playing = false; MSG.style.display = "none"; Object.assign(WALK, { on: true, t: 0, pts, lens, total: lens[lens.length - 1], ...w, d: ROUTES[w.r].a === w.s ? 1 : -1, done: false });
+  playing = false; MSG.style.display = "none"; Object.assign(WALK, { on: true, t: 0, pts, lens, total: lens[lens.length - 1], ...w, d: ROUTES[w.r].a === w.s ? 1 : -1, done: false, vr: renderer.xr.isPresenting });
   say(w.s === "V" ? `<b>Verso il binario ${w.tr}.</b> Walking through the passage to the trains for ${STA[w.od].name}.` : `<b>To track ${w.tr}.</b> Walking through the passage to the trains for ${w.od === "V" ? "Virgo, Italy" : STA[w.od].full}.`, 8); updateUI(); }
-function walkFrame(dt) { if (!WALK.on) return; const W = WALK, v = 2.0; W.t += dt; const s = Math.min(W.total, W.t * v);
+// in VR the walk is a fade to black with footsteps (no glide, which can cause motion sickness); the reload then ends the VR session, and the new page asks you to press Enter VR again
+const vrFade = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false })); vrFade.renderOrder = 999; vrFade.visible = false; camera.add(vrFade);
+function walkFrame(dt) { if (!WALK.on) return; const W = WALK, v = 2.0; W.t += dt;
+  if (W.vr) { vrFade.visible = true; vrFade.material.opacity = clampN(W.t / 0.7, 0, 1); if (SND.ctx && SND.on && W.t > 0.4 && Math.floor(W.t * 3.6) !== W.step) { W.step = Math.floor(W.t * 3.6); if (W.t < 2.6) step(); }
+    if (W.t > 2.8 && !W.done) { W.done = true; $("fade").classList.add("on"); goLine(W.r, W.d, { w: 1, vr: 1 }); } return; } const s = Math.min(W.total, W.t * v);
   let i = 1; while (i < W.lens.length - 1 && W.lens[i] < s) i++; const k = (s - W.lens[i - 1]) / Math.max(1e-6, W.lens[i] - W.lens[i - 1]), a = W.pts[i - 1], b = W.pts[i];
   ST_CAM.pos.lerpVectors(a, b, clampN(k, 0, 1)); ST_CAM.pos.y = 1.65 + 0.025 * Math.sin(W.t * 2 * Math.PI * 1.8);
   const look = s < W.total - 0.5 ? Math.atan2(-(b.x - a.x), -(b.z - a.z)) : Math.PI + 0.36, dy = Math.atan2(Math.sin(look - ST_CAM.yaw), Math.cos(look - ST_CAM.yaw));
@@ -54570,7 +54576,7 @@ function start() { if (started) return; started = true; audioInit(); SND.nextAnn
   const o = CITY_ST[ST.dir > 0 ? "lon" : "par"], d = CITY_ST[ST.dir > 0 ? "par" : "lon"];
   if (HASH.has("w") || HASH.has("go")) { const v = HASH.get("v"); if (v && VIEWS.includes(v) && v !== "station") setView(v); setTimeout(() => document.documentElement.classList.remove("walking", "skipintro"), 150); history.replaceState(null, "", "#" + lineHash(RKEY, ST.dir)); }
   updateUI(); lastStop = 0;
-  if (HASH.has("w")) setTimeout(() => say(o === "V" ? `<b>Binario ${TRACK[o][d]}</b> (track ${TRACK[o][d]}). The train for ${STA[d].name} is waiting: press ▶ Go, or board it first.` : `<b>Track ${TRACK[o][d]}.</b> The train to ${d === "V" ? "Virgo, Italy" : STA[d].full} is waiting: press ▶ Go, or board it first.`, 12), 900);
+  if (HASH.has("w")) { const vrb = HASH.has("vr") ? " <b>Press Enter VR to continue in the headset.</b>" : ""; if (HASH.has("vr")) $("vr").classList.add("pulse"); setTimeout(() => say((o === "V" ? `<b>Binario ${TRACK[o][d]}</b> (track ${TRACK[o][d]}). The train for ${STA[d].name} is waiting: press ▶ Go, or board it first.` : `<b>Track ${TRACK[o][d]}.</b> The train to ${d === "V" ? "Virgo, Italy" : STA[d].full} is waiting: press ▶ Go, or board it first.`) + vrb, 20), 900); }
   else setTimeout(() => showStop(orderedStops()[0]), 300); }
 
 // ======================= boot =======================
