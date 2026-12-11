@@ -92,6 +92,7 @@ const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 let seed = 20260912; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.floor(rnd() * a.length)];
 const yawOf = d => Math.atan2(-d.x, -d.z), pitchOf = d => Math.atan2(d.y, Math.hypot(d.x, d.z));
 const IS_REC = /[?&]rec\b/.test(location.search);
+const REC = { camO: null, noFocus: false, boost: 0 };   // recording hooks (video walkthrough): outside camera, no auto-look, night fill light
 const _m = new THREE.Matrix4(), _x = V3(), _y = V3(), _z = V3();
 
 // ---------- renderer, scene, camera rig ----------
@@ -445,7 +446,7 @@ const EYE_L = V3(0, -0.0089, 0.0042);
 const Q0 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(-1, 0, 0), V3(0, 0, 1), V3(0, 1, 0)));   // camera looking along her head, back up
 // the Chinese mantis from the companion simulation, on the goldenrod east of the web
 { const brs = G2.flatMap(s => s.br).sort((u, v) => u[0].distanceTo(HUB) - v[0].distanceTo(HUB)), b = brs[0], p = curveAt(b, 0.35), d = curveAt(b, 0.6).sub(p);
-  const m = makeMantis(0.098, 0x86a84e); m.position.copy(p).add(V3(0, 0.006, 0)); orient(m, UP, d.lengthSq() > 1e-8 ? d : V3(-1, 0, 0)); scene.add(m); }
+  const m = makeMantis(0.098, 0x86a84e); m.position.copy(p).add(V3(0, 0.006, 0)); orient(m, UP, d.lengthSq() > 1e-8 ? d : V3(-1, 0, 0)); scene.add(m); REC.mantis = m.position; }
 // silk she throws while wrapping, and the dragline when she drops
 const fanG = new THREE.BufferGeometry(); fanG.setAttribute("position", new THREE.BufferAttribute(new Float32Array(16 * 6), 3).setUsage(THREE.DynamicDrawUsage));
 const fan = new THREE.LineSegments(fanG, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); fan.frustumCulled = false; fan.visible = false; scene.add(fan);
@@ -543,8 +544,9 @@ function escape(b) { makeHole(b.wx, b.wy, holeR(b) * 1.2); if (b.sheath) b.sheat
   if (b.kind === "hopper") { b.state = "fly"; b.arc = { S: b.pos.clone(), E: b.pos.clone().add(V3(rr(-0.4, 0.4), -b.pos.y + BEDY, b.side * 0.4)), H: 0.08, u: 0, dur: 0.6 }; }
   else leave(b); say(`The ${SP[b.kind].name} tore free and is gone, leaving a hole in the sticky spiral.`, 8); }
 // hits: insects aimed at the web, so the day keeps moving (a real web may catch more or fewer)
-function spawnHit(kind) { if (bugs.filter(b => b.state === "stuck").length >= 2) return; const segs = []; for (let n = 0; n < Math.min(ST.buildN, NS); n++) if (SALIVE[n] && SMR[n] > 0.07) segs.push(n); if (!segs.length) return;
-  const n = pick(segs), [x, y] = SM[n], side = rnd() < 0.6 ? 1 : -1;
+function spawnHit(kind, at) { if (bugs.filter(b => b.state === "stuck").length >= 2) return; const segs = []; for (let n = 0; n < Math.min(ST.buildN, NS); n++) if (SALIVE[n] && SMR[n] > 0.07) segs.push(n); if (!segs.length) return;
+  const dA = m => Math.hypot(SM[m][0] - at[0], SM[m][1] - at[1]);
+  const n = at ? segs.reduce((a, m) => dA(m) < dA(a) ? m : a, segs[0]) : pick(segs), [x, y] = SM[n], side = at && at[2] ? at[2] : rnd() < 0.6 ? 1 : -1;
   if (kind === "hopper") { const T = world2(x, y), S = V3(T.x + rr(-0.25, 0.25), BEDY + 0.04, PZ + side * rr(0.35, 0.5)), Ez = PZ - side * 0.12, uc = (S.z - PZ) / (S.z - Ez), Ey = BEDY + 0.15;
     const E = V3(S.x + (T.x - S.x) / uc, Ey, Ez), H = (T.y - lerp(S.y, Ey, uc)) / (4 * uc * (1 - uc));
     const obj = makeHopper(), b = { kind, obj, pos: S.clone(), vel: V3(), state: "fly", t: 0, ph: 0, arc: { S, E, H, u: 0, dur: 0.75 }, hit: { x, y, side, ph: 1 } }; obj.position.copy(S); scene.add(obj); bugs.push(b); return b; }
@@ -848,9 +850,10 @@ function frame(rdtIn) {
     const yawR = vrYaw + vrTurn; rig.rotation.set(0, yawR, 0); const a = (anchor || V3(0, 1.2, 0)).clone().multiplyScalar(S_VR).applyAxisAngle(UP, yawR); rig.position.copy(eye).sub(a);
     _e.setFromQuaternion(camera.quaternion, "YXZ"); vrPanel.position.copy(camera.position).add(V3(-Math.sin(_e.y), 0, -Math.cos(_e.y)).multiplyScalar(0.7)).add(V3(0, -0.42, 0)); vrPanel.rotation.set(-0.5, _e.y, 0, "YXZ");
     ST.yaw = yawR + _e.y; if (vrDirty || (hudT -= rdt) < 0) { drawVR(); hudT = 0.5; } }
+  else if (REC.camO) { const c = REC.camO; camera.position.set(c[0], c[1], c[2]); camera.up.set(0, 1, 0); camera.lookAt(c[3], c[4], c[5]); if (camera.fov !== c[6]) { camera.fov = c[6]; camera.updateProjectionMatrix(); } }
   else { camera.position.copy(eye);
     if (ST.headDown) camera.quaternion.copy(her.quaternion).multiply(Q0).multiply(_q.setFromEuler(_e.set(ST.pitch, ST.yaw, 0, "YXZ")));
-    else { if (focus && ST.manualT <= 0 && !drag) { const d = focus.sub(eye), k = 1 - Math.exp(-rdt * 3); ST.yaw += wrapA(yawOf(d) - ST.yaw) * k; ST.pitch += (pitchOf(d) - ST.pitch) * k; }
+    else { if (focus && ST.manualT <= 0 && !drag && !REC.noFocus) { const d = focus.sub(eye), k = 1 - Math.exp(-rdt * 3); ST.yaw += wrapA(yawOf(d) - ST.yaw) * k; ST.pitch += (pitchOf(d) - ST.pitch) * k; }
       camera.rotation.set(ST.pitch, ST.yaw, 0, "YXZ"); }
     const fv = ST.vision ? 100 : ST.fov; if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); } }
   // sky and light
@@ -858,7 +861,7 @@ function frame(rdtIn) {
   camera.getWorldPosition(camPos); sky.position.copy(camPos); stars.position.copy(camPos); starM.opacity = 1 - smooth(-0.2, -0.02, alt);
   const warm = smooth(0, 0.35, alt); sun.color.setRGB(1, 0.72 + 0.26 * warm, 0.5 + 0.45 * warm); sun.intensity = 3.2 * smooth(-0.01, 0.08, alt); sun.castShadow = alt > 0;
   sun.position.copy(HUB).addScaledVector(sd, 6); sun.target.position.copy(HUB); sun.target.updateMatrixWorld();
-  hemi.intensity = 0.16 + 0.94 * day; hemi.color.setRGB(lerp(0.35, 0.74, day), lerp(0.42, 0.84, day), lerp(0.7, 1.0, day)); hemi.groundColor.setRGB(0.28 * day + 0.02, 0.33 * day + 0.02, 0.17 * day + 0.02);
+  hemi.intensity = 0.16 + 0.94 * day + REC.boost; hemi.color.setRGB(lerp(0.35, 0.74, day), lerp(0.42, 0.84, day), lerp(0.7, 1.0, day)); hemi.groundColor.setRGB(0.28 * day + 0.02, 0.33 * day + 0.02, 0.17 * day + 0.02);
   scene.fog.color.setRGB(lerp(0.025, 0.72, day), lerp(0.035, 0.82, day), lerp(0.07, 0.92, day));
   const on = porchOn(); porch.intensity = on ? 0.45 : 0; bulbM.color.set(on ? 0xfff0c8 : 0x55504a); glassM.emissiveIntensity = ST.h > 19.6 && ST.h < 23 ? 0.5 : 0;
   webMat.color.setScalar(0.6 + 0.32 * day); webMat.opacity = 0.5 + 0.12 * day;
@@ -883,7 +886,12 @@ function frame(rdtIn) {
 restart(); syncBtns();
 if (!IS_REC) renderer.setAnimationLoop(() => { try { frame(); } catch (e) { console.error(e); } });
 else { ST.sound = false; }
-window.__S = { ST, HUB, camera, scene, renderer, her, bugs: () => bugs, male: () => male, wren: () => wren, frame, attack, cutFree, shake, spawnHit, maleStart, wrenStart, restart, begin, setH: h => { ST.h = h; }, SALIVE, airF, sunDir, fmt };
+function clearAll() { cancelAct(); for (const b of bugs) if (b.obj.parent) b.obj.parent.remove(b.obj); bugs = []; male = null; if (wren) scene.remove(wren.obj); wren = null;
+  ST.act = null; ST.meal = null; ST.drop = null; ST.px = 0; ST.py = 0; ST.shake = 0; fan.visible = false; dragL.visible = false; }
+function freshWeb() { SALIVE.fill(1); DEWW.forEach((d, i) => dewW.setMatrixAt(i, d.m)); dewW.instanceMatrix.needsUpdate = true; webDirty = true; }
+function setTime(h) { ST.h = h; if (h < BT3) { ST.build = true; buildTick(); } else { ST.build = false; ST.buildN = NS; ST.stabP = 1; } webDirty = true; }
+window.__S = { ST, HUB, PZ, camera, scene, renderer, her, bugs: () => bugs, male: () => male, wren: () => wren, frame, attack, cutFree, shake, spawnHit, maleStart, wrenStart, restart, begin, setH: h => { ST.h = h; }, SALIVE, airF, sunDir, fmt,
+  REC, world2, makeHole, startAct, cancelAct, startDrop, SP, WB, EYE_L, clearAll, freshWeb, setTime, doing, EVH: EVENTS.map(e => e[0]) };
 }
 </script>
 </body></html>
