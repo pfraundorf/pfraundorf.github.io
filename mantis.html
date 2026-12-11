@@ -500,7 +500,7 @@ function maleStart() { const back = V3(Math.sin(ST.yaw), 0, Math.cos(ST.yaw)); c
   male = { obj, pos: EYE.clone().addScaledVector(back, 0.24).add(V3(rr(-0.05, 0.05), -0.02, 0)), state: "approach", frozen: false, t: 0 }; obj.position.copy(male.pos); scene.add(obj);
   say("Something is moving behind her. A male, slimmer and browner, with wings longer than his body, is creeping up from behind and freezing whenever she turns her head toward him. A hungry female may eat a careless suitor. Turn and strike, or let him come.", 22); }
 function updateMale(dt) { if (!male) return;
-  if (male.state === "approach") { camera.getWorldPosition(camPos); camera.getWorldDirection(camDir);
+  if (male.state === "approach") { if (renderer.xr.isPresenting) { camera.getWorldPosition(camPos); camera.getWorldDirection(camDir); } else { camPos.copy(EYE); camDir.set(-Math.sin(ST.yaw) * Math.cos(ST.pitch), Math.sin(ST.pitch), -Math.cos(ST.yaw) * Math.cos(ST.pitch)); }
     const back = V3(Math.sin(ST.yaw), 0, Math.cos(ST.yaw)), tgt = EYE.clone().addScaledVector(back, 0.025).add(V3(0, -0.008, 0)), to = tgt.clone().sub(male.pos), d = to.length();
     male.frozen = male.pos.clone().sub(camPos).angleTo(camDir) < 40 * deg; if (!male.frozen) male.pos.addScaledVector(to, Math.min(1, 0.009 * dt / Math.max(d, 1e-4)));
     male.obj.position.copy(male.pos); if (d > 0.001) orient(male.obj, UP, to);
@@ -706,7 +706,7 @@ function frame(rdtIn) {
   // her body: turns slowly toward where her head looks; drawn only for outside views
   { let dy = ST.yaw - bodyYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.6 || ST.crawl) bodyYaw += dy * (1 - Math.exp(-rdt * 2)); }
   arms.visible = !REC.camO; selfM.visible = !!REC.camO;
-  if (REC.camO) { const f = V3(-Math.sin(bodyYaw), 0, -Math.cos(bodyYaw)); selfM.position.copy(eyeNow).addScaledVector(f, -0.033).add(V3(0, -0.0075, 0)); orient(selfM, UP, f); }
+  if (REC.camO) { const f = V3(-Math.sin(bodyYaw), 0, -Math.cos(bodyYaw)); selfM.position.copy(eyeNow).addScaledVector(f, -0.033).add(V3(0, -0.012, 0)); orient(selfM, UP, f); }
   // sky and light
   const sd = sunDir(ST.h), alt = sd.y, day = smooth(-0.1, 0.2, alt); skyU.sunDir.value.copy(sd); skyU.day.value = day;
   camera.getWorldPosition(camPos); sky.position.copy(camPos); stars.position.copy(camPos); starM.opacity = 1 - smooth(-0.2, -0.02, alt);
@@ -731,7 +731,7 @@ restart(); syncBtns();
 if (!IS_REC) renderer.setAnimationLoop(() => { try { frame(); } catch (e) { console.error(e); } });
 else { ST.sound = false; }
 window.__M = { ST, P, EYE, camera, scene, renderer, REC, bugs: () => bugs, male: () => male, jay: () => jay, hopper: () => hopper, frame, goPerch, setPerch, strike, spawnBug, flare, restart,
-  maleStart, jayStart, eggStart, makeHopperAt, reachTarget, airF, sunDir, fmt, setH: h => { ST.h = h; }, begin, setBody: y => { bodyYaw = y; } };
+  maleStart, jayStart, eggStart, capture, FLOWERS, makeHopperAt, reachTarget, airF, sunDir, fmt, setH: h => { ST.h = h; }, begin, setBody: y => { bodyYaw = y; } };
 }
 </script>
 </body></html>
