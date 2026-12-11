@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A mantis's day</title>
+<meta name="claude:search" content="A first-person 3D simulation, on screen or in a VR headset, of one September day as a female Chinese praying mantis in a Midwestern backyard garden. You perch at true insect scale on goldenrod, asters and black-eyed Susans, turn your head, strike at bees, flies, butterflies and moths, meet a male and a blue jay, and lay an egg case at night. Includes an approximate mantis-eye vision mode and a fast-forward day clock.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--y:#f4c430;--ink:#eef3e6;--pan:rgba(9,26,13,.74)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1a0e;color:var(--ink);font:15px/1.45 Figtree,system-ui,sans-serif}
+canvas{display:block;touch-action:none;cursor:grab}
+.pan{background:var(--pan);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:12px;padding:9px 13px}
+#hud{position:fixed;left:12px;top:12px;max-width:min(390px,calc(100vw - 24px));pointer-events:none}
+#clock{font-weight:800;font-size:17px}
+#where{opacity:.88}
+#food{margin-top:3px;color:var(--y)}
+#cap{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);width:min(780px,calc(100vw - 24px));font-size:16px;pointer-events:none;transition:opacity .5s}
+#cap.off{opacity:0}
+#reach{position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px;border:2px solid rgba(255,255,255,.22);border-radius:50%;pointer-events:none}
+#reach.on{border-color:var(--y);box-shadow:0 0 14px rgba(244,196,48,.55)}
+#reach span{position:absolute;top:50px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:600;color:var(--y);text-shadow:0 1px 3px #000}
+#bar{position:fixed;left:0;right:0;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:0 8px}
+button{font:600 14px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--pan);border:1px solid rgba(244,196,48,.35);border-radius:10px;min-height:40px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--y);color:#1b1404}
+button:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+#perches{position:fixed;right:12px;top:12px;display:flex;flex-direction:column;gap:5px;width:230px}
+#perches b{font-size:13px;opacity:.8;padding:0 4px}
+#perches button{text-align:left;font-size:13px;min-height:32px;padding:4px 10px}
+#perches button.here{border-color:var(--y);color:var(--y)}
+.ov{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(6,20,9,.45),rgba(6,20,9,.93));z-index:5;padding:16px;overflow:auto}
+.ov[hidden]{display:none}
+.card{max-width:740px}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 10px;color:var(--y)}
+h2{font-size:28px;line-height:1.1;margin:0 0 10px;color:var(--y)}
+.card p{margin:0 0 10px;font-size:16.5px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:2px 22px;font-size:14px;margin:12px 0 16px;opacity:.92}
+.keys kbd{font:600 12.5px Figtree,sans-serif;background:rgba(255,255,255,.12);border-radius:5px;padding:1px 6px}
+.go{display:flex;gap:10px;flex-wrap:wrap}
+.go button{font-size:17px;padding:10px 22px}
+.go .main{background:var(--y);color:#1b1404;border-color:var(--y)}
+small{opacity:.75}
+@media (max-width:760px){#perches{display:none}#cap{bottom:110px;font-size:14.5px}}
+@media (prefers-reduced-motion:reduce){#cap{transition:none}}
+</style></head><body>
+<div id="hud" class="pan"><div id="clock">Saturday 12 September</div><div id="where"></div><div id="food"></div></div>
+<div id="perches" class="pan"><b>Crawl to</b></div>
+<div id="reach"><span></span></div>
+<div id="cap" class="pan off"></div>
+<div id="bar">
+  <button id="bStrike">Strike</button>
+  <button id="bFlare">Flare (F)</button>
+  <button id="bNext">Next perch</button>
+  <button id="bAuto" aria-pressed="true">Auto day (A)</button>
+  <button id="bRate">Clock ×30</button>
+  <button id="bSlow">Action 1×</button>
+  <button id="bVision" aria-pressed="false">Mantis eye (V)</button>
+  <button id="bSound" aria-pressed="true">Sound</button>
+  <button id="bHelp">Help</button>
+  <button id="bVR" hidden>Enter VR</button>
+</div>
+<div id="intro" class="ov"><div class="card">
+  <h1>A mantis's day</h1>
+  <p>Saturday 12 September, from first light to bedtime, in a garden bed behind a house in suburban St. Louis. You are a female Chinese mantis, <i>Tenodera sinensis</i>, ten centimetres long and full of eggs. Everything is life-size: a honeybee is 12 mm, a blue jay is a monster.</p>
+  <p>She spends the day on goldenrod, asters and black-eyed Susans, waiting for food to come within about 4 cm of her face. By night, if she has eaten enough, she lays an egg case.</p>
+  <div class="keys">
+    <div><kbd>drag</kbd> look around (her head swivels)</div>
+    <div><kbd>click</kbd> or <kbd>Space</kbd> strike</div>
+    <div><kbd>W</kbd>/<kbd>S</kbd> lean forward / back</div>
+    <div><kbd>F</kbd> flare: the startle display</div>
+    <div><kbd>1</kbd>–<kbd>8</kbd> crawl to a perch · <kbd>A</kbd> auto day</div>
+    <div><kbd>T</kbd> clock speed · <kbd>Z</kbd> slow motion</div>
+    <div><kbd>V</kbd> mantis-eye view · <kbd>P</kbd> peering sway</div>
+    <div><kbd>M</kbd> sound · <kbd>H</kbd> help · <kbd>R</kbd> restart</div>
+  </div>
+  <div class="go"><button class="main" id="bStart">Start the day</button><button id="bVR2" hidden>Start in VR</button></div>
+  <p style="margin-top:12px"><small>VR: right trigger strikes, A next perch, B flare, X clock speed, Y slow motion, left stick leans, right stick turns, right stick click re-centres. The world is scaled so your eyes sit about as far apart as hers.</small></p>
+</div></div>
+<div id="sum" class="ov" hidden><div class="card"><h2 id="sumT">Day's end</h2><div id="sumB"></div>
+  <div class="go"><button class="main" id="bAgain">Start the day again</button><button id="bStay">Keep watching the night</button></div></div></div>
+
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+{
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), deg = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+let seed = 20260912; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rnd(), pick = a => a[Math.floor(rnd() * a.length)];
+const yawOf = d => Math.atan2(-d.x, -d.z), pitchOf = d => Math.atan2(d.y, Math.hypot(d.x, d.z));
+const IS_REC = /[?&]rec\b/.test(location.search);
+
+// ---------- renderer, scene, camera rig ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: IS_REC });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.xr.enabled = true;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xbfd4e6, 25, 220);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.0015, 450);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+const S_VR = 0.1;   // in a headset the world is drawn 10x larger: a 63 mm human eye spacing becomes about 6 mm, near a mantis's
+
+// ---------- textures ----------
+function tex(w, h, draw, rx = 1, ry = rx) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; }
+const strokes = (g, w, h, n, cols, l0, l1, lw) => { for (let i = 0; i < n; i++) { const x = rnd() * w, y = rnd() * h, a = rr(0, 6.28), l = rr(l0, l1); g.strokeStyle = pick(cols); g.lineWidth = rr(lw * 0.5, lw); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } };
+const lawnT = tex(512, 512, (g, w, h) => { g.fillStyle = "#4b7130"; g.fillRect(0, 0, w, h); strokes(g, w, h, 9000, ["#5f8a37", "#3f6227", "#6d9a40", "#466a2b", "#7a9e48"], 3, 9, 2); }, 40);
+const mulchT = tex(512, 512, (g, w, h) => { g.fillStyle = "#3d2416"; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rr(0, 3.14)); g.fillStyle = pick(["#6b3f22", "#4f2e1a", "#8a5730", "#5a3520", "#2e1a10", "#7a4a2a"]); g.fillRect(-rr(3, 10), -rr(1, 3), rr(6, 20), rr(2, 6)); g.restore(); } }, 6, 2);
+const sidingT = tex(512, 512, (g, w, h) => { g.fillStyle = "#d9d4c4"; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { const gr = g.createLinearGradient(0, y, 0, y + 32); gr.addColorStop(0, "#c9c3b2"); gr.addColorStop(0.15, "#e4dfd0"); gr.addColorStop(1, "#d6d0bf"); g.fillStyle = gr; g.fillRect(0, y, w, 32); g.fillStyle = "#9d9787"; g.fillRect(0, y + 30, w, 2); } }, 11, 3.6);
+const fenceT = tex(64, 512, (g, w, h) => { g.fillStyle = "#8a7258"; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.strokeStyle = pick(["#6e5a45", "#9b8468", "#7a6550"]); g.lineWidth = rr(0.5, 2); const x = rnd() * w; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rr(-6, 6), h / 3, x + rr(-6, 6), 2 * h / 3, x + rr(-4, 4), h); g.stroke(); } });
+const bands = (cols) => tex(32, 128, (g, w, h) => { let y = 0; for (const [c, f] of cols) { g.fillStyle = c; g.fillRect(0, y, w, f * h + 1); y += f * h; } });
+const beeT = bands([["#c08a2a", .22], ["#3a2410", .12], ["#c99a3a", .1], ["#3a2410", .12], ["#b88a35", .08], ["#2e1c0c", .36]]);
+const hovT = bands([["#1c160c", .18], ["#e8c22a", .1], ["#1c160c", .14], ["#e8c22a", .1], ["#1c160c", .14], ["#dcb52a", .08], ["#1c160c", .26]]);
+const hopT = bands([["#7a7a42", .3], ["#6b6a3a", .1], ["#8a8650", .1], ["#6b6a3a", .1], ["#7d7c46", .4]]);
+const monT = tex(256, 256, (g, w, h) => { g.fillStyle = "#e8791c"; g.fillRect(0, 0, w, h); g.strokeStyle = "#111"; g.lineWidth = 6;
+  for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(0, h * 0.45); g.quadraticCurveTo(w * 0.5, h * (0.1 + 0.12 * i), w, h * (0.05 + 0.14 * i)); g.stroke(); }
+  g.lineWidth = 30; g.strokeRect(0, 0, w, h); g.fillStyle = "#fff"; for (let i = 0; i < 40; i++) { const t = rnd(); const side = rnd() < 0.5; g.beginPath(); g.arc(side ? w - 8 : t * w, side ? t * h : (rnd() < 0.5 ? 8 : h - 8), rr(2, 4), 0, 7); g.fill(); }
+  g.fillStyle = "#111"; g.fillRect(w * 0.7, 0, w * 0.3, h * 0.22); g.fillStyle = "#f3a23a"; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(w * (0.78 + 0.07 * i), h * 0.1, 6, 0, 7); g.fill(); } });
+const whiteT = tex(128, 128, (g, w, h) => { g.fillStyle = "#f4f3ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#555"; g.fillRect(w * 0.72, h * 0.6, w * 0.28, h * 0.4); g.fillStyle = "#222"; g.beginPath(); g.arc(w * 0.58, h * 0.62, 7, 0, 7); g.fill(); g.fillStyle = "#d8dcc0"; g.fillRect(0, 0, w, h * 0.3); });
+const mothT = tex(128, 128, (g, w, h) => { g.fillStyle = "#8b7b62"; g.fillRect(0, 0, w, h); strokes(g, w, h, 300, ["#6a5a45", "#a8977a", "#5a4b38", "#9a8a70"], 2, 8, 3); g.strokeStyle = "#3e3226"; g.lineWidth = 4; g.beginPath(); g.moveTo(w * 0.35, 0); g.lineTo(w * 0.4, h); g.moveTo(w * 0.7, 0); g.lineTo(w * 0.72, h); g.stroke(); });
+const eggT = tex(128, 128, (g, w, h) => { g.fillStyle = "#c8a878"; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 7) { g.fillStyle = y % 14 ? "#b8966a" : "#d8bc90"; g.fillRect(0, y, w, 3); } strokes(g, w, h, 200, ["#e0c8a0", "#a88660"], 2, 6, 2); });
+const jayT = tex(64, 64, (g, w, h) => { g.fillStyle = "#3f6fc2"; g.fillRect(0, 0, w, h); g.fillStyle = "#111"; for (let x = 4; x < w; x += 10) g.fillRect(x, 0, 3, h); g.fillStyle = "#fff"; g.fillRect(0, h - 10, w, 10); });
+
+// ---------- sky, sun, light ----------
+const LAT = 38.63 * deg, LON = -90.35, DOY = 255;   // St. Louis County; 12 Sep 2026 (CDT = UTC-5)
+function sunDir(h) {
+  const gm = 2 * Math.PI / 365 * (DOY - 1 + (h + 5 - 12) / 24);
+  const dec = 0.006918 - 0.399912 * Math.cos(gm) + 0.070257 * Math.sin(gm) - 0.006758 * Math.cos(2 * gm) + 0.000907 * Math.sin(2 * gm) - 0.002697 * Math.cos(3 * gm) + 0.00148 * Math.sin(3 * gm);
+  const eot = 229.18 * (0.000075 + 0.001868 * Math.cos(gm) - 0.032077 * Math.sin(gm) - 0.014615 * Math.cos(2 * gm) - 0.040849 * Math.sin(2 * gm));
+  const ha = ((h * 60 + eot + 4 * LON + 300) / 4 - 180) * deg;
+  const up = Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(ha);
+  const e = -Math.cos(dec) * Math.sin(ha), n = Math.cos(LAT) * Math.sin(dec) - Math.sin(LAT) * Math.cos(dec) * Math.cos(ha);
+  return V3(e, up, -n).normalize(); }   // x east, y up, z south
+function airF(h) {   // a normal mid-September St. Louis day: 62°F at dawn, 84°F mid-afternoon
+  if (h < 6.5) h += 24;
+  if (h <= 15.5) return 62 + 11 * (1 - Math.cos(Math.PI * (h - 6.5) / 9));
+  return 62 + 11 * (1 + Math.cos(Math.PI * (h - 15.5) / 15)); }
+const skyU = { sunDir: { value: V3(0, 1, 0) }, day: { value: 1 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+  vertexShader: `varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform vec3 sunDir; uniform float day; varying vec3 vD;
+  void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float s=sunDir.y; float sd=max(dot(d,sunDir),0.);
+    vec3 zen=mix(vec3(.008,.012,.035),vec3(.20,.42,.80),day), hor=mix(vec3(.025,.035,.07),vec3(.72,.83,.94),day);
+    vec3 c=mix(hor,zen,pow(h,.45));
+    float tw=exp(-abs(s+.03)*9.);
+    c+=vec3(1.,.48,.18)*tw*pow(1.-h,5.)*(.35+.65*pow(sd,3.))*.95;
+    c+=vec3(1.,.9,.7)*pow(sd,10.)*.25*day;
+    c+=vec3(1.,.95,.85)*smoothstep(.99996,.99999,sd)*6.*step(-.01,s);
+    if(d.y<0.) c=mix(c,hor*.55,clamp(-d.y*6.,0.,1.));
+    gl_FragColor=vec4(c,1.); }` }));
+sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+const starG = new THREE.BufferGeometry(), sp = []; for (let i = 0; i < 1400; i++) { const v = V3(rr(-1, 1), rr(0.02, 1), rr(-1, 1)).normalize().multiplyScalar(390); sp.push(v.x, v.y, v.z); }
+starG.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+const starM = new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const stars = new THREE.Points(starG, starM); stars.renderOrder = -9; stars.frustumCulled = false; scene.add(stars);
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -0.65, right: 0.65, top: 0.65, bottom: -0.65, near: 0.5, far: 12 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.0015;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xbcd7ff, 0x4a5a2a, 1); scene.add(hemi);
+const LIGHT = V3(2.75, 2.03, -3.94);
+const porch = new THREE.PointLight(0xffcf8a, 0, 9, 2); porch.position.copy(LIGHT); scene.add(porch);
+
+// ---------- helpers for instanced plants ----------
+const mtx = (p, q, s) => new THREE.Matrix4().compose(p, q, s);
+const col = (h, s, l) => new THREE.Color().setHSL(h, s, l);
+function inst(geo, mat, list, shadow = true) { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); im.count = list.length;
+  list.forEach((e, i) => { im.setMatrixAt(i, e.m); if (e.c) im.setColorAt(i, e.c); }); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; }
+const SEG = [], GLEAF = [], ALEAF = [], BLEAF = [], FLORET = [], AHEAD = [], BHEAD = [], FLOWERS = [];
+const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 6, 1).translate(0, 0.5, 0);
+function addSeg(a, b, r, c) { const d = b.clone().sub(a), L = d.length(); SEG.push({ m: mtx(a, new THREE.Quaternion().setFromUnitVectors(UP, d.divideScalar(L)), V3(r, L, r)), c }); }
+function curveAt(pts, t) { const f = clamp(t, 0, 1) * (pts.length - 1), i = Math.min(Math.floor(f), pts.length - 2); return pts[i].clone().lerp(pts[i + 1], f - i); }
+function stemCurve(base, h, lx, lz, n) { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(V3(base.x + lx * t * t, base.y + h * t, base.z + lz * t * t)); } return pts; }
+const leafDir = (az, el) => V3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+function leaf(list, p, az, el, L, w, c, kind) { list.push({ m: mtx(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(-el, az, 0, "YXZ")), V3(L * w, L, L)), c });
+  if (rnd() < 0.12) FLOWERS.push({ p: p.clone().addScaledVector(leafDir(az, el), L * 0.55).add(V3(0, 0.002 - 0.08 * L, 0)), kind: "leaf", n: UP, plant: kind }); }
+function leafGeo(hw, droop, n = 8) { const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, w = hw * Math.pow(Math.sin(Math.PI * t), 0.7), y = -droop * t * t; pos.push(-w, y - 0.3 * w, t, 0, y, t, w, y - 0.3 * w, t); }
+  for (let i = 0; i < n; i++) { const a = i * 3; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+
+// ---------- the plants: Canada goldenrod, New England aster, black-eyed Susan ----------
+const BEDY = 0.03;
+function goldenrod(base, h, lx, lz) { const pts = stemCurve(base, h, lx, lz, 14), br = [];
+  for (let i = 0; i < 14; i++) addSeg(pts[i], pts[i + 1], lerp(0.0036, 0.0017, i / 14), col(0.25, 0.35, 0.3 + 0.05 * rnd()));
+  let az = rnd() * 6.28;
+  for (let t = 0.14; t < 0.8; t += 0.021) { az += 2.4; leaf(GLEAF, curveAt(pts, t), az, rr(28, 55) * deg, lerp(0.11, 0.055, (t - 0.14) / 0.66) * rr(0.85, 1.12), 1, col(0.24 + 0.03 * rnd(), 0.45, 0.24 + 0.08 * rnd()), "gold"); }
+  for (let k = 0; k < 9; k++) { const p = curveAt(pts, 0.8 + 0.19 * k / 9); az += 2.4; const len = lerp(0.14, 0.05, k / 9) * rr(0.8, 1.2), d = V3(Math.sin(az), 0, Math.cos(az)), b = [];
+    for (let s = 0; s <= 6; s++) { const u = s / 6; b.push(p.clone().addScaledVector(d, len * u).add(V3(0, len * (0.6 * u - 0.8 * u * u), 0))); }
+    for (let s = 0; s < 6; s++) addSeg(b[s], b[s + 1], 0.0009, col(0.22, 0.35, 0.33));
+    for (let u = 0.12; u <= 1; u += 0.0045 / len) { const q = curveAt(b, u);
+      for (let j = 0; j < 2; j++) FLORET.push({ m: mtx(q.clone().add(V3(rr(-0.0022, 0.0022), rr(0.0012, 0.0042), rr(-0.0022, 0.0022))), new THREE.Quaternion(), V3(1, 1.3, 1).multiplyScalar(rr(0.0013, 0.0019))), c: col(0.135 + 0.012 * rnd(), 0.95, 0.42 + 0.07 * rnd()) });
+      if (rnd() < 0.14) FLOWERS.push({ p: q.clone().add(V3(0, 0.0045, 0)), kind: "gold", n: UP }); }
+    br.push(b); }
+  const top = pts[14]; for (let j = 0; j < 14; j++) FLORET.push({ m: mtx(top.clone().add(V3(rr(-0.004, 0.004), rr(0, 0.01), rr(-0.004, 0.004))), new THREE.Quaternion(), V3(1, 1, 1).multiplyScalar(0.0018)), c: col(0.13, 0.85, 0.52) });
+  return { pts, br }; }
+function aster(base, h, lx, lz) { const pts = stemCurve(base, h, lx, lz, 12), heads = [];
+  for (let i = 0; i < 12; i++) addSeg(pts[i], pts[i + 1], lerp(0.0032, 0.0018, i / 12), col(0.05 + 0.15 * i / 12, 0.3, 0.27));
+  let az = rnd() * 6.28;
+  for (let t = 0.1; t < 0.72; t += 0.018) { az += 2.4; leaf(ALEAF, curveAt(pts, t), az, rr(35, 65) * deg, rr(0.055, 0.085), 1, col(0.25, 0.4, 0.22 + 0.07 * rnd()), "aster"); }
+  for (let k = 0; k < 8; k++) { const p = curveAt(pts, 0.7 + 0.3 * k / 8); az += 2.4; const len = rr(0.03, 0.09), d = V3(Math.sin(az), 0, Math.cos(az)), e = p.clone().addScaledVector(d, len).add(V3(0, len * 0.9, 0));
+    addSeg(p, e, 0.0012, col(0.2, 0.3, 0.3)); const n = d.clone().multiplyScalar(0.45).add(UP).normalize();
+    heads.push({ p: e, n }); AHEAD.push({ m: mtx(e, new THREE.Quaternion().setFromUnitVectors(UP, n), V3(1, 1, 1).multiplyScalar(rr(0.9, 1.15))), c: col(0.76 + 0.03 * rnd(), 0.55, 0.5 + 0.08 * rnd()) });
+    FLOWERS.push({ p: e.clone().addScaledVector(n, 0.003), kind: "aster", n }); }
+  return { pts, heads }; }
+function bes(base, h) { const pts = stemCurve(base, h, rr(-0.04, 0.04), rr(-0.04, 0.04), 8), heads = [];
+  for (let i = 0; i < 8; i++) addSeg(pts[i], pts[i + 1], 0.0028, col(0.22, 0.35, 0.28));
+  for (let i = 0; i < 7; i++) leaf(BLEAF, base.clone().add(V3(0, 0.01, 0)), i * 0.9 + rnd(), rr(10, 30) * deg, rr(0.09, 0.13), 1, col(0.24, 0.4, 0.2 + 0.06 * rnd()), "bes");
+  for (let t = 0.2; t < 0.6; t += 0.12) leaf(BLEAF, curveAt(pts, t), rnd() * 6.28, rr(30, 50) * deg, rr(0.05, 0.07), 0.8, col(0.24, 0.4, 0.22), "bes");
+  const tops = [pts[8]]; for (let k = 0; k < 2; k++) { const p = curveAt(pts, rr(0.45, 0.65)), az = rnd() * 6.28, e = p.clone().add(V3(Math.sin(az) * 0.07, rr(0.1, 0.16), Math.cos(az) * 0.07)); addSeg(p, e, 0.002, col(0.22, 0.35, 0.28)); tops.push(e); }
+  for (const e of tops) { const n = V3(rr(-0.35, 0.35), 1, rr(-0.35, 0.35)).normalize(); heads.push({ p: e, n });
+    BHEAD.push({ m: mtx(e, new THREE.Quaternion().setFromUnitVectors(UP, n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6)), V3(1, 1, 1).multiplyScalar(rr(0.9, 1.1))), c: null });
+    FLOWERS.push({ p: e.clone().addScaledVector(n, 0.007), kind: "bes", n }); }
+  return { pts, heads }; }
+function clump(fn, cx, cz, n, spread, h0, h1) { const out = []; for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = spread * Math.sqrt(rnd());
+  out.push(fn(V3(cx + r * Math.cos(a), BEDY, cz + r * Math.sin(a)), rr(h0, h1), Math.cos(a) * rr(0.03, 0.12), Math.sin(a) * rr(0.03, 0.12))); } return out; }
+const G1 = clump(goldenrod, -1.6, -3.3, 5, 0.12, 1.0, 1.2), G2 = clump(goldenrod, -0.75, -3.05, 5, 0.12, 1.0, 1.15), G3 = clump(goldenrod, 2.0, -3.55, 4, 0.1, 1.05, 1.25);
+const A1 = clump(aster, 0.15, -3.35, 6, 0.12, 0.8, 0.98), A2 = clump(aster, 0.95, -3.0, 5, 0.1, 0.75, 0.9);
+const B1 = clump(bes, 1.55, -2.85, 5, 0.14, 0.5, 0.65), B2 = clump(bes, -0.2, -2.82, 4, 0.12, 0.5, 0.6), B3 = clump(bes, -2.2, -2.85, 3, 0.1, 0.5, 0.6);
+const plantMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+inst(geoCyl, plantMat, SEG); inst(leafGeo(0.075, 0.22), plantMat, GLEAF); inst(leafGeo(0.1, 0.15), plantMat, ALEAF); inst(leafGeo(0.24, 0.1), plantMat, BLEAF);
+inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), FLORET);
+function rayGeo(n, r0, r1, w, tilt, tipW) { const pos = [], idx = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd() * 0.05, c = Math.cos(a), s = Math.sin(a), px = -s, pz = c;
+    const tz = tilt * (r1 - r0), b = pos.length / 3;
+    pos.push(c * r0 + px * w, 0, s * r0 + pz * w, c * r0 - px * w, 0, s * r0 - pz * w, c * r1 - px * w * tipW, tz, s * r1 - pz * w * tipW, c * r1 + px * w * tipW, tz, s * r1 + pz * w * tipW);
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+inst(rayGeo(42, 0.0045, 0.018, 0.0006, 0.12, 0.9), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), AHEAD);
+inst(new THREE.CylinderGeometry(0.0048, 0.0048, 0.0025, 12), new THREE.MeshLambertMaterial({ color: 0xe8b81c }), AHEAD.map(a => ({ m: a.m })));
+inst(rayGeo(13, 0.006, 0.031, 0.0038, -0.25, 0.7), new THREE.MeshLambertMaterial({ color: 0xf2a90f, side: THREE.DoubleSide }), BHEAD);
+inst(new THREE.SphereGeometry(0.0075, 12, 6, 0, 6.283, 0, Math.PI / 2).scale(1, 1.1, 1), new THREE.MeshLambertMaterial({ color: 0x3a1f0e }), BHEAD);
+
+// ---------- ground, bed, lawn grass, mulch ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: lawnT })); ground.receiveShadow = true; scene.add(ground);
+const bed = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.03, 1.45), new THREE.MeshLambertMaterial({ map: mulchT })); bed.position.set(0, 0.015, -3.275); bed.receiveShadow = true; scene.add(bed);
+const BR = []; for (let x = -2.6; x < 2.6; x += 0.205) BR.push({ m: mtx(V3(x + 0.1, 0.03, -2.5), new THREE.Quaternion(), V3(0.2, 0.06, 0.1)), c: col(0.03, 0.45, 0.3 + 0.08 * rnd()) });
+inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), BR);
+const CH = []; for (let i = 0; i < 7000; i++) { const x = rr(-2.55, 2.55), z = rr(-3.95, -2.58); CH.push({ m: mtx(V3(x, BEDY + 0.001, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rr(-0.25, 0.25), rnd() * 6.28, rr(-0.25, 0.25))), V3(rr(0.01, 0.03), rr(0.002, 0.004), rr(0.005, 0.013))), c: col(0.06 + 0.02 * rnd(), 0.5, 0.15 + 0.15 * rnd()) }); }
+inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), CH, false);
+function bladeGeo() { const n = 4, pos = [], cl = [], idx = []; for (let i = 0; i <= n; i++) { const t = i / n, w = 0.5 * (1 - 0.88 * t), s = 0.4 + 0.6 * t; pos.push(-w, t, 0.35 * t * t, w, t, 0.35 * t * t); cl.push(s, s, s, s, s, s); }
+  for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+const GR = []; const blade = (x, z) => GR.push({ m: mtx(V3(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rr(-0.15, 0.15), rnd() * 6.28, rr(-0.15, 0.15))), V3(rr(0.003, 0.005), rr(0.055, 0.105), rr(0.055, 0.1))), c: col(0.24 + 0.04 * rnd(), 0.45, 0.25 + 0.12 * rnd()) });
+for (let i = 0; i < 30000; i++) blade(rr(-2.8, 3.0), rr(-2.44, -1.25));
+for (let i = 0; i < 9000; i++) blade(rr(-3, 3.2), rr(-1.25, 0.6));
+inst(bladeGeo(), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), GR, false);
+
+// dew: beads on the leaves near the dawn roost, gone by mid-morning
+const DEW = []; const dewMat = new THREE.MeshPhongMaterial({ color: 0xeef6ff, specular: 0xffffff, shininess: 260, transparent: true, opacity: 0.55 });
+for (const list of [ALEAF, GLEAF]) for (const e of list) { const p = V3().setFromMatrixPosition(e.m); if (Math.hypot(p.x - 0.15, p.z + 3.35) > 0.6 && Math.hypot(p.x + 0.75, p.z + 3.05) > 0.4) continue;
+  for (let k = 0; k < 2; k++) { const lp = V3(rr(-0.03, 0.03), -0.02, rr(0.25, 0.8)).applyMatrix4(e.m); DEW.push({ m: mtx(lp.add(V3(0, 0.0012, 0)), new THREE.Quaternion(), V3(1, 0.8, 1).multiplyScalar(rr(0.0006, 0.0016))) }); } }
+const dew = inst(new THREE.SphereGeometry(1, 10, 6), dewMat, DEW, false);
+
+// ---------- house, fence, trees, neighbours ----------
+const house = new THREE.Group(); scene.add(house);
+const box = (w, h, d, mat, x, y, z, sh = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; house.add(m); return m; };
+box(18, 5.6, 8, new THREE.MeshLambertMaterial({ map: sidingT }), 0, 2.8, -8, false);
+box(18.02, 0.35, 8.02, new THREE.MeshLambertMaterial({ color: 0x9c978d }), 0, 0.175, -8, false);
+const roofS = new THREE.Shape([new THREE.Vector2(12.5, 5.6), new THREE.Vector2(3.5, 5.6), new THREE.Vector2(8, 8.3)]);
+const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofS, { depth: 18.8, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-9.4, 0, 0), new THREE.MeshLambertMaterial({ color: 0x4a4440 })); house.add(roof);
+const glassM = new THREE.MeshStandardMaterial({ color: 0x1b2633, roughness: 0.08, metalness: 0.4, emissive: 0xffb860, emissiveIntensity: 0 });
+const trimM = new THREE.MeshLambertMaterial({ color: 0xf4f2ea });
+for (const [x, w, y, h] of [[-1.4, 1.2, 1.15, 1.3], [-5.5, 1.4, 1.15, 1.3], [6.5, 1.4, 1.15, 1.3], [-1.4, 1.2, 3.6, 1.2], [3.4, 1.2, 3.6, 1.2], [-5.5, 1.4, 3.6, 1.2]]) {
+  box(w + 0.16, h + 0.16, 0.04, trimM, x, y + h / 2, -3.99, false); box(w, h, 0.05, glassM, x, y + h / 2, -3.98, false); box(0.05, h, 0.06, trimM, x, y + h / 2, -3.97, false); }
+box(0.98, 2.1, 0.06, new THREE.MeshLambertMaterial({ color: 0x5b2a22 }), 3.45, 0.33 + 1.05, -3.98, false); box(1.1, 2.18, 0.04, trimM, 3.45, 0.33 + 1.09, -3.99, false);
+box(1.5, 0.33, 1.0, new THREE.MeshLambertMaterial({ color: 0xaaa59a }), 3.45, 0.165, -3.5, true); box(1.5, 0.165, 0.3, new THREE.MeshLambertMaterial({ color: 0xa29d92 }), 3.45, 0.0825, -2.85, true);
+{ const fx = new THREE.MeshLambertMaterial({ color: 0x1a1a1a }); box(0.1, 0.2, 0.015, fx, LIGHT.x, LIGHT.y, -3.992, false); box(0.12, 0.025, 0.11, fx, LIGHT.x, LIGHT.y + 0.085, -3.94, false); box(0.1, 0.015, 0.09, fx, LIGHT.x, LIGHT.y - 0.075, -3.945, false); }
+const bulbM = new THREE.MeshBasicMaterial({ color: 0x55504a, transparent: true, opacity: 0.9 }); const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.08), bulbM); bulb.position.copy(LIGHT); house.add(bulb);
+box(0.03, 0.2, 0.03, new THREE.MeshLambertMaterial({ color: 0x6a6a6a }), 2.2, 0.55, -3.97, false);   // hose bib
+const FB = []; const fenceRow = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(L / 0.145), a = Math.atan2(x1 - x0, z1 - z0);
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; FB.push({ m: mtx(V3(lerp(x0, x1, t), 0.9, lerp(z0, z1, t)), new THREE.Quaternion().setFromAxisAngle(UP, a + Math.PI / 2), V3(0.14, 1.8 + 0.01 * rnd(), 0.02)), c: col(0.08, 0.2, 0.36 + 0.1 * rnd()) }); } };
+fenceRow(-9, 14, 9, 14); fenceRow(9, -4, 9, 14); fenceRow(-9, -4, -9, 14);
+inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ map: fenceT }), FB, false);
+const leafM = new THREE.MeshLambertMaterial({ color: 0x3d6a28, flatShading: true }), barkM = new THREE.MeshLambertMaterial({ color: 0x4a3f35 });
+function tree(x, z, h, r) { const g = new THREE.Group(); g.position.set(x, 0, z); const t = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.08, r * 0.12, h * 0.6, 8), barkM); t.position.y = h * 0.3; g.add(t);
+  for (let i = 0; i < 12; i++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r * rr(0.45, 0.7), 1), leafM); b.position.set(rr(-r, r) * 0.7, h * rr(0.55, 0.95), rr(-r, r) * 0.7); b.scale.y = 0.8; g.add(b); } scene.add(g); }
+tree(-5.5, 6, 8, 3.2); tree(7, 19, 11, 4); tree(-13, 21, 10, 3.6); tree(14, 4, 9, 3); tree(-15, -2, 9, 3.2);
+for (const [x, z, w, c] of [[-7, 25, 11, 0xb8b0a0], [8, 27, 12, 0x9aa4a8], [17, 6, 8, 0xc4b494], [-18, 6, 8, 0xa89c88]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 5.5, 8), new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, 2.75, z); scene.add(m);
+  const r = new THREE.Mesh(new THREE.ConeGeometry(w * 0.72, 2.4, 4), new THREE.MeshLambertMaterial({ color: 0x3c3632 })); r.position.set(x, 6.7, z); r.rotation.y = Math.PI / 4; r.scale.z = 8 / w; scene.add(r); }
+
+// ---------- a yellow garden spider in her web, strung across the goldenrod ----------
+{ const C = V3(-1.25, 0.62, -3.02), R = 0.16, pos = [];
+  const pt = (a, r) => V3(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r, C.z);
+  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283; const p = pt(a, R * rr(0.9, 1.1)); pos.push(C.x, C.y, C.z, p.x, p.y, p.z); }
+  for (let k = 0; k < 400; k++) { const a0 = k / 30 * 6.283 * 0.5, a1 = (k + 1) / 30 * 6.283 * 0.5, r0 = 0.02 + R * 0.85 * k / 400, r1 = 0.02 + R * 0.85 * (k + 1) / 400; const p = pt(a0 * 2, r0), q = pt(a1 * 2, r1); pos.push(p.x, p.y, p.z, q.x, q.y, q.z); }
+  for (let k = 0; k < 14; k++) { const y0 = C.y - 0.012 - k * 0.006, y1 = y0 - 0.006; pos.push(C.x - 0.006, y0, C.z, C.x + 0.006, y1, C.z); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.28 })));
+  const sp = new THREE.Group(); sp.position.copy(C);
+  const abd = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshLambertMaterial({ map: tex(64, 64, (g2, w, h) => { g2.fillStyle = "#151210"; g2.fillRect(0, 0, w, h); g2.fillStyle = "#f2c81e"; for (let i = 0; i < 6; i++) { g2.fillRect(8 + (i % 2) * 30, 6 + i * 9, 16, 6); } }) }));
+  abd.scale.set(0.006, 0.011, 0.005); abd.position.y = -0.012; sp.add(abd);
+  const ct = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), new THREE.MeshLambertMaterial({ color: 0xd8d8d0 })); ct.position.y = 0.002; sp.add(ct);
+  const legM = new THREE.MeshLambertMaterial({ color: 0x2a1a0a });
+  for (let i = 0; i < 8; i++) { const s = i < 4 ? 1 : -1, k = i % 4, a = (k < 2 ? 1 : -1) * (0.4 + 0.35 * (k % 2)); const d = V3(s * Math.cos(a), Math.sin(a) * 1.2, 0).normalize(); const L = 0.022 + 0.006 * (k === 0 || k === 2 ? 1 : 0);
+    const m = new THREE.Mesh(geoCyl, legM); m.position.set(0, 0.002, 0); m.quaternion.setFromUnitVectors(UP, d); m.scale.set(0.0005, L, 0.0005); sp.add(m); }
+  scene.add(sp); }
+
+// ---------- insects and other animals ----------
+const geoS = new THREE.SphereGeometry(1, 12, 8), geoAbd = new THREE.SphereGeometry(1, 14, 10).rotateX(Math.PI / 2);
+const MAT = {}, mm = (k, f) => MAT[k] || (MAT[k] = f());
+const lam = c => new THREE.MeshLambertMaterial({ color: c });
+function blob(g, mat, p, s, geo = geoS) { const m = new THREE.Mesh(geo, mat); m.position.copy(p); m.scale.copy(s); g.add(m); return m; }
+function limb(g, a, b, r, mat) { const d = b.clone().sub(a), L = d.length(); const m = new THREE.Mesh(geoCyl, mat); m.position.copy(a); m.quaternion.setFromUnitVectors(UP, d.divideScalar(L)); m.scale.set(r, L, r); g.add(m); return m; }
+function wingGeo(type, span, chord) { const h = span / 2; let pts;
+  if (type === "ell") { pts = []; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, u = 0.5 + 0.5 * Math.cos(a); pts.push([h * u, chord * 0.5 * Math.sin(a) - chord * 0.45 * u]); } }
+  else if (type === "butter") pts = [[0, .1], [.3, .5], [.95, .55], [.9, .05], [.62, -.2], [.62, -.5], [.35, -.75], [.08, -.45], [0, -.15]].map(([x, y]) => [x * h, y * h]);
+  else pts = [[0, .1], [.95, -.05], [.88, -.42], [.1, -.36]].map(([x, y]) => [x * h, y * h]);
+  const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))); g.computeBoundingBox();
+  const bb = g.boundingBox, uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y));
+  g.rotateX(Math.PI / 2); return g; }
+const SP = {
+  bee: { name: "honeybee", len: 0.0125, w: 0.0042, head: 0x241a10, thx: 0x7a5c32, abdT: beeT, wing: ["ell", 0.0095, 0.0034, 0.3, 2], spd: 0.5, mg: 100, eat: 20, fl: ["gold", "aster"], buzz: 230, stay: [3, 9], fast: true },
+  hover: { name: "hover fly", len: 0.0105, w: 0.0036, head: 0x5a2c10, thx: 0x2e2a1a, abdT: hovT, wing: ["ell", 0.009, 0.003, 0.22, 1], spd: 0.7, mg: 30, eat: 10, fl: ["gold", "bes", "aster"], buzz: 180, stay: [2, 6], fast: true, hover: true },
+  fly: { name: "green bottle fly", len: 0.009, w: 0.0036, head: 0x6a1a10, thx: 0x1a6448, abd: 0x1f7a55, shiny: true, wing: ["ell", 0.008, 0.003, 0.25, 1], spd: 0.8, mg: 25, eat: 8, fl: ["leaf", "gold"], buzz: 200, stay: [3, 12], fast: true },
+  white: { name: "cabbage white", len: 0.015, w: 0.0026, head: 0x222222, thx: 0x2b2b2b, abd: 0x3a3a3a, wing: ["butter", 0.046, 0, 1, 1, whiteT], spd: 0.4, mg: 50, eat: 15, fl: ["aster", "bes"], stay: [4, 10], flap: 9 },
+  monarch: { name: "monarch butterfly", len: 0.027, w: 0.004, head: 0x111111, thx: 0x161616, abd: 0x1a1a1a, wing: ["butter", 0.096, 0, 1, 1, monT], spd: 0.55, mg: 500, eat: 45, fl: ["aster", "bes"], stay: [10, 25], flap: 5 },
+  moth: { name: "moth", len: 0.014, w: 0.0042, head: 0x6b5a45, thx: 0x7a6a55, abd: 0x6a5a48, wing: ["moth", 0.032, 0, 1, 1, mothT], spd: 0.6, mg: 80, eat: 15, fl: ["wall"], stay: [6, 30], flap: 28 },
+};
+function makeBug(kind) { const s = SP[kind], g = new THREE.Group(), L = s.len, W = s.w;
+  const mH = mm(kind + "h", () => lam(s.head)), mT = mm(kind + "t", () => lam(s.thx));
+  const mA = mm(kind + "a", () => s.abdT ? new THREE.MeshLambertMaterial({ map: s.abdT }) : s.shiny ? new THREE.MeshPhongMaterial({ color: s.abd, shininess: 90, specular: 0x88ffcc }) : lam(s.abd));
+  blob(g, mH, V3(0, 0, L * 0.36), V3(W * 0.55, W * 0.5, W * 0.42)); blob(g, mT, V3(0, 0, L * 0.17), V3(W * 0.6, W * 0.58, W * 0.72));
+  blob(g, mA, V3(0, -W * 0.05, -L * 0.17), V3(W * 0.5, W * 0.45, L * 0.3), geoAbd);
+  const eyeM = mm("eye" + kind, () => lam(kind === "fly" ? 0x8a1a10 : kind === "hover" ? 0x6a3a1a : 0x161210));
+  for (const sx of [-1, 1]) blob(g, eyeM, V3(sx * W * 0.4, W * 0.1, L * 0.38), V3(W * 0.28, W * 0.36, W * 0.3));
+  const legM = mm("leg" + kind, () => lam(kind === "bee" ? 0x2a1c10 : 0x1c1814));
+  for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) limb(g, V3(sx * W * 0.3, -W * 0.3, L * (0.22 - 0.06 * i)), V3(sx * W * 1.5, -W * 1.25, L * (0.36 - 0.26 * i)), W * 0.06, legM);
+  for (const sx of [-1, 1]) limb(g, V3(sx * W * 0.15, W * 0.25, L * 0.45), V3(sx * W * 0.8, W * 1.0, L * (s.wing[0] === "butter" ? 0.95 : 0.6)), W * 0.04, legM);
+  const [type, span, chord, op, pairs, wt] = s.wing; const wg = mm("wg" + kind, () => wingGeo(type, span, chord || span * 0.4));
+  const wm = mm("wm" + kind, () => wt ? new THREE.MeshLambertMaterial({ map: wt, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color: 0xe4ecff, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false }));
+  const wings = [];
+  for (let k = 0; k < pairs; k++) for (const sx of [-1, 1]) { const pv = new THREE.Group(); pv.position.set(sx * W * 0.3, W * 0.45, L * (0.2 - 0.05 * k)); const m = new THREE.Mesh(wg, wm); if (sx < 0) m.scale.x = -1; if (k) m.scale.multiplyScalar(0.7); pv.add(m); g.add(pv); wings.push({ pv, sx }); }
+  g.userData.wings = wings; return g; }
+function makeHopper() { const g = new THREE.Group(), L = 0.034, W = 0.0068, mA = new THREE.MeshLambertMaterial({ map: hopT }), mB = lam(0x6e6c3a), mL = lam(0x8a8048);
+  blob(g, mB, V3(0, W * 0.3, L * 0.38), V3(W * 0.55, W * 0.75, W * 0.6)); blob(g, mB, V3(0, W * 0.35, L * 0.22), V3(W * 0.58, W * 0.7, L * 0.13));
+  blob(g, mA, V3(0, W * 0.2, -L * 0.12), V3(W * 0.45, W * 0.5, L * 0.32), geoAbd); blob(g, lam(0x5a5a30), V3(0, W * 0.55, -L * 0.05), V3(W * 0.5, W * 0.25, L * 0.36));
+  for (const sx of [-1, 1]) { blob(g, lam(0x3a2a1a), V3(sx * W * 0.45, W * 0.55, L * 0.42), V3(W * 0.18, W * 0.28, W * 0.22));
+    limb(g, V3(sx * W * 0.4, W * 0.1, L * 0.08), V3(sx * W * 1.1, W * 1.9, -L * 0.32), W * 0.19, mL); limb(g, V3(sx * W * 1.1, W * 1.9, -L * 0.32), V3(sx * W * 1.2, -W * 0.6, -L * 0.1), W * 0.07, mL);
+    for (let i = 0; i < 2; i++) limb(g, V3(sx * W * 0.4, 0, L * (0.3 - 0.1 * i)), V3(sx * W * 1.3, -W * 0.9, L * (0.42 - 0.15 * i)), W * 0.07, mL);
+    limb(g, V3(sx * W * 0.2, W * 0.7, L * 0.48), V3(sx * W * 1.0, W * 1.5, L * 0.85), W * 0.04, mL); }
+  g.userData.wings = []; return g; }
+function makeMantis(L, c) { const g = new THREE.Group(), W = L * 0.075, mB = lam(c), mW = new THREE.MeshLambertMaterial({ color: new THREE.Color(c).multiplyScalar(0.9), transparent: true, opacity: 0.92 });
+  blob(g, mB, V3(0, 0, -L * 0.18), V3(W * 0.5, W * 0.45, L * 0.24), geoAbd); blob(g, mW, V3(0, W * 0.3, -L * 0.24), V3(W * 0.62, W * 0.28, L * 0.33), geoAbd);
+  limb(g, V3(0, 0, L * 0.04), V3(0, L * 0.06, L * 0.3), W * 0.22, mB); const hp = V3(0, L * 0.07, L * 0.33);
+  blob(g, mB, hp, V3(W * 0.55, W * 0.45, W * 0.35)); for (const sx of [-1, 1]) { blob(g, lam(0x8a9a50), hp.clone().add(V3(sx * W * 0.5, W * 0.15, 0)), V3(W * 0.28, W * 0.32, W * 0.28));
+    limb(g, hp.clone().add(V3(sx * W * 0.15, W * 0.3, 0)), hp.clone().add(V3(sx * L * 0.15, L * 0.18, L * 0.25)), W * 0.03, mB);
+    const sh = V3(sx * W * 0.25, L * 0.04, L * 0.25), kn = V3(sx * W * 0.5, L * 0.1, L * 0.36), tip = V3(sx * W * 0.45, L * 0.02, L * 0.3); limb(g, sh, kn, W * 0.18, mB); limb(g, kn, tip, W * 0.11, mB);
+    for (const [z, z2] of [[0.0, 0.1], [-0.08, -0.3]]) { const a = V3(sx * W * 0.3, 0, L * z), k = V3(sx * L * 0.2, L * 0.07, L * (z + z2 * 0.5)); limb(g, a, k, W * 0.07, mB); limb(g, k, V3(sx * L * 0.3, -L * 0.05, L * (z + z2)), W * 0.06, mB); } }
+  return g; }
+function makeJay() { const g = new THREE.Group(), blue = lam(0x3d6fc4), wh = lam(0xeef0f4), bk = lam(0x141414);
+  blob(g, blue, V3(0, 0.1, 0), V3(0.05, 0.05, 0.085)); blob(g, wh, V3(0, 0.085, 0.02), V3(0.042, 0.04, 0.07));
+  const head = new THREE.Group(); head.position.set(0, 0.155, 0.07); g.add(head);
+  blob(head, blue, V3(0, 0, 0), V3(0.033, 0.033, 0.035)); blob(head, wh, V3(0, -0.012, 0.012), V3(0.026, 0.022, 0.026)); blob(head, bk, V3(0, -0.02, 0.016), V3(0.03, 0.006, 0.02));
+  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.045, 6), blue); crest.position.set(0, 0.03, -0.012); crest.rotation.x = -0.6; head.add(crest);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.03, 6), bk); beak.position.set(0, -0.004, 0.045); beak.rotation.x = Math.PI / 2; head.add(beak);
+  for (const sx of [-1, 1]) blob(head, bk, V3(sx * 0.024, 0.006, 0.016), V3(0.006, 0.006, 0.006));
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.13), new THREE.MeshLambertMaterial({ map: jayT })); tail.position.set(0, 0.1, -0.13); tail.rotation.x = -0.25; g.add(tail);
+  const wings = []; for (const sx of [-1, 1]) { const pv = new THREE.Group(); pv.position.set(sx * 0.035, 0.125, 0.01); const w = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.006, 0.09).translate(sx * 0.075, 0, -0.02), new THREE.MeshLambertMaterial({ map: jayT })); pv.add(w); g.add(pv); wings.push({ pv, sx }); }
+  for (const sx of [-1, 1]) limb(g, V3(sx * 0.015, 0.06, 0.0), V3(sx * 0.018, 0.0, 0.01), 0.0025, lam(0x2a2a2a));
+  g.userData = { head, wings }; return g; }
+
+// ---------- perches ----------
+const out = (p, c) => V3(p.x - c.x, 0, p.z - c.z).normalize();
+const P = [];
+function perch(name, anchor, eye, look, txt) { const d = look.clone().sub(eye); P.push({ name, anchor, eye, yaw: yawOf(d), pitch: clamp(pitchOf(d), -0.6, 0.5), txt }); }
+{ let a = curveAt(A1[0].pts, 0.47), o = out(a, V3(0.15, 0, -3.35)); if (o.lengthSq() < 0.5) o = V3(0, 0, 1);
+  let e = a.clone().addScaledVector(o, 0.012).add(V3(0, 0.01, 0)); perch("Night roost: New England aster, 45 cm up", a, e, e.clone().add(o).add(V3(0, -0.15, 0)),
+    "She spent the night here among the aster leaves, nearly motionless. At 62°F she is too cold to hunt well: an insect's muscles run at the temperature of the air. Her eyes, pale green by day, darkened overnight as pigment inside them shifted to let more light reach the receptors.");
+  a = curveAt(G1[0].pts, 0.72); e = a.clone().add(V3(0.014, 0.01, 0)); perch("Basking: goldenrod, east side, 85 cm up", a, e, e.clone().add(V3(1, 0.05, 0.3)),
+    "She climbs to the sunny side of the goldenrod. In direct sun her body warms above the air, and her strikes quicken as she warms. The Chinese mantis arrived near Philadelphia around 1896 and is now the big mantis of Midwestern yards; females reach about 10 cm.");
+  const br = G2.flatMap(s => s.br.slice(1, 5)).sort((u, v) => (v[6].z - v[0].z) - (u[6].z - u[0].z))[0]; e = curveAt(br, 0.06).add(V3(0, 0.02, 0)); perch("Goldenrod plume, 1 m up", curveAt(br, 0.06), e, curveAt(br, 0.9),
+    "Goldenrod in bloom is the busiest lunch counter in a September yard. She doesn't chase: she waits, still, for honeybees, hover flies and blow flies to land within reach, about 4 cm. Her two eyes overlap straight ahead, and mantises judge strike distance by stereo vision (shown in 2016 by fitting mantises with tiny 3-D glasses).");
+  const ah = A2.flatMap(s => s.heads), h0 = ah[0], h1 = ah.slice(1).sort((u, v) => u.p.distanceTo(h0.p) - v.p.distanceTo(h0.p))[2];
+  e = h0.p.clone().add(V3(0, 0.02, 0)); perch("New England aster blooms, 80 cm up", h0.p, e, h1.p,
+    "Asters are a fuel stop for migrating monarchs, which pass through the St. Louis area in September on their way to Mexico. A big butterfly is a big meal, if she can hold on to its flapping wings.");
+  const bh = B1.flatMap(s => s.heads), b0 = bh.sort((u, v) => v.p.y - u.p.y)[0], b1 = bh.slice(1).sort((u, v) => u.p.distanceTo(b0.p) - v.p.distanceTo(b0.p))[0];
+  e = b0.p.clone().add(V3(0, 0.022, 0)); perch("Black-eyed Susan, 60 cm up", b0.p, e, b1.p,
+    "Hover flies favor these flat flower heads. A differential grasshopper is resting on a leaf below her: about a gram of food, but its kicking hind legs make it a risky catch.");
+  e = V3(2.38, 1.92, -3.972); perch("House wall by the porch light, 2 m up", e.clone().setZ(-3.99), e, V3(2.75, 2.0, -3.8),
+    "After dark the porch light pulls moths in from across the yard. Mantises often hunt at lights, taking moths that settle on the wall.");
+  a = curveAt(A1[1].pts, 0.32); o = out(a, V3(0.15, 0, -3.35)); e = a.clone().addScaledVector(o, 0.012).add(V3(0, 0.012, 0)); perch("Aster stem, 30 cm up", a, e, e.clone().add(o).add(V3(0, -0.3, 0)),
+    "A sturdy stem near the ground, out of the wind: a good place for an egg case to ride out the winter.");
+  e = V3(0.4, 0.045, -2.15); perch("Down in the lawn", e, e, V3(0.4, 0.06, 0),
+    "From 4 cm up, mowed fescue is a forest. She seldom hunts down here, with no sightlines, but crosses it moving between plants."); }
+for (const f of FLOWERS) f.d = 0;
+// moth landing spots on the wall around the light, a few of them right beside the wall perch
+for (let i = 0; i < 26; i++) FLOWERS.push({ p: V3(LIGHT.x + rr(-0.5, 0.5), LIGHT.y + rr(-0.45, 0.35), -3.985), kind: "wall", n: V3(0, 0, 1) });
+for (let i = 0; i < 5; i++) FLOWERS.push({ p: V3(2.38 + rr(0.025, 0.05), 1.92 + rr(-0.02, 0.03), -3.985), kind: "wall", n: V3(0, 0, 1) });
+
+// ---------- her forelegs, in front of her face ----------
+const legMat = new THREE.MeshLambertMaterial({ color: 0x86a84e }), spineMat = lam(0x3a3a1e);
+const arms = new THREE.Group(); camera.add(arms);
+function makeArm(sx) { const root = new THREE.Group(); root.position.set(sx * 0.0058, -0.017, -0.008); arms.add(root);
+  const fp = new THREE.Group(); root.add(fp);
+  const fem = new THREE.Mesh(new THREE.CylinderGeometry(0.0011, 0.0016, 0.019, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.0095), legMat); fem.scale.x = 0.75; fp.add(fem);
+  for (let i = 0; i < 7; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.00025, 0.0016, 4), spineMat); sp.position.set(-sx * 0.0004, -0.0013, -0.006 - i * 0.0018); sp.rotation.x = Math.PI; fp.add(sp); }
+  const tp = new THREE.Group(); tp.position.z = -0.019; fp.add(tp);
+  tp.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0008, 0.013, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.0065), legMat));
+  for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.0002, 0.0011, 4), spineMat); sp.position.set(0, -0.0008, -0.003 - i * 0.002); sp.rotation.x = Math.PI; tp.add(sp); }
+  const claw = new THREE.Mesh(new THREE.ConeGeometry(0.0004, 0.0025, 5).rotateX(-Math.PI / 2), spineMat); claw.position.z = -0.0138; tp.add(claw);
+  const tip = new THREE.Group(); tip.position.z = -0.012; tp.add(tip);
+  const cx = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0014, 0.012, 8).rotateX(-Math.PI / 2).translate(0, 0, 0.006), legMat); cx.rotation.x = 0.9; root.add(cx);
+  return { root, fp, tp, tip, sx }; }
+const ARM = [makeArm(-1), makeArm(1)];
+for (const sx of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.00012, 0.00025, 0.035, 4).translate(0, 0.0175, 0), lam(0x6e8a40)); a.position.set(sx * 0.0016, 0.0035, -0.004); a.rotation.set(-1.0, 0, -sx * 0.35); arms.add(a); }
+const flareW = []; for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.CircleGeometry(0.03, 20), new THREE.MeshLambertMaterial({ color: 0x8a6a7a, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); w.position.set(sx * 0.03, 0.004, 0.0); w.rotation.set(0, sx * 1.2, sx * 0.3); w.scale.set(1, 0.7, 1); w.visible = false; arms.add(w); flareW.push(w); }
+const REC = { camO: null };   // recording hook: [x, y, z, lx, ly, lz, fov] puts the camera outside her head
+const selfM = makeMantis(0.098, 0x86a84e); selfM.visible = false; scene.add(selfM);
+const POSE = { rest: [0.5, -2.55, 0], strike: [0.42, -0.25, 0], grab: [0.6, -2.25, 0], hold: [1.05, -2.6, 0], flare: [1.45, -1.25, 0.5] };
+const poseCur = POSE.rest.slice();
+
+// ---------- state ----------
+const RATES = [1, 10, 30, 120, 600], SLOWS = [1, 0.25, 0.05];
+const ST = { h: 6.0, rateI: 2, slowI: 0, auto: true, perch: 0, crawl: null, lean: 0, leanIn: 0, yaw: 0, pitch: 0, fov: 70, vision: false, peer: false,
+  food: [], mg: 0, mated: false, strike: null, eating: null, flare: 0, shake: 0, itI: 0, pend: null, egg: null, done: {}, summary: false, started: false, sound: true };
+const EYE = V3(); let bugs = [], male = null, jay = null, hopper = null;
+const ITIN = [[8.25, 1], [10.0, 2], [13.0, 3], [15.0, 4], [19.25, 5], [21.35, 6]];
+const $ = id => document.getElementById(id);
+function fmt(h) { h = ((h % 24) + 24) % 24; const H = Math.floor(h), m = Math.floor((h - H) * 60); return `${(H + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${H < 12 ? "a.m." : "p.m."}`; }
+let capT = 0; function say(t, secs = 16) { const c = $("cap"); c.textContent = t; c.classList.remove("off"); capT = secs; vrDirty = true; lastCap = t; }
+let lastCap = "";
+
+function setPerch(i) { ST.perch = i; const p = P[i]; EYE.copy(p.eye); ST.yaw = p.yaw; ST.pitch = p.pitch; ST.lean = 0; vrYaw = p.yaw; bodyYaw = p.yaw; markPerch(); }
+function goPerch(i) { if (ST.crawl || i === ST.perch && EYE.distanceTo(P[i].eye) < 0.001) return;
+  const A = EYE.clone(), B = P[i].eye.clone(), hd = Math.hypot(A.x - B.x, A.z - B.z);
+  const pts = hd < 0.3 ? [A, A.clone().lerp(B, 0.5).add(V3(0, 0.03, 0)), B] : [A, V3(A.x, 0.065, A.z), V3(B.x, 0.065, B.z), B];
+  const L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + pts[k].distanceTo(pts[k - 1]));
+  ST.crawl = { pts, L, s: 0, to: i }; ST.lean = 0; markPerch(); say(`Crawling to: ${P[i].name}.`, 6); }
+function busy() { return ST.strike || ST.eating || (jay && jay.state !== "out") || (male && male.state === "approach") || bugs.some(b => b.state === "land" && b.pos.distanceTo(EYE) < 0.06); }
+
+// ---------- bugs ----------
+function spotPick(b) { const kinds = SP[b.kind].fl;
+  const near = FLOWERS.filter(f => kinds.includes(f.kind) && f.p.distanceTo(EYE) < 0.075 && f.p.distanceTo(EYE) > 0.022);
+  if (near.length && rnd() < 0.45) return pick(near);
+  const loc = FLOWERS.filter(f => kinds.includes(f.kind) && f.p.distanceTo(EYE) < 1.0);
+  return loc.length ? pick(loc) : pick(FLOWERS.filter(f => kinds.includes(f.kind))); }
+function spawnBug(kind) { const obj = makeBug(kind), a = rnd() * 6.28, r = kind === "moth" ? rr(2, 3.5) : rr(1.2, 2.2);
+  const pos = V3(EYE.x + Math.cos(a) * r, kind === "moth" ? rr(1.0, 2.8) : rr(0.4, 1.5), EYE.z + Math.sin(a) * r);
+  const b = { kind, obj, pos, vel: V3(), state: "fly", t: 0, visits: Math.floor(rr(2, 6)), ph: rnd() * 6, tgt: null, spot: null, hov: 0 };
+  b.spot = kind === "moth" && rnd() < 0.7 ? null : spotPick(b); obj.position.copy(pos); scene.add(obj); bugs.push(b); return b; }
+function wantBugs() { const h = ST.h, T = airF(h), day = h > 9.3 && h < 17.8 && T > 64, night = h > 19.8 || h < 5.3;
+  const want = { bee: day ? 4 : 0, hover: day ? 2 : 0, fly: h > 8.7 && h < 19 ? 2 : 0, white: day ? 1 : 0, monarch: h > 11 && h < 17 ? 1 : 0, moth: night && porchOn() ? 6 : 0 };
+  for (const k in want) { const have = bugs.filter(b => b.kind === k && b.state !== "held").length; if (have < want[k] && rnd() < 0.3) spawnBug(k); }
+  for (const b of bugs) if (!want[b.kind] && b.state !== "held" && b.state !== "leave") leave(b); }
+function leave(b) { b.state = "leave"; const a = rnd() * 6.28; b.tgt = b.pos.clone().add(V3(Math.cos(a) * 3, rr(0.5, 2), Math.sin(a) * 3)); }
+const _m = new THREE.Matrix4(), _x = V3(), _y = V3(), _z = V3();
+function orient(obj, up, fwd) { _y.copy(up).normalize(); _z.copy(fwd).addScaledVector(_y, -fwd.dot(_y)); if (_z.lengthSq() < 1e-8) _z.set(0, 0, 1).addScaledVector(_y, -_y.z); _z.normalize(); _x.crossVectors(_y, _z); _m.makeBasis(_x, _y, _z); obj.quaternion.setFromRotationMatrix(_m); }
+function flapWings(o, kind, t, flying) { const s = SP[kind], fast = s && s.fast;
+  for (const w of o.userData.wings) { const pv = w.pv;
+    if (kind === "jay") { pv.rotation.z = flying ? w.sx * 0.9 * Math.sin(t * 50) : w.sx * -0.1; continue; }
+    if (!flying) { if (s.wing[0] === "butter") { pv.rotation.set(0, 0, w.sx * (kind === "monarch" ? 0.9 + 0.6 * Math.sin(t * 1.3) : 1.45)); } else if (s.wing[0] === "moth") pv.rotation.set(0, w.sx * 0.55, -w.sx * 0.05); else pv.rotation.set(0, w.sx * 1.4, 0); continue; }
+    if (fast) pv.rotation.set(0, w.sx * 0.15, w.sx * rr(-1.1, 1.1)); else pv.rotation.set(0, 0, w.sx * 1.0 * Math.sin(t * s.flap * 6.283)); } }
+function updateBug(b, dt, rt) { const s = SP[b.kind]; b.t += dt; b.ph += dt;
+  if (b.state === "held") { flapWings(b.obj, b.kind, b.ph, rnd() < 0.3); return; }
+  if (b.state === "land") { flapWings(b.obj, b.kind, b.ph, false); if (b.kind === "bee") { b.obj.position.copy(b.spot.p).add(V3(Math.sin(b.t * 1.3) * 0.002, 0, Math.cos(b.t * 1.7) * 0.002)); }
+    if (b.t > b.stay) { b.state = "fly"; b.vel.copy(b.spot.n || UP).multiplyScalar(0.15); if (--b.visits <= 0) leave(b); else { b.spot = b.kind === "moth" && rnd() < 0.7 ? null : spotPick(b); } } b.pos.copy(b.obj.position); return; }
+  let tgt; if (b.state === "leave") tgt = b.tgt; else if (b.spot) tgt = b.spot.p.clone().addScaledVector(b.spot.n || UP, s.hover && b.hov < 1 ? 0.035 : 0.004); else { if (!b.tgt || b.pos.distanceTo(b.tgt) < 0.02) b.tgt = LIGHT.clone().add(V3(rr(-1, 1), rr(-1, 1), rr(0, 1)).normalize().multiplyScalar(rr(0.05, 0.3))); tgt = b.tgt; if (rnd() < dt * 0.15) b.spot = spotPick(b); }
+  const to = tgt.clone().sub(b.pos), d = to.length();
+  if (s.hover && b.spot && d < 0.006 && b.hov < 1) { b.hov += dt / rr(1.5, 3.5); b.vel.multiplyScalar(0.8); }
+  else { const sp = s.spd * Math.min(1, d / 0.06 + 0.12) * (b.state === "leave" ? 1.6 : 1), wob = s.flap && s.flap < 12 ? 0.7 : 0.35;
+    const des = to.multiplyScalar(sp / Math.max(d, 1e-5)).add(V3(Math.sin(b.ph * 7.1), Math.sin(b.ph * 5.3 + 1) * 0.6, Math.cos(b.ph * 6.2)).multiplyScalar(sp * wob * Math.min(1, d / 0.03)));
+    b.vel.lerp(des, 1 - Math.exp(-dt * 6)); }
+  b.pos.addScaledVector(b.vel, dt); b.obj.position.copy(b.pos);
+  if (b.vel.lengthSq() > 1e-6) orient(b.obj, UP, b.vel); flapWings(b.obj, b.kind, b.ph, true);
+  if (b.state === "leave") { if (b.pos.distanceTo(EYE) > 2.8) kill(b); return; }
+  if (b.spot && d < 0.005 && (!s.hover || b.hov >= 1)) { b.state = "land"; b.t = 0; b.hov = 0; b.stay = rr(...s.stay); b.pos.copy(b.spot.p); b.obj.position.copy(b.pos); orient(b.obj, b.spot.n || UP, b.spot.kind === "wall" ? UP : V3(rr(-1, 1), 0, rr(-1, 1))); } }
+function kill(b) { if (b.obj.parent) b.obj.parent.remove(b.obj); bugs = bugs.filter(x => x !== b); }
+function makeHopperAt() { if (hopper) return; const ref = P[4].eye, f = V3(-Math.sin(P[4].yaw), 0, -Math.cos(P[4].yaw));
+  const want = ref.clone().addScaledVector(f, 0.06).add(V3(0, -0.04, 0)); const leaves = FLOWERS.filter(s => s.kind === "leaf" && s.plant === "bes").sort((u, v) => u.p.distanceTo(want) - v.p.distanceTo(want));
+  const spot = leaves[0] || { p: want, n: UP }; hopper = { kind: "hopper", obj: makeHopper(), pos: spot.p.clone(), state: "land", t: 0, hopT: rr(15, 30), spot }; orient(hopper.obj, UP, V3(rr(-1, 1), 0, rr(-1, 1))); hopper.obj.position.copy(hopper.pos); scene.add(hopper.obj); }
+function updateHopper(dt) { const h = hopper; if (!h || h.state === "held") return; h.t += dt;
+  if (h.jump) { const j = h.jump; j.t += dt; const u = Math.min(1, j.t / 0.45); h.pos.lerpVectors(j.a, j.b, u).add(V3(0, 0.12 * 4 * u * (1 - u), 0)); h.obj.position.copy(h.pos); if (u >= 1) { h.jump = null; h.t = 0; h.hopT = rr(20, 45); } return; }
+  if (h.t > h.hopT) { const c = FLOWERS.filter(s => s.kind === "leaf" && s.p.distanceTo(h.pos) < 0.3 && s.p.distanceTo(h.pos) > 0.05); if (c.length) { const s = pick(c); h.jump = { a: h.pos.clone(), b: s.p.clone(), t: 0 }; orient(h.obj, UP, s.p.clone().sub(h.pos)); } else h.t = 0; } }
+
+// ---------- striking and eating ----------
+const camPos = V3(), camDir = V3();
+function reachTarget() { camera.getWorldPosition(camPos); camera.getWorldDirection(camDir); let best = null, bd = 1;
+  const cands = bugs.filter(b => b.state !== "held").map(b => ({ o: b, p: b.pos }));
+  if (hopper && hopper.state !== "held") cands.push({ o: hopper, p: hopper.pos.clone().add(V3(0, 0.004, 0)) });
+  if (male && male.state === "approach") cands.push({ o: male, p: male.pos });
+  for (const c of cands) { const v = c.p.clone().sub(camPos), d = v.length(); if (d < 0.01 || d > 0.05) continue; const ang = v.angleTo(camDir); if (ang > 30 * deg) continue; const score = d + ang * 0.02; if (score < bd) { bd = score; best = c.o; } }
+  return best; }
+function tempK() { const sunOn = sunDir(ST.h).y > 0.1 ? 5 : 0; return clamp((airF(ST.h) + sunOn - 55) / (80 - 55), 0.3, 1); }
+function strike() { if (!ST.started || ST.strike || ST.eating || ST.crawl) return; const t = reachTarget(); let ok = false;
+  if (t) { const base = t === male ? 0.85 : t === hopper ? 0.55 : t.state === "land" ? 0.92 : SP[t.kind]?.hover ? 0.6 : 0.35; ok = rnd() < base * (0.55 + 0.45 * tempK()); }
+  ST.strike = { t: 0, tgt: t, ok, got: false }; snap(); vrDirty = true; }
+function capture(t) {
+  const holder = ARM[0].tip; let obj, name, mg, eat;
+  if (t === male) { obj = male.obj; name = "male mantis"; mg = 800; eat = 100; male.state = "eaten"; say("She eats him. Field studies of this species have found that males can make up a real share of a female's late-season diet. No mating today, though.", 18); }
+  else if (t === hopper) { obj = hopper.obj; name = "differential grasshopper"; mg = 900; eat = 70; hopper.state = "held"; say("A grasshopper! It kicks hard, but the spines on her forelegs lock it in. About a gram: the biggest meal of the week.", 14); }
+  else { const s = SP[t.kind]; obj = t.obj; name = s.name; mg = s.mg; eat = s.eat; t.state = "held";
+    say(`Caught a ${s.name}${t.kind === "bee" ? ", about 0.1 g" : ""}. She starts eating where her grip puts its head: ${eat} minutes of chewing.`, 10); }
+  holder.attach(obj); obj.position.set(0.0046, -0.001, 0.001); obj.rotation.set(0, Math.PI / 2, 0);
+  ST.eating = { t, obj, name, mg, eat, start: ST.h, s0: obj.scale.x }; }
+function finishEating() { const e = ST.eating; ST.eating = null; if (e.obj.parent) e.obj.parent.remove(e.obj);
+  if (e.t === hopper) hopper = null; else if (e.t === male) male = null; else bugs = bugs.filter(b => b !== e.t);
+  ST.food.push(e.name); ST.mg += e.mg; say(`Finished the ${e.name}. She cleans her forelegs, nibbling each spine, and settles back into the ambush pose.`, 8); }
+
+// ---------- the male, the jay, the egg case ----------
+function maleStart() { const back = V3(Math.sin(ST.yaw), 0, Math.cos(ST.yaw)); const obj = makeMantis(0.078, 0x8a8a52);
+  male = { obj, pos: EYE.clone().addScaledVector(back, 0.24).add(V3(rr(-0.05, 0.05), -0.02, 0)), state: "approach", frozen: false, t: 0 }; obj.position.copy(male.pos); scene.add(obj);
+  say("Something is moving behind her. A male, slimmer and browner, with wings longer than his body, is creeping up from behind and freezing whenever she turns her head toward him. A hungry female may eat a careless suitor. Turn and strike, or let him come.", 22); }
+function updateMale(dt) { if (!male) return;
+  if (male.state === "approach") { camera.getWorldPosition(camPos); camera.getWorldDirection(camDir);
+    const back = V3(Math.sin(ST.yaw), 0, Math.cos(ST.yaw)), tgt = EYE.clone().addScaledVector(back, 0.025).add(V3(0, -0.008, 0)), to = tgt.clone().sub(male.pos), d = to.length();
+    male.frozen = male.pos.clone().sub(camPos).angleTo(camDir) < 40 * deg; if (!male.frozen) male.pos.addScaledVector(to, Math.min(1, 0.009 * dt / Math.max(d, 1e-4)));
+    male.obj.position.copy(male.pos); if (d > 0.001) orient(male.obj, UP, to);
+    if (d < 0.004) { male.state = "mounted"; ST.mated = true; ST.shake = 0.25; say("He springs onto her back. Mating will last for hours; he stays there, out of sight, until evening.", 14); } }
+  if (male.state === "mounted") { const f = V3(-Math.sin(bodyYaw), 0, -Math.cos(bodyYaw)); male.obj.position.copy(EYE).addScaledVector(f, -0.034).add(V3(0, -0.001, 0)); orient(male.obj, UP, f); }
+  if (male.state === "mounted" && ST.h > 18.8) { scene.remove(male.obj); male = null; say("Mating over, the male climbs down and away, unharmed this time.", 10); } }
+let bodyYaw = 0;
+function groundY(x, z) { return x > -2.6 && x < 2.6 && z > -3.95 && z < -2.55 ? BEDY : x > 2.7 && x < 4.2 && z > -4 && z < -3 ? 0.33 : 0; }
+function jayStart() { const f = V3(-Math.sin(ST.yaw), 0, -Math.cos(ST.yaw)); const land = EYE.clone().addScaledVector(f, 0.42); land.y = groundY(land.x, land.z);
+  const from = land.clone().add(V3(rr(-3, 3), 2.2, 3.5)); const obj = makeJay(); obj.position.copy(from); scene.add(obj);
+  jay = { obj, state: "in", t: 0, from, land, pos: from.clone(), seen: 0, hops: 0 }; jayCall();
+  say("A blue jay drops down to the bed. Birds find mantises mostly by movement, so hold still. Or press F to flare.", 14); }
+let lookPrev = V3(0, 0, -1);
+function updateJay(dt, lookMove) { const J = jay; if (!J) return; J.t += dt; const o = J.obj, fly = J.state === "in" || J.state === "out" || J.state === "lunge";
+  flapWings(o, "jay", J.t, fly);
+  if (J.state === "in") { const u = Math.min(1, J.t / 2.2), e = 1 - (1 - u) * (1 - u); J.pos.lerpVectors(J.from, J.land, e).add(V3(0, 0.6 * Math.sin(Math.PI * u) * (1 - u), 0)); orient(o, UP, J.land.clone().sub(J.from).setY(0));
+    if (u >= 1) { J.state = "look"; J.t = 0; } }
+  else if (J.state === "look") { const to = EYE.clone().sub(J.pos); orient(o, UP, to.clone().setY(0)); o.userData.head.rotation.set(-0.3 + 0.2 * Math.sin(J.t * 3), 0, 0.35 * Math.sin(J.t * 1.7));
+    if (J.t > 2.5 + J.hops * 2.5 && J.hops < 2) { J.hops++; J.pos.addScaledVector(to.setY(0).normalize(), 0.05); }
+    J.seen += lookMove; if (ST.flare > 0) { J.state = "out"; J.t = 0; J.from = J.pos.clone(); say("The startle display, wings fanned and forelegs raised so she suddenly looks twice as big, sends the jay off. It won't always work on a bird.", 14); jayCall(); }
+    else if (J.seen > (renderer.xr.isPresenting ? 1.0 : 0.6)) { J.state = "lunge"; J.t = 0; J.from = J.pos.clone(); jayCall(); }
+    else if (J.t > 8) { J.state = "out"; J.t = 0; J.from = J.pos.clone(); say("The jay never saw her. It flips a few mulch chips and flies to the fence.", 10); } }
+  else if (J.state === "lunge") { const u = Math.min(1, J.t / 0.7); const to = EYE.clone().sub(J.from), tgt = EYE.clone().addScaledVector(to.clone().normalize(), -0.11).add(V3(0, -0.15, 0)); J.pos.lerpVectors(J.from, tgt, u * u); orient(o, UP, to.clone().setY(0)); o.userData.head.rotation.x = 0.5 * u;
+    if (u >= 1) { J.state = "out"; J.t = 0; J.from = J.pos.clone(); ST.shake = 0.6; EYE.y = Math.max(EYE.y - 0.07, 0.05); say("It saw her move and lunged. She let go and dropped, and the beak closed on a leaf where she had been. She is lower now, and still alive.", 14); } }
+  else if (J.state === "out") { const u = Math.min(1, J.t / 2.5); J.pos.copy(J.from).add(V3(-2.5 * u, 2.5 * u * u + 0.4 * u, 3 * u)); orient(o, UP, V3(-2.5, 0, 3)); if (u >= 1) { scene.remove(o); jay = null; } }
+  o.position.copy(J.pos); }
+function eggStart() { if (ST.mg < 250) { say(`She has eaten only ${ST.mg} mg today: by this simulation's rule (250 mg), not enough to finish an egg case tonight. She'll try another night.`, 16); return; }
+  const a = P[6].anchor.clone().add(V3(0, -0.035, 0)); const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshLambertMaterial({ map: eggT })); m.position.copy(a); m.scale.setScalar(0.0001); m.castShadow = true; scene.add(m);
+  ST.egg = { m, start: ST.h };
+  say(`She turns head-down on the stem and starts an egg case: a froth that hardens into a tan, papery ootheca holding a couple of hundred eggs${ST.mated ? "" : " (unfertilized, this time)"}. Look down to watch it grow; really it takes hours. The eggs overwinter and hatch in late spring. She won't see them: the first hard freeze will kill her.`, 24); }
+
+// ---------- events through the day ----------
+const porchOn = () => ST.h > 19.75 || ST.h < 5.5;
+const EVENTS = [
+  [6.0, () => say("Saturday 12 September 2026, 6:00 a.m., a garden bed behind a house in suburban St. Louis. You are a female Chinese mantis, 10 cm long, drawn life-size. Drag to look around; click or press Space to strike at anything within about 4 cm.", 20)],
+  [6.75, () => say("Sunrise. Dew beads every leaf: overnight the leaves cooled below the dew point. She won't move until the sun warms her.", 14)],
+  [9.4, () => say("The dew has burned off and the honeybees are working the goldenrod.", 10)],
+  [12.95, () => say("Solar noon: the sun stands highest, about 55° up, a little before 1 p.m. on the clock because of daylight saving time.", 12)],
+  [15.4, () => maleStart()],
+  [16.75, () => jayStart()],
+  [19.2, () => say(`Sunset. The dog-day cicadas fall silent, and tree crickets and katydids take over. Snowy tree crickets chirp faster when warm: chirps per minute ≈ 4 × (°F − 50) + 40 (Dolbear, 1897). At ${Math.round(airF(19.2))}°F that is about ${Math.round(4 * (airF(19.2) - 50) + 40)} a minute.`, 20)],
+  [19.75, () => say("The porch light comes on. Moths start to arrive within minutes.", 10)],
+  [21.5, () => eggStart()],
+  [22.5, () => showSummary()],
+];
+
+// ---------- sound (WebAudio, all synthesized) ----------
+let AC = null, master, cicG, buzzO, buzzG, buzzP, noiseB, nextChirp = 0, nextKaty = 0;
+function audioInit() { if (AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  master = AC.createGain(); master.gain.value = ST.sound ? 0.6 : 0; master.connect(AC.destination);
+  noiseB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const n = AC.createBufferSource(); n.buffer = noiseB; n.loop = true; const bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 4400; bp.Q.value = 5; cicG = AC.createGain(); cicG.gain.value = 0; n.connect(bp).connect(cicG).connect(master); n.start();
+  buzzO = AC.createOscillator(); buzzO.type = "sawtooth"; buzzO.frequency.value = 230; const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1500; buzzG = AC.createGain(); buzzG.gain.value = 0; buzzP = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain();
+  buzzO.connect(lp).connect(buzzG).connect(buzzP).connect(master); buzzO.start(); }
+function tone(t, f, dur, g) { const o = AC.createOscillator(); o.frequency.value = f; const e = AC.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + 0.006); e.gain.setValueAtTime(g, t + dur - 0.008); e.gain.linearRampToValueAtTime(0, t + dur); o.connect(e).connect(master); o.start(t); o.stop(t + dur + 0.02); }
+function rasp(t, f, q, dur, g) { const s = AC.createBufferSource(); s.buffer = noiseB; const b = AC.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = f; b.Q.value = q; const e = AC.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + 0.005); e.gain.exponentialRampToValueAtTime(0.0005, t + dur); s.connect(b).connect(e).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.02); }
+function snap() { if (AC) rasp(AC.currentTime, 2500, 1.5, 0.05, 0.25); }
+function jayCall() { if (!AC) return; const t = AC.currentTime; for (let i = 0; i < 2; i++) { rasp(t + i * 0.32, 2200, 2.5, 0.22, 0.5); rasp(t + i * 0.32, 3300, 3, 0.18, 0.3); } }
+function audioTick() { if (!AC || !ST.started) return; const now = AC.currentTime, h = ST.h, T = airF(h), sd = sunDir(h).y;
+  const cyc = (now % 23) / 23, cic = h > 9 && h < 19.1 && T > 73 ? (cyc < 0.6 ? Math.pow(Math.sin(Math.PI * cyc / 0.6), 2) : 0) * 0.05 : 0; cicG.gain.setTargetAtTime(cic, now, 0.2);
+  const night = 1 - smooth(-0.08, 0.02, sd);
+  if (night > 0.05) { const rate = Math.max(20, 4 * (T - 50) + 40) / 60; if (now > nextChirp) { const t0 = Math.max(now, nextChirp); tone(t0, 2900, 0.055, 0.018 * night); nextChirp = t0 + 1 / rate; }
+    if (now > nextKaty && h > 19.5) { const t0 = Math.max(now, nextKaty), n = rnd() < 0.5 ? 2 : 3; for (let i = 0; i < n; i++) rasp(t0 + i * 0.11, 5200, 2, 0.06, 0.08 * night); nextKaty = t0 + rr(0.9, 1.4); } }
+  let nb = null, nd = 1; camera.getWorldPosition(camPos); for (const b of bugs) if ((b.state === "fly" || b.state === "leave") && SP[b.kind].buzz) { const d = b.pos.distanceTo(camPos); if (d < nd) { nd = d; nb = b; } }
+  let g = 0; if (nb && nd < 0.6) { g = Math.min(0.25, 0.0005 / (nd * nd)); buzzO.frequency.setTargetAtTime(SP[nb.kind].buzz * (1 + 0.03 * Math.sin(now * 9)), now, 0.03);
+    if (buzzP.pan) { const r = V3(1, 0, 0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); buzzP.pan.setTargetAtTime(clamp(nb.pos.clone().sub(camPos).normalize().dot(r), -1, 1), now, 0.03); } }
+  buzzG.gain.setTargetAtTime(g, now, 0.03); }
+
+// ---------- mantis-eye view (post-process: resolution falls off from the forward acute zone; brightness only) ----------
+const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); rt.texture.generateMipmaps = true; rt.texture.minFilter = THREE.LinearMipmapLinearFilter;
+const postMat = new THREE.ShaderMaterial({ uniforms: { tD: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) }, tanH: { value: 1 } }, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader: `uniform sampler2D tD; uniform vec2 res; uniform float tanH; varying vec2 vUv;
+  void main(){ vec2 p=(vUv-.5)*2.*vec2(res.x/res.y,1.)*tanH; float ecc=degrees(atan(length(p)));
+    float facet=.6+max(ecc-4.,0.)*.04; float pix=degrees(2.*atan(tanH))/res.y; float lod=max(log2(facet/pix),0.);
+    vec2 o=exp2(lod)/res*.5;
+    vec3 c=(textureLod(tD,vUv+o,lod).rgb+textureLod(tD,vUv-o,lod).rgb+textureLod(tD,vUv+vec2(o.x,-o.y),lod).rgb+textureLod(tD,vUv+vec2(-o.x,o.y),lod).rgb)*.25;
+    float L=dot(c,vec3(.12,.78,.10)); gl_FragColor=vec4(vec3(L),1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` });
+const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); const pq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat); pq.frustumCulled = false; postScene.add(pq);
+function sizeRT() { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(s.x, s.y); postMat.uniforms.res.value.copy(s); }
+sizeRT();
+
+// ---------- UI ----------
+const pBox = $("perches");
+P.forEach((p, i) => { const b = document.createElement("button"); b.textContent = `${i + 1}. ${p.name}`; b.onclick = () => { begin(); ST.auto = false; syncBtns(); goPerch(i); }; pBox.appendChild(b); });
+function markPerch() { [...pBox.querySelectorAll("button")].forEach((b, i) => b.classList.toggle("here", ST.crawl ? ST.crawl.to === i : ST.perch === i)); }
+function syncBtns() { $("bAuto").setAttribute("aria-pressed", ST.auto); $("bRate").textContent = `Clock ×${RATES[ST.rateI]}`; $("bSlow").textContent = `Action ${["1×", "¼×", "1/20×"][ST.slowI]}`;
+  $("bVision").setAttribute("aria-pressed", ST.vision); $("bSound").setAttribute("aria-pressed", ST.sound); vrDirty = true; }
+function begin() { if (ST.started) return; ST.started = true; $("intro").hidden = true; audioInit(); if (AC && AC.state === "suspended") AC.resume(); }
+const nextPerch = () => goPerch((ST.crawl ? ST.crawl.to : ST.perch) + 1 === P.length ? 0 : (ST.crawl ? ST.crawl.to : ST.perch) + 1);
+function flare() { if (!ST.started || ST.eating) return; ST.flare = 3; if (AC) rasp(AC.currentTime, 1200, 0.8, 0.4, 0.15); }
+function cycleRate() { ST.rateI = (ST.rateI + 1) % RATES.length; syncBtns(); }
+function cycleSlow() { ST.slowI = (ST.slowI + 1) % SLOWS.length; syncBtns(); }
+function toggleVision() { if (renderer.xr.isPresenting) { say("Mantis-eye view is for the flat screen only.", 5); return; } ST.vision = !ST.vision; syncBtns();
+  if (ST.vision) say("Mantis-eye view (approximate): a wide field, sharp only in the forward acute zone where her facets are about 0.6° apart, coarser toward the edges, and shown as brightness only because her eyes are mostly green-sensitive. Even her sharpest vision is far blurrier than yours.", 18); }
+function toggleSound() { ST.sound = !ST.sound; if (master) master.gain.value = ST.sound ? 0.6 : 0; syncBtns(); }
+function restart() { for (const b of bugs) if (b.obj.parent) b.obj.parent.remove(b.obj); bugs = []; if (male?.obj.parent) male.obj.parent.remove(male.obj); male = null; if (jay) scene.remove(jay.obj); jay = null;
+  if (hopper?.obj.parent) hopper.obj.parent.remove(hopper.obj); hopper = null; if (ST.egg) scene.remove(ST.egg.m); if (ST.eating?.obj.parent) ST.eating.obj.parent.remove(ST.eating.obj);
+  Object.assign(ST, { h: 6.0, food: [], mg: 0, mated: false, strike: null, eating: null, flare: 0, itI: 0, pend: null, egg: null, done: {}, summary: false, crawl: null });
+  setPerch(0); makeHopperAt(); $("sum").hidden = true; }
+function showSummary() { if (ST.summary) return; ST.summary = true; const cnt = {}; for (const f of ST.food) cnt[f] = (cnt[f] || 0) + 1;
+  const list = Object.entries(cnt).map(([k, v]) => `${v} ${k}${v > 1 ? (k.endsWith("fly") ? "" : "s") : ""}`).join(", ").replace(/flys/g, "flies");
+  $("sumB").innerHTML = `<p>She ate ${list || "nothing"}${ST.mg ? `, about ${ST.mg} mg in all` : ""}.</p><p>${ST.mated ? "She mated with a male, who left alive." : ST.food.includes("male mantis") ? "She ate the male who came courting." : "No male reached her today."}</p><p>${ST.egg ? "Her egg case is finished, glued to the aster stem, and will hang there through the winter. A Chinese mantis female lays a few of these between late September and the first hard freeze." : "No egg case tonight."}</p><p><small>Prey weights are approximate. The 250 mg needed for an egg case is this simulation's rule, not a measured figure.</small></p>`;
+  if (!renderer.xr.isPresenting) $("sum").hidden = false; else say("Day's end. " + $("sumB").textContent, 30); }
+$("bStart").onclick = () => { $("intro").hidden = true; begin(); }; $("bStrike").onclick = () => { begin(); strike(); }; $("bFlare").onclick = () => { begin(); flare(); }; $("bNext").onclick = () => { begin(); ST.auto = false; syncBtns(); nextPerch(); };
+$("bAuto").onclick = () => { ST.auto = !ST.auto; syncBtns(); }; $("bRate").onclick = cycleRate; $("bSlow").onclick = cycleSlow; $("bVision").onclick = toggleVision; $("bSound").onclick = () => { begin(); toggleSound(); };
+$("bHelp").onclick = () => { $("intro").hidden = false; $("bStart").textContent = "Back to the garden"; };
+$("bAgain").onclick = () => restart(); $("bStay").onclick = () => { $("sum").hidden = true; };
+addEventListener("keydown", e => { if (e.repeat && e.code !== "KeyW" && e.code !== "KeyS") return; const k = e.code;
+  if (k === "Space") { e.preventDefault(); begin(); strike(); return; } if (k === "Enter" && !ST.started) { begin(); return; }
+  if (/^Digit[1-8]$/.test(k)) { begin(); ST.auto = false; syncBtns(); goPerch(+k.slice(5) - 1); }
+  if (k === "KeyW") ST.leanIn = 1; if (k === "KeyS") ST.leanIn = -1; if (k === "KeyF") flare(); if (k === "KeyV") toggleVision(); if (k === "KeyP") { ST.peer = !ST.peer; say(ST.peer ? "Peering: she sways her head side to side. The motion makes near things slide across her view faster than far ones, another cue to distance." : "Peering off.", 8); }
+  if (k === "KeyZ") cycleSlow(); if (k === "KeyT" || k === "BracketRight") cycleRate(); if (k === "BracketLeft") { ST.rateI = (ST.rateI + RATES.length - 1) % RATES.length; syncBtns(); }
+  if (k === "KeyM") toggleSound(); if (k === "KeyH") $("bHelp").onclick(); if (k === "KeyR") restart(); if (k === "KeyA") { ST.auto = !ST.auto; syncBtns(); } if (k === "KeyN") nextPerch(); });
+addEventListener("keyup", e => { if (e.code === "KeyW" || e.code === "KeyS") ST.leanIn = 0; });
+let drag = null; const cv = renderer.domElement;
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => { if (!drag) return; const k = 0.0045 * camera.fov / 70; drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+  ST.yaw -= e.movementX * k; ST.pitch = clamp(ST.pitch - e.movementY * k, -1.45, 1.45); });
+cv.addEventListener("pointerup", e => { if (drag && drag.moved < 6 && performance.now() - drag.t < 400) { if (!ST.started) begin(); else strike(); } drag = null; });
+cv.addEventListener("wheel", e => { ST.fov = clamp(ST.fov * Math.exp(e.deltaY * 0.001), 25, 100); e.preventDefault(); }, { passive: false });
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); sizeRT(); });
+
+// ---------- VR ----------
+let vrYaw = 0, vrTurn = 0, anchor = null, recenterIn = 0, vrDirty = true, snapOK = true;
+const vrC = document.createElement("canvas"); vrC.width = 1024; vrC.height = 400; const vrT = new THREE.CanvasTexture(vrC); vrT.colorSpace = THREE.SRGBColorSpace;
+const vrPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.242), new THREE.MeshBasicMaterial({ map: vrT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+vrPanel.renderOrder = 30; vrPanel.visible = false; vrPanel.frustumCulled = false; rig.add(vrPanel);
+const prevB = {}; const tap = (k, gp, i) => { const p = !!gp.buttons[i]?.pressed, was = prevB[k + i]; prevB[k + i] = p; return p && !was; };
+async function enterVR() { begin(); let s; try { s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] }); }
+  catch (e) { say("This page isn't allowed to open VR here (an embedded page can be refused). Open the page directly in the headset's browser.", 10); return; }
+  renderer.xr.setReferenceSpaceType("local-floor"); renderer.xr.setFoveation(1); renderer.xr.setFramebufferScaleFactor(0.9); await renderer.xr.setSession(s);
+  ST.vision = false; syncBtns(); vrYaw = ST.yaw; vrTurn = 0; anchor = null; recenterIn = 3; arms.removeFromParent(); rig.add(arms); arms.scale.setScalar(1 / S_VR); rig.scale.setScalar(S_VR); vrPanel.visible = true; $("sum").hidden = true;
+  s.addEventListener("end", () => { rig.scale.setScalar(1); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); arms.removeFromParent(); camera.add(arms); arms.position.set(0, 0, 0); arms.rotation.set(0, 0, 0); arms.scale.setScalar(1); vrPanel.visible = false; camera.position.set(0, 0, 0); onResize(); }); }
+const onResize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+if (navigator.xr && !IS_REC) navigator.xr.isSessionSupported("immersive-vr").then(ok => { if (!ok) return; $("bVR").hidden = false; $("bVR2").hidden = false; $("bVR").onclick = enterVR; $("bVR2").onclick = enterVR; }).catch(() => {});
+function vrInput(dt) { for (const src of renderer.xr.getSession()?.inputSources || []) { const gp = src.gamepad; if (!gp) continue;
+    if (src.handedness === "right") { if (tap("R", gp, 0)) strike(); if (tap("R", gp, 4)) { ST.auto = false; nextPerch(); } if (tap("R", gp, 5)) flare(); if (tap("R", gp, 3)) recenterIn = 1;
+      const ax = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0] || 0; if (Math.abs(ax) > 0.7 && snapOK) { vrTurn -= Math.sign(ax) * Math.PI / 6; snapOK = false; } else if (Math.abs(ax) < 0.3) snapOK = true; }
+    else { if (tap("L", gp, 4)) cycleRate(); if (tap("L", gp, 5)) cycleSlow(); const ay = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1] || 0; ST.leanIn = Math.abs(ay) > 0.3 ? -Math.sign(ay) : (gp.buttons[0]?.value > 0.3 ? 1 : 0); } } }
+function drawVR() { const g = vrC.getContext("2d"), W = 1024, H = 400; vrDirty = false; g.clearRect(0, 0, W, H); g.fillStyle = "rgba(9,26,13,.86)"; g.beginPath(); g.roundRect(0, 0, W, H, 22); g.fill();
+  g.fillStyle = "#f4c430"; g.font = "700 34px Figtree, Arial"; g.fillText(`${fmt(ST.h)} · ${Math.round(airF(ST.h))}°F · clock ×${RATES[ST.rateI]} · action ${["1×", "¼×", "1/20×"][ST.slowI]}`, 24, 50);
+  g.fillStyle = "#eef3e6"; g.font = "26px Figtree, Arial"; g.fillText(`${ST.crawl ? "Crawling to " + P[ST.crawl.to].name : P[ST.perch].name} · eaten ${ST.mg} mg`, 24, 92);
+  g.font = "27px Figtree, Arial"; let y = 140, line = ""; for (const w of lastCap.split(" ")) { if (g.measureText(line + w).width > W - 48) { g.fillText(line, 24, y); y += 34; line = ""; if (y > 320) break; } line += w + " "; } if (y <= 320) g.fillText(line, 24, y);
+  g.fillStyle = "#b9c7a8"; g.font = "21px Figtree, Arial"; g.fillText("R trigger strike · A next perch · B flare · X clock · Y slow-mo · L stick lean · R stick turn / click re-centre", 24, 380); vrT.needsUpdate = true; }
+
+// ---------- the loop ----------
+const clk = new THREE.Clock(); let hudT = 0, spawnT = 0, crawlPh = 0, tAll = 0;
+const _q = new THREE.Quaternion(), _v = V3();
+function frame(rdtIn) {
+  const rdt = rdtIn ?? Math.min(clk.getDelta(), 0.1), vr = renderer.xr.isPresenting, adt = rdt * SLOWS[ST.slowI]; tAll += adt;
+  if (ST.started) ST.h = Math.min(ST.h + rdt * RATES[ST.rateI] / 3600, 23.99);
+  for (const ev of EVENTS) if (ST.started && !ST.done[ev[0]] && ST.h >= ev[0]) { ST.done[ev[0]] = true; ev[1](); }
+  if (vr) vrInput(rdt);
+  // itinerary
+  while (ST.itI < ITIN.length && ST.h >= ITIN[ST.itI][0]) ST.pend = ITIN[ST.itI++][1];
+  if (ST.auto && ST.pend !== null && !ST.crawl && !busy()) { if (ST.pend !== ST.perch) goPerch(ST.pend); ST.pend = null; }
+  // crawling
+  if (ST.crawl) { const C = ST.crawl, sp = 0.11 * (0.4 + 0.6 * tempK()); C.s += sp * adt * (C.s < 0.01 ? 1 : 1);
+    const L = C.L[C.L.length - 1]; let k = 1; while (k < C.L.length - 1 && C.L[k] < C.s) k++; const u = clamp((C.s - C.L[k - 1]) / (C.L[k] - C.L[k - 1] || 1), 0, 1);
+    EYE.lerpVectors(C.pts[k - 1], C.pts[k], u); crawlPh += sp * adt / 0.012; const d = C.pts[k].clone().sub(C.pts[k - 1]);
+    if (!drag && !vr && d.lengthSq() > 1e-8) { const ty = Math.abs(d.x) + Math.abs(d.z) > 1e-4 ? yawOf(d) : ST.yaw; let dy = ty - ST.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); ST.yaw += dy * (1 - Math.exp(-rdt * 3)); ST.pitch += (clamp(pitchOf(d), -0.6, 0.6) - ST.pitch) * (1 - Math.exp(-rdt * 3)); }
+    if (C.s >= L) { const to = C.to; ST.crawl = null; ST.perch = to; EYE.copy(P[to].eye); if (!vr) { ST.yaw = P[to].yaw; ST.pitch = P[to].pitch; } markPerch(); say(P[to].txt, 20); if (to === 4) makeHopperAt(); } }
+  // lean
+  ST.lean = clamp(ST.lean + ST.leanIn * 0.03 * adt * 2, -0.008, 0.022); if (!ST.leanIn) ST.lean *= Math.exp(-adt * 0.6);
+  // strike, eating, flare
+  if (ST.strike) { const s = ST.strike; s.t += adt; const E = 0.045, Cl = 0.03, R = 0.1;
+    if (!s.done1 && s.t >= E) { s.done1 = true; if (s.tgt && s.ok && (s.tgt.state === "land" || s.tgt.state === "fly" || s.tgt.state === "approach" || s.tgt === hopper)) { s.got = true; capture(s.tgt); }
+      else if (s.tgt) { if (s.tgt === male) say("Missed. He freezes, then keeps coming.", 6); else if (s.tgt === hopper) { say("Missed! The grasshopper kicks off and is gone.", 8); hopper.hopT = 0; hopper.t = 1; } else { say(`Missed the ${SP[s.tgt.kind].name}.`, 5); }
+        for (const b of bugs) if (b.state !== "held" && b.pos.distanceTo(EYE) < 0.09) leave(b); } }
+    if (s.t > E + Cl + R) ST.strike = null; }
+  if (ST.eating) { const e = ST.eating, f = (ST.h - e.start) * 60 / e.eat; e.obj.scale.setScalar(e.s0 * Math.max(0.1, 1 - 0.9 * f)); if (f >= 1) finishEating(); }
+  ST.flare = Math.max(0, ST.flare - adt);
+  // forelegs
+  let tgtP = ST.flare > 0 ? POSE.flare : ST.eating ? POSE.hold : POSE.rest;
+  if (ST.strike) { const t = ST.strike.t, E = 0.045, Cl = 0.03, R = 0.1, mix = (a, b, u) => a.map((v, i) => lerp(v, b[i], clamp(u, 0, 1)));
+    tgtP = t < E ? mix(POSE.rest, POSE.strike, Math.sin(t / E * Math.PI / 2)) : t < E + Cl ? mix(POSE.strike, POSE.grab, (t - E) / Cl) : mix(POSE.grab, ST.strike.got ? POSE.hold : POSE.rest, (t - E - Cl) / R); for (let i = 0; i < 3; i++) poseCur[i] = tgtP[i]; }
+  else for (let i = 0; i < 3; i++) poseCur[i] += (tgtP[i] - poseCur[i]) * (1 - Math.exp(-adt * 12));
+  const sway = ST.crawl ? 0.12 * Math.sin(crawlPh * 3.1) : 0.015 * Math.sin(tAll * 1.3);
+  for (const a of ARM) { a.fp.rotation.x = poseCur[0] + (ST.crawl ? 0.25 * Math.max(0, Math.sin(crawlPh * 3.1 + (a.sx > 0 ? 0 : Math.PI))) : sway); a.tp.rotation.x = poseCur[1]; a.root.rotation.set(0, a.sx * 0.1, a.sx * poseCur[2]); }
+  for (const w of flareW) w.visible = ST.flare > 0;
+  // creatures
+  spawnT -= adt; if (ST.started && spawnT < 0) { spawnT = 0.5; wantBugs(); }
+  for (const b of bugs.slice()) updateBug(b, adt, rdt); updateHopper(adt); updateMale(adt);
+  camera.getWorldDirection(_v); const lookMove = _v.angleTo(lookPrev) + Math.abs(ST.leanIn) * adt * 0.3 + (ST.crawl ? adt : 0); lookPrev.copy(_v); updateJay(adt, jay && jay.state === "look" ? lookMove : 0);
+  if (ST.egg) { const f = clamp((ST.h - ST.egg.start) / 0.75, 0, 1); ST.egg.m.scale.set(0.011 * f + 0.0001, 0.014 * f + 0.0001, 0.009 * f + 0.0001); }
+  // camera
+  const fwdH = V3(-Math.sin(vr ? vrYaw + vrTurn : ST.yaw), 0, -Math.cos(vr ? vrYaw + vrTurn : ST.yaw)), right = V3(-fwdH.z, 0, fwdH.x);
+  const bob = ST.crawl ? V3(0, 0.0015 * Math.abs(Math.sin(crawlPh * 3.1)), 0).addScaledVector(right, 0.0012 * Math.sin(crawlPh * 1.55)) : V3();
+  const eyeNow = EYE.clone().addScaledVector(fwdH, ST.lean).add(bob);
+  if (ST.peer && !vr) eyeNow.addScaledVector(right, 0.0018 * Math.sin(tAll * 2 * Math.PI * 1.1));
+  if (ST.shake > 0) { ST.shake -= rdt; eyeNow.add(V3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(0.004 * ST.shake)); }
+  if (vr) { if (recenterIn > 0 && --recenterIn === 0) { anchor = camera.position.clone(); vrYaw = vrYaw - 0; }
+    const yawR = vrYaw + vrTurn; rig.rotation.set(0, yawR, 0); const a = (anchor || V3(0, 1.2, 0)).clone().multiplyScalar(S_VR).applyAxisAngle(UP, yawR); rig.position.copy(eyeNow).sub(a);
+    arms.position.copy(camera.position); _q.copy(camera.quaternion); const e = new THREE.Euler().setFromQuaternion(_q, "YXZ"); arms.rotation.set(0, e.y, 0, "YXZ");
+    vrPanel.position.copy(camera.position).add(V3(-Math.sin(e.y), 0, -Math.cos(e.y)).multiplyScalar(0.7)).add(V3(0, -0.42, 0)); vrPanel.rotation.set(-0.5, e.y, 0, "YXZ");
+    ST.yaw = yawR + e.y; if (vrDirty || (hudT -= rdt) < 0) { drawVR(); hudT = 0.5; } }
+  else if (REC.camO) { const c = REC.camO; camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); if (camera.fov !== c[6]) { camera.fov = c[6]; camera.updateProjectionMatrix(); } }
+  else { camera.position.copy(eyeNow); camera.rotation.set(ST.pitch, ST.yaw, 0, "YXZ"); const fv = ST.vision ? 100 : ST.fov; if (camera.fov !== fv) { camera.fov = fv; camera.updateProjectionMatrix(); } }
+  // her body: turns slowly toward where her head looks; drawn only for outside views
+  { let dy = ST.yaw - bodyYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.6 || ST.crawl) bodyYaw += dy * (1 - Math.exp(-rdt * 2)); }
+  arms.visible = !REC.camO; selfM.visible = !!REC.camO;
+  if (REC.camO) { const f = V3(-Math.sin(bodyYaw), 0, -Math.cos(bodyYaw)); selfM.position.copy(eyeNow).addScaledVector(f, -0.033).add(V3(0, -0.0075, 0)); orient(selfM, UP, f); }
+  // sky and light
+  const sd = sunDir(ST.h), alt = sd.y, day = smooth(-0.1, 0.2, alt); skyU.sunDir.value.copy(sd); skyU.day.value = day;
+  camera.getWorldPosition(camPos); sky.position.copy(camPos); stars.position.copy(camPos); starM.opacity = 1 - smooth(-0.2, -0.02, alt);
+  const warm = smooth(0, 0.35, alt); sun.color.setRGB(1, 0.72 + 0.26 * warm, 0.5 + 0.45 * warm); sun.intensity = 3.2 * smooth(-0.01, 0.08, alt); sun.castShadow = alt > 0;
+  sun.position.copy(EYE).addScaledVector(sd, 6); sun.target.position.copy(EYE); sun.target.updateMatrixWorld();
+  hemi.intensity = 0.12 + 0.98 * day; hemi.color.setRGB(lerp(0.35, 0.74, day), lerp(0.42, 0.84, day), lerp(0.7, 1.0, day)); hemi.groundColor.setRGB(0.28 * day + 0.02, 0.33 * day + 0.02, 0.17 * day + 0.02);
+  scene.fog.color.setRGB(lerp(0.025, 0.72, day), lerp(0.035, 0.82, day), lerp(0.07, 0.92, day));
+  const on = porchOn(); porch.intensity = on ? 0.45 : 0; bulbM.color.set(on ? 0xfff0c8 : 0x55504a); glassM.emissiveIntensity = ST.h > 19.6 && ST.h < 23 ? 0.5 : 0;
+  dewMat.opacity = 0.55 * (1 - smooth(8.0, 9.4, ST.h)); dew.visible = dewMat.opacity > 0.01;
+  renderer.toneMappingExposure = lerp(1.4, 1.0, day);
+  // HUD
+  if (!vr && (hudT -= rdt) < 0) { hudT = 0.2; const T = Math.round(airF(ST.h));
+    $("clock").textContent = `Sat 12 Sep · ${fmt(ST.h)} · ${T}°F · sun ${Math.round(Math.asin(clamp(alt, -1, 1)) / deg)}°`;
+    $("where").textContent = (ST.crawl ? "Crawling to " + P[ST.crawl.to].name : P[ST.perch].name) + (ST.mated && male ? " · male on her back" : "") + (tempK() < 0.6 ? " · cold and slow" : "");
+    $("food").textContent = ST.eating ? `Eating a ${ST.eating.name}… · ${ST.mg} mg so far today` : `Eaten today: ${ST.food.length ? ST.food.length + " · ≈" + ST.mg + " mg" : "nothing yet"}`;
+    const t = !ST.strike && !ST.eating && !ST.crawl ? reachTarget() : null, r = $("reach"); r.classList.toggle("on", !!t); r.firstChild.textContent = t ? (t === male ? "male mantis" : t === hopper ? "grasshopper" : SP[t.kind].name) + ": in reach" : ""; }
+  if (capT > 0 && (capT -= rdt) <= 0) $("cap").classList.add("off");
+  audioTick();
+  if (ST.vision && !vr) { const fy = camera.fov * deg; postMat.uniforms.tanH.value = Math.tan(fy / 2); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
+  else renderer.render(scene, camera); }
+restart(); syncBtns();
+if (!IS_REC) renderer.setAnimationLoop(() => { try { frame(); } catch (e) { console.error(e); } });
+else { ST.sound = false; }
+window.__M = { ST, P, EYE, camera, scene, renderer, REC, bugs: () => bugs, male: () => male, jay: () => jay, hopper: () => hopper, frame, goPerch, setPerch, strike, spawnBug, flare, restart,
+  maleStart, jayStart, eggStart, makeHopperAt, reachTarget, airF, sunDir, fmt, setH: h => { ST.h = h; }, begin, setBody: y => { bodyYaw = y; } };
+}
+</script>
+</body></html>
