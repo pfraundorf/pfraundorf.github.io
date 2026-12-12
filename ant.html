@@ -610,8 +610,8 @@ function finishAct(A) {
   if (A.k === "lick") say("She laps fluid from a crack in the cicada's body. Too heavy to move; later, nestmates (and the pavement ants) will cut it up.", 9);
   if (A.k === "deliver") { ST.prey.push(ST.carry.name); ST.carry.obj.removeFromParent(); ST.carry = null; say("She leaves it just inside the entrance; nestmates will carry it down to the brood.", 7); }
   ST.act = null; }
-function spray() { begin(); if (ST.sprayT > 0 || ST.fall) return; ST.sprayT = 1.4; ST.sprays++; snd("spray");
-  const o = eyePos().addScaledVector(ST.n, -0.0012).addScaledVector(ST.fwd, 0.001), f = camDir();
+function spray(aim) { begin(); if (ST.sprayT > 0 || ST.fall) return; ST.sprayT = 1.4; ST.sprays++; snd("spray");
+  const o = eyePos().addScaledVector(ST.n, -0.0012).addScaledVector(ST.fwd, 0.001), f = aim && aim.isVector3 ? aim : camDir();
   for (let i = 0; i < SPR.n; i++) { SPR.life[i] = rr(0.3, 0.8); SPR.v[i].copy(f).multiplyScalar(rr(0.05, 0.14)).add(V3(rr(-0.02, 0.02), rr(-0.01, 0.025), rr(-0.02, 0.02))); SPR.g.attributes.position.setXYZ(i, o.x, o.y, o.z); }
   if (ST.grabbed) { const a = ST.grabbed; a.grab = false; a.attack = false; a.flee = 2.5; ST.grabbed = null; say("Formic acid from the tip of her gaster. The pavement ant lets go and runs.", 7); }
   for (const a of TET) if (a.m.g.visible && a.pos.distanceTo(ST.pos) < 0.035) { a.attack = false; a.flee = rr(2, 3.5); }
@@ -835,7 +835,7 @@ function frame(rdtIn) {
   if (ST.task && ST.auto) { const r = ST.task.next(adt); if (r.done) ST.task = null; }
   if (ST.auto && ST.grabbed && (ST.grabT += adt) > 1.2) spray();
   if (ST.grabbed && !ST.auto) ST.grabT += adt;
-  if (ST.auto && (SPI.state === "stalk" || SPI.state === "wait") && SPI.pos.distanceTo(ST.pos) < 0.028) { ST.lookYaw = 0; ST.lookPitch = 0; spray(); }
+  if (ST.auto && (SPI.state === "stalk" || SPI.state === "wait") && SPI.pos.distanceTo(ST.pos) < 0.028) { ST.lookYaw = 0; ST.lookPitch = 0; spray(SPI.pos.clone().sub(eyePos()).normalize()); }
   // her movement
   const T = feetC(), spd = 0.045 * tempK(T) * (ST.grabbed ? 0.15 : 1);
   prevPos.copy(ST.pos);
