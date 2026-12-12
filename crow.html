@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Day as a Crow: Forest Park and Hi-Pointe, St. Louis</title>
+<meta name="claude:search" content="A first-person 3D simulation of a winter day as an American crow around the southwest corner of Forest Park and the Hi-Pointe neighbourhood of St. Louis. You fly, perch, forage on lawns, crack walnuts by dropping them on pavement, scavenge a drive-in parking lot, mob a red-tailed hawk and join the evening roost flight. Works on a flat screen or in VR, with an autopilot guide and field notes.">
+<style>
+:root{--gold:#f2c14e;--ink:#f3efe6;--dim:#b9b2a3;--bg:rgba(14,16,20,.72)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+canvas#c{display:block;width:100%;height:100%;outline:none}
+.panel{position:absolute;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 13px;backdrop-filter:blur(4px)}
+#top{left:12px;top:12px;max-width:min(470px,62vw)}
+#top .clock{font-weight:600;font-size:15px;letter-spacing:.2px}
+#top .part{color:var(--gold);font-weight:600;margin-top:3px}
+#top .obj{margin-top:4px;color:var(--ink)}
+#top .stat{margin-top:6px;color:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums}
+#notes{right:12px;top:174px;width:min(330px,34vw);max-height:calc(100% - 250px);overflow:auto;font-size:13px;color:#e4ded2}
+#notes h3{margin:0 0 6px;font-size:13px;color:var(--gold);letter-spacing:.4px;text-transform:uppercase}
+#notes p{margin:0 0 7px}
+#notes .src{color:var(--dim);font-size:11.5px}
+#map{right:12px;top:12px;padding:5px}
+#map canvas{display:block;border-radius:6px}
+#prompt{left:50%;bottom:22px;transform:translateX(-50%);text-align:center;font-weight:600;min-width:200px;display:none}
+#toast{left:50%;top:18%;transform:translateX(-50%);font-size:17px;font-weight:600;text-align:center;display:none;border-color:rgba(242,193,78,.5)}
+#dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 2px #000;pointer-events:none}
+#help{left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,92vw);display:none;font-size:13.5px}
+#help table{border-collapse:collapse;width:100%}
+#help td{padding:2px 8px 2px 0;vertical-align:top}
+#help td:first-child{color:var(--gold);white-space:nowrap;font-weight:600}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,8,12,.78);z-index:5}
+.card{width:min(760px,94vw);max-height:92vh;overflow:auto;background:#141820;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:22px 26px}
+.card h1{margin:0 0 4px;font-size:24px;letter-spacing:.2px}
+.card h2{margin:0 0 14px;font-size:14px;font-weight:500;color:var(--dim)}
+.card p{margin:0 0 10px;color:#ded8cb}
+.card .small{font-size:12px;color:var(--dim)}
+.card ol{margin:4px 0 12px 20px;padding:0;color:#ded8cb}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 8px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;background:var(--gold);color:#1a1608}
+button.sec{background:#2a303c;color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+#loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--dim)}
+a{color:#9cc3ff}
+.kbd{display:inline-block;padding:0 5px;border:1px solid #555;border-radius:4px;font-size:12px;color:#eee}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="loading">Building St. Louis…</div>
+<div id="dot"></div>
+<div id="top" class="panel"><div class="clock" id="clock"></div><div class="part" id="partT"></div><div class="obj" id="obj"></div><div class="stat" id="stat"></div></div>
+<div id="map" class="panel"><canvas id="mapc" width="220" height="170"></canvas></div>
+<div id="notes" class="panel"></div>
+<div id="prompt" class="panel"></div>
+<div id="toast" class="panel"></div>
+<div id="help" class="panel">
+<table>
+<tr><td>Mouse</td><td>Click the view to capture the mouse (or drag) and look around. In flight you fly where you look.</td></tr>
+<tr><td>W / S</td><td>Flap harder / brake. On the ground: walk. A / D turn (walk sideways on the ground).</td></tr>
+<tr><td>Space</td><td>Take off, or a strong wingbeat in the air. Shift: fly or hop faster.</td></tr>
+<tr><td>E</td><td>Land on the ringed perch (branch, pole, wire, roof), or take off when perched.</td></tr>
+<tr><td>F</td><td>Act: probe the turf, pick up, eat, cache.</td></tr>
+<tr><td>Q</td><td>Drop what you are carrying.</td></tr>
+<tr><td>C</td><td>Caw.</td></tr>
+<tr><td>R</td><td>Hold while perched to let time pass faster.</td></tr>
+<tr><td>G</td><td>Guide: the autopilot flies the part for you (take over any time with G).</td></tr>
+<tr><td>1–6, N</td><td>Jump to a part of the day, or the next part.</td></tr>
+<tr><td>T / V / L</td><td>Third-person view / wide field of view / place labels.</td></tr>
+<tr><td>I / K / M</td><td>Field notes / map / sound.</td></tr>
+<tr><td>P / H</td><td>Pause / this help.</td></tr>
+<tr><td>VR</td><td>Fly where you look. Left stick: flap or brake (walk on the ground). Right stick: snap-turn, climb or dive. Right trigger: act. Left trigger: drop. A: land or take off. B: caw. Right grip: hold to boost, or let time pass when perched. Left grip: guide. X: next part. Y: panel.</td></tr>
+</table>
+<p class="small" style="margin-top:8px">Press H to close.</p>
+</div>
+<div id="intro" class="overlay"><div class="card">
+<h1>A day as an American crow</h1>
+<h2>Forest Park, the Cheshire and Hi-Pointe, St. Louis · Saturday 12 December 2026 · sunrise about 7:08 a.m., sunset about 4:40 p.m. (CST)</h2>
+<p>You are a two-year-old American crow (<i>Corvus brachyrhynchos</i>), black from bill to toes, about 45 cm long with a wingspan near a metre. You still live with your family: your parents and your younger sister, hatched last spring. In winter your family spends the day around the southwest corner of Forest Park, across Skinker from the Tudor front of the Cheshire hotel and the Hi-Pointe Theatre. You spend the night with thousands of other crows in a roost downtown.</p>
+<ol>
+<li><b>6:40 a.m.</b> Fly with the stream of crows leaving the roost, back to your family's sycamore.</li>
+<li><b>8:30 a.m.</b> Breakfast: probe the park lawn for worms and grubs. Your father keeps watch.</li>
+<li><b>10:30 a.m.</b> Crack black walnuts by dropping them on pavement, and cache an acorn.</li>
+<li><b>12:30 p.m.</b> Lunch from the parking lot of the Hi-Pointe Drive-In. Mind the cars.</li>
+<li><b>2:15 p.m.</b> Mob a red-tailed hawk in Kennedy Forest until it leaves.</li>
+<li><b>3:50 p.m.</b> Gather with the flock at Deer Lake, then follow the stream back to the roost at sunset.</li>
+</ol>
+<div class="btns"><button id="go">Begin</button><button id="goGuide" class="sec">Guided tour (autopilot)</button><button id="goVR" class="sec" disabled>Enter VR</button></div>
+<p class="small">Keys: mouse to look, W/S flap or brake, Space take off, E perch, F act, Q drop, C caw, G guide, H all controls. In VR you fly where you look.</p>
+<p class="small"><b>How accurate is this?</b> Crow behaviour follows published sources (see the field notes in each part). The map is an approximate reconstruction built from addresses and descriptions, not survey data: the positions of the Cheshire, the Hi-Pointe Theatre, the Drive-In, Skinker, McCausland, Clayton Road, I-64, Kennedy Forest and Deer Lake are roughly right, but street grids, house rows, trees and building shapes are generic. The weather is typical for the date, not a forecast. Whether these particular Forest Park crows sleep in the downtown roost is this simulation's assumption.</p>
+<p class="small" id="vrnote"></p>
+</div></div>
+<div id="end" class="overlay" style="display:none"><div class="card">
+<h1>Night at the roost</h1>
+<p>About nine kilometres east, the stream pours into the downtown roost, into trees and onto ledges around the federal courthouse and nearby streets. On winter nights cities run several degrees warmer than the countryside, and sleeping among thousands of others makes any one crow less likely to be taken by a great horned owl. Some crows stay restless and noisy late into the night.</p>
+<p>Before first light tomorrow the roost will empty again, and your family will fly west along the highway to the sycamore at the corner of Forest Park.</p>
+<p class="small">St. Louis has more crows again than a few years ago: West Nile virus, which reached the region in the early 2000s, killed a large share of American crows, and the population has taken years to recover.</p>
+<div class="btns"><button id="again">Play the day again</button><button id="endClose" class="sec">Keep flying</button></div>
+</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ====================================================================== utilities
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const DEG = Math.PI / 180;
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(1212);
+const V3 = THREE.Vector3;
+const tmpV = new V3(), tmpV2 = new V3(), tmpQ = new THREE.Quaternion(), tmpM = new THREE.Matrix4(), tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), tmpS = new V3();
+function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+const QS = new URLSearchParams(location.search);
+
+// ====================================================================== world layout (metres; x east, z south, y up)
+// Origin: the Clayton / Skinker / McCausland intersection at the southwest corner of Forest Park.
+const X0 = -950, X1 = 1250, Z0 = -1050, Z1 = 650, WW = X1 - X0, WD = Z1 - Z0;
+const HWY = [[-950, 265], [-300, 205], [0, 185], [250, 120], [500, 30], [800, -15], [1250, -45]];
+const HW = 24, CUT = 6.5;
+const ROADS = [
+  { n: 'Skinker Blvd', p: [[0, 0], [0, -1050]], w: 16, side: 1 },
+  { n: 'McCausland Ave', p: [[0, 0], [0, 650]], w: 13, side: 1 },
+  { n: 'Clayton Rd', p: [[0, 0], [-950, 80]], w: 14, side: 1 },
+  { n: 'Clayton Ave', p: [[0, 0], [280, 6], [380, 200], [1250, 250]], w: 12, side: 1 },
+  { n: 'park drive', p: [[22, -22], [140, -95], [140, -1050]], w: 8, park: 1 },
+  { n: '', p: [[-8, -210], [-650, -216]], w: 9, side: 1 },
+  { n: '', p: [[-8, -425], [-650, -433]], w: 9, side: 1 },
+];
+for (const z of [300, 420, 540]) ROADS.push({ n: '', p: [[-950, z], [1250, z]], w: 9, side: 1, grid: 1 });
+for (let x = -880; x <= 1200; x += 110) if (Math.abs(x) > 30) ROADS.push({ n: '', p: [[x, 650], [x, 230]], w: 8, side: 1, grid: 1, ns: 1 });
+const LOTS = [
+  { x0: -235, x1: -175, z0: 25, z1: 100 },   // Cheshire lot (west)
+  { x0: -170, x1: -95, z0: 78, z1: 122 },    // Cheshire lot (back)
+  { x0: 14, x1: 74, z0: 84, z1: 142 },       // Hi-Pointe Drive-In lot
+  { x0: 52, x1: 78, z0: 18, z1: 64 },        // theatre lot
+  { x0: 150, x1: 190, z0: -40, z1: -18 },    // park lot by the forest
+];
+const LAKE = { x: 430, z: -120, rx: 66, rz: 36 };
+const FAMILY_TREE = { x: 58, z: -50 };
+const WALNUT_TREES = [[162, -142], [176, -190], [160, -236]];
+const PINOAK = [86, -172];
+const HAWK_SNAG = { x: 285, z: -360 };
+const SPOTS_LAWN = { x0: 28, x1: 128, z0: -330, z1: -70 };
+
+function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az; const L2 = dx * dx + dz * dz; let t = L2 ? ((px - ax) * dx + (pz - az) * dz) / L2 : 0; t = clamp(t, 0, 1); const qx = ax + dx * t, qz = az + dz * t; return [Math.hypot(px - qx, pz - qz), t, qx, qz]; }
+function polyDist(px, pz, P) { let best = [1e9, 0, 0, 0, 0], acc = 0; for (let i = 0; i < P.length - 1; i++) { const r = segDist(px, pz, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (r[0] < best[0]) best = [r[0], acc + r[1] * L, r[2], r[3], i]; acc += L; } return best; }
+function polyLen(P) { let s = 0; for (let i = 0; i < P.length - 1; i++) s += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); return s; }
+function polyAt(P, s) { for (let i = 0; i < P.length - 1; i++) { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], L = Math.hypot(dx, dz); if (s <= L || i === P.length - 2) { const t = clamp(s / L, 0, 1); return [P[i][0] + dx * t, P[i][1] + dz * t, dx / L, dz / L]; } s -= L; } }
+function hwyZ(x) { for (let i = 0; i < HWY.length - 1; i++) { if (x <= HWY[i + 1][0]) { const t = (x - HWY[i][0]) / (HWY[i + 1][0] - HWY[i][0]); return lerp(HWY[i][1], HWY[i + 1][1], clamp(t, 0, 1)); } } return HWY[HWY.length - 1][1]; }
+function hwyD(x, z) { return polyDist(x, z, HWY)[0]; }
+
+function noise2(x, z) { return Math.sin(x * 0.031 + 1.3) * Math.cos(z * 0.027 - 0.4) * 0.5 + Math.sin(x * 0.083 - z * 0.061) * 0.3 + Math.sin(x * 0.17 + z * 0.13 + 2) * 0.2; }
+function inPark(x, z) { if (x < 12) return false; if (x < 280) return z < -12; return z < hwyZ(x) - 32; }
+function inForest(x, z) { if (!inPark(x, z)) return false; const w = noise2(x, z) * 30; return x > 150 + w && x < 770 + w && z > -770 + w && z < -262 + w * 0.6; }
+function inSavanna(x, z) { return inPark(x, z) && !inForest(x, z) && x > 290 && x < 650 && z > -262 && z < hwyZ(x) - 34; }
+function lakeE(x, z) { return ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2; }
+function inLot(x, z) { for (const l of LOTS) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) return true; return false; }
+function roadInfo(x, z) { let best = null; for (const r of ROADS) { const d = polyDist(x, z, r.p); if (d[0] < r.w / 2 && (!best || d[0] < best.d)) best = { r, d: d[0], s: d[1], seg: d[4] }; } return best; }
+function nearRoad(x, z, m) { for (const r of ROADS) if (polyDist(x, z, r.p)[0] < r.w / 2 + m) return true; return hwyD(x, z) < HW + 8 + m; }
+
+function hBase(x, z) { return 3.4 * Math.exp(-((x + 70) ** 2 + (z - 60) ** 2) / (280 * 280)) + 1.5 * Math.sin(x * 0.0042 + 0.7) * Math.cos(z * 0.0037 - 0.4) + 0.6 * Math.sin(x * 0.011 + z * 0.008); }
+const WL = hBase(LAKE.x, LAKE.z) - 0.7;
+function hAt(x, z) {
+  let h = hBase(x, z);
+  const d = hwyD(x, z);
+  if (d < HW + 4) h -= CUT * (d < HW ? 1 : 1 - (d - HW) / 4);
+  const e = lakeE(x, z); if (e < 1.35) h = Math.min(h, lerp(WL - 1.6, h, smooth(0.55, 1.35, e)));
+  if (e < 1.0) h = Math.min(h, WL - 0.25 - 1.3 * (1 - e));
+  return h;
+}
+
+// ====================================================================== renderer, scene
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!QS.get('capture') });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.xr.enabled = true;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x9fb0c4, 150, 2300);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.04, 9000);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const hemi = new THREE.HemisphereLight(0xc8d6ea, 0x6b5f4a, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 900 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+
+// ---------------------------------------------------------------- sky dome
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: { uSun: { value: new V3(0, 1, 0) }, uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uT: { value: 0 }, uCloud: { value: new THREE.Color() } },
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform vec3 uSun,uZen,uHor,uGlow,uCloud; uniform float uT; varying vec3 vDir;
+  float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+  float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+  float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*vn(p); p*=2.07; a*=.5; } return s; }
+  void main(){ vec3 d=normalize(vDir); float h=max(d.y,0.);
+    vec3 col = mix(uHor, uZen, pow(h, .5));
+    if(d.y<0.) col = uHor*mix(1.,.55,clamp(-d.y*5.,0.,1.));
+    float sd = max(dot(d,uSun),0.);
+    col += uGlow*(pow(sd,6.)*.45 + pow(sd,48.)*.7);
+    col += vec3(1.,.93,.8)*smoothstep(.99985,.99995,sd)*4.*step(-0.02,uSun.y);
+    if(d.y>0.){ vec2 p = d.xz/(d.y+.12)*1.4 + vec2(uT*.004,uT*.0015);
+      float c = smoothstep(.52,.78,fbm(p*1.3)); c *= smoothstep(0.,.18,d.y);
+      vec3 cc = uCloud + uGlow*pow(sd,4.)*.5;
+      col = mix(col, cc, c*.75); }
+    gl_FragColor = vec4(col,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`,
+  side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), skyMat);
+sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+
+// ====================================================================== textures
+function canvasTex(w, h, draw, opts = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = opts.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+// tileable detail noise
+const detailTex = canvasTex(256, 256, (g, w, h) => {
+  const id = g.createImageData(w, h); const r = rng(7); const terms = [];
+  for (let k = 0; k < 90; k++) terms.push([1 + Math.floor(r() * 40), Math.floor(r() * 40), r() * 6.28, (r() < .5 ? -1 : 1), 1 / (1 + k * .06)]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0; for (const t of terms) s += Math.sin(2 * Math.PI * (t[0] * x + t[3] * t[1] * y) / 256 + t[2]) * t[4];
+    const v = clamp(128 + s * 11 + (r() - .5) * 50, 0, 255); const i = (y * w + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+}, { linear: true });
+
+function brickTex(base, win, floors, cols, opts = {}) {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const r = rng(base.length * 31 + floors);
+    for (let y = 0; y < h; y += 4) for (let x = (y / 4) % 2 ? 0 : 6; x < w; x += 12) { g.fillStyle = `rgba(${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 200},0,${r() * .07})`; g.fillRect(x, y, 11, 3); }
+    g.fillStyle = 'rgba(0,0,0,.08)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+    const fh = h / floors, cw = w / cols;
+    for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
+      if (opts.door && f === floors - 1 && c === Math.floor(cols / 2)) { g.fillStyle = '#3a2a20'; g.fillRect(c * cw + cw * .3, f * fh + fh * .25, cw * .4, fh * .75); continue; }
+      const x = c * cw + cw * .25, y = f * fh + fh * .22, ww = cw * .5, hh = fh * .55;
+      g.fillStyle = opts.trim || '#d9d2c2'; g.fillRect(x - 3, y - 3, ww + 6, hh + 6);
+      g.fillStyle = r() < .25 ? '#6d6a55' : win; g.fillRect(x, y, ww, hh);
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, y, ww * .45, hh);
+      g.fillStyle = opts.trim || '#d9d2c2'; g.fillRect(x + ww / 2 - 1, y, 2, hh);
+    }
+  });
+}
+const T = {
+  apt: brickTex('#7b4a36', '#2c343c', 3, 4),
+  apt2: brickTex('#8a6a4e', '#28313a', 3, 4),
+  house: brickTex('#b8a898', '#2b3238', 2, 3, { door: 1 }),
+  shop: brickTex('#8c7a62', '#33414a', 1, 3),
+  theatre: brickTex('#8d5638', '#2a2a2a', 2, 2, { trim: '#cdb48a' }),
+  tudor: canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#e7dcc1'; g.fillRect(0, 0, w, h);
+    const r = rng(5); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(120,100,70,${r() * .06})`; g.fillRect(r() * w, r() * h, 3, 3); }
+    g.fillStyle = '#3b2a1e';
+    for (let x = 0; x <= w; x += 32) g.fillRect(x - 3, 0, 6, h);
+    for (const y of [0, 84, 170, 250]) g.fillRect(0, y - 4, w, 8);
+    g.strokeStyle = '#3b2a1e'; g.lineWidth = 5;
+    for (let x = 0; x < w; x += 64) for (const y of [0, 84, 170]) { g.beginPath(); g.moveTo(x, y + 84); g.lineTo(x + 32, y); g.moveTo(x + 64, y + 84); g.lineTo(x + 32, y); g.stroke(); }
+    for (let x = 4; x < w; x += 64) for (const y of [20, 106, 190]) {
+      g.fillStyle = '#3b2a1e'; g.fillRect(x + 6, y - 3, 46, 50);
+      g.fillStyle = '#3d4650'; g.fillRect(x + 9, y, 40, 44);
+      g.strokeStyle = 'rgba(200,190,160,.5)'; g.lineWidth = 1;
+      for (let k = -44; k < 44; k += 7) { g.beginPath(); g.moveTo(x + 9 + k, y); g.lineTo(x + 9 + k + 44, y + 44); g.moveTo(x + 9 + k + 44, y); g.lineTo(x + 9 + k, y + 44); g.stroke(); }
+    }
+  }),
+  roof: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6a6460'; g.fillRect(0, 0, w, h); const r = rng(3); for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 0 : 8; x < w; x += 16) { const v = 95 + r() * 40; g.fillStyle = `rgb(${v},${v * .94},${v * .9})`; g.fillRect(x, y, 15, 7); } }),
+  container: canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 6) { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 3, 0, 1, h); } }),
+};
+T.apt.repeat.set(1, 1);
+// tree crown "twig haze" textures (alpha-tested)
+function twigTex(col, leaves) {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); const r = rng(leaves ? 9 : 4);
+    g.strokeStyle = col; g.lineCap = 'round';
+    function tw(x, y, a, l, d) { if (d > 4 || l < 3) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l; g.lineWidth = Math.max(1, 3 - d * .6); g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); for (let k = 0; k < 2; k++) tw(x2, y2, a + (r() - .5) * 1.4, l * .72, d + 1); }
+    for (let i = 0; i < 70; i++) { const x = r() * w, y = r() * h; for (const dx of [0, -w, w]) for (const dy of [0, -h, h]) tw(x + dx, y + dy, r() * 6.28, 12 + r() * 12, 0); }
+    if (leaves) { for (let i = 0; i < 900; i++) { g.fillStyle = `rgb(${120 + r() * 50},${70 + r() * 30},${35 + r() * 15})`; g.beginPath(); g.ellipse(r() * w, r() * h, 3 + r() * 3, 2, r() * 3, 0, 7); g.fill(); } }
+  });
+}
+const twigGray = twigTex('#5d564e'), twigLeaf = twigTex('#5d4a3a', true);
+
+// ====================================================================== ground
+const CW = 2048, CH = Math.round(2048 * WD / WW), PXM = CW / WW;
+const groundCanvas = document.createElement('canvas'); groundCanvas.width = CW; groundCanvas.height = CH;
+function paintGround() {
+  const g = groundCanvas.getContext('2d');
+  const X = x => (x - X0) * PXM, Z = z => (z - Z0) * PXM;
+  const r = rng(11);
+  // pixelwise land cover
+  const id = g.createImageData(CW, CH);
+  for (let py = 0; py < CH; py++) for (let px = 0; px < CW; px++) {
+    const x = X0 + (px + .5) / PXM, z = Z0 + (py + .5) / PXM;
+    let c;
+    const n = noise2(x * 3, z * 3) * .5 + (r() - .5) * .25;
+    if (inForest(x, z)) c = [96 + n * 30, 76 + n * 22, 52 + n * 14];
+    else if (inSavanna(x, z)) c = [158 + n * 26, 138 + n * 22, 92 + n * 14];
+    else if (inPark(x, z)) c = [118 + n * 22, 132 + n * 22, 82 + n * 14];
+    else c = [134 + n * 24, 132 + n * 22, 90 + n * 14];
+    const e = lakeE(x, z); if (e < 1.12) c = [82, 74, 58];
+    const i = (py * CW + px) * 4; id.data[i] = c[0]; id.data[i + 1] = c[1]; id.data[i + 2] = c[2]; id.data[i + 3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+  // house yards: paths and darker shrubs added later with houses
+  // lots
+  for (const l of LOTS) { g.fillStyle = '#47484c'; g.fillRect(X(l.x0), Z(l.z0), (l.x1 - l.x0) * PXM, (l.z1 - l.z0) * PXM); g.strokeStyle = 'rgba(230,230,225,.7)'; g.lineWidth = 1; for (let x = l.x0 + 3; x < l.x1 - 2; x += 2.8) { g.beginPath(); g.moveTo(X(x), Z(l.z0 + 1)); g.lineTo(X(x), Z(l.z0 + 6)); g.moveTo(X(x), Z(l.z1 - 6)); g.lineTo(X(x), Z(l.z1 - 1)); g.stroke(); } }
+  const stroke = (p, w, col, dash) => { g.strokeStyle = col; g.lineWidth = w * PXM; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dash ? dash.map(d => d * PXM) : []); g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.stroke(); g.setLineDash([]); };
+  for (const rd of ROADS) if (!rd.park) stroke(rd.p, rd.w + 6, '#b0aa9e');
+  for (const rd of ROADS) stroke(rd.p, rd.w, rd.park ? '#56565a' : '#3e3f43');
+  for (const rd of ROADS) if (rd.w >= 12) { stroke(rd.p, .35, '#d9b13a'); }
+  for (const rd of ROADS) if (rd.w >= 12) { const off = rd.w / 4; for (const s of [-1, 1]) { const q = rd.p.map((p, i) => { const a = rd.p[Math.max(0, i - 1)], b = rd.p[Math.min(rd.p.length - 1, i + 1)]; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return [p[0] - dz / L * off * s, p[1] + dx / L * off * s]; }); stroke(q, .2, 'rgba(235,235,230,.8)', [3, 6]); } }
+  // highway trench
+  stroke(HWY, HW * 2 + 2, '#8e8b84');
+  stroke(HWY, 31, '#47484b');
+  stroke(HWY, .8, '#c9c6bd');
+  for (const o of [-15.5, 15.5, -1.4, 1.4]) { const q = HWY.map((p, i) => { const a = HWY[Math.max(0, i - 1)], b = HWY[Math.min(HWY.length - 1, i + 1)]; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return [p[0] - dz / L * o, p[1] + dx / L * o]; }); stroke(q, .25, Math.abs(o) < 2 ? '#d6b13c' : '#e6e6e0'); }
+  for (const o of [-11.4, -7.7, -4, 4, 7.7, 11.4]) { const q = HWY.map((p, i) => { const a = HWY[Math.max(0, i - 1)], b = HWY[Math.min(HWY.length - 1, i + 1)]; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return [p[0] - dz / L * o, p[1] + dx / L * o]; }); stroke(q, .2, 'rgba(235,235,230,.75)', [3, 9]); }
+  // paths in the park (jogging trail)
+  stroke([[22, -14], [300, -14], [420, -40]], 2.2, '#a29a88');
+  stroke([[18, -30], [18, -1050]], 2.2, '#a29a88');
+}
+paintGround();
+const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = 8;
+const groundU = { uDetail: { value: detailTex }, uFrost: { value: 0 } };
+const groundMat = new THREE.MeshLambertMaterial({ map: groundTex });
+groundMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, groundU);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform sampler2D uDetail; uniform float uFrost;')
+    .replace('#include <map_fragment>', `#include <map_fragment>
+     float dn = texture2D(uDetail, vWp.xz*.31).r*.5 + texture2D(uDetail, vWp.xz*.041).r*.3 + texture2D(uDetail, vWp.xz*2.1).r*.2;
+     float grass = smoothstep(.01,.06, diffuseColor.g - diffuseColor.b);
+     diffuseColor.rgb *= mix(.86,.7,grass) + mix(.28,.6,grass)*dn;
+     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80,.84,.88), uFrost*grass*smoothstep(.38,.62,dn));`);
+};
+const GN = [440, 340];
+const groundGeo = new THREE.PlaneGeometry(WW, WD, GN[0], GN[1]); groundGeo.rotateX(-Math.PI / 2); groundGeo.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
+{ const p = groundGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hAt(p.getX(i), p.getZ(i))); groundGeo.computeVertexNormals(); }
+const ground = new THREE.Mesh(groundGeo, groundMat); ground.receiveShadow = true; scene.add(ground);
+// skirt so the world edge isn't a cliff into the void
+{ const skm = new THREE.MeshLambertMaterial({ color: 0x7c7a5c }); const E = 15000;
+  for (const [x0, x1, z0, z1] of [[X0 - E, X1 + E, Z0 - E, Z0 + 2], [X0 - E, X1 + E, Z1 - 2, Z1 + E], [X0 - E, X0 + 2, Z0, Z1], [X1 - 2, X1 + E, Z0, Z1]]) { const sk = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), skm); sk.rotation.x = -Math.PI / 2; sk.position.set((x0 + x1) / 2, -.6, (z0 + z1) / 2); scene.add(sk); } }
+// lake
+const lakeGeo = new THREE.CircleGeometry(1, 48); lakeGeo.rotateX(-Math.PI / 2);
+const lake = new THREE.Mesh(lakeGeo, new THREE.MeshStandardMaterial({ color: 0x2c3a42, roughness: .08, metalness: .1, transparent: true, opacity: .93 }));
+lake.scale.set(LAKE.rx * 1.06, 1, LAKE.rz * 1.06); lake.position.set(LAKE.x, WL, LAKE.z); scene.add(lake);
+
+// ====================================================================== colliders (boxes with optional roofs) + spatial hash
+const COLL = [], CH_CELL = 40, collHash = new Map();
+function hkey(ix, iz) { return ix * 100003 + iz; }
+function addColl(c) {
+  c.c = Math.cos(c.rot || 0); c.s = Math.sin(c.rot || 0);
+  const rr = Math.hypot(c.hx, c.hz);
+  for (let ix = Math.floor((c.cx - rr) / CH_CELL); ix <= Math.floor((c.cx + rr) / CH_CELL); ix++) for (let iz = Math.floor((c.cz - rr) / CH_CELL); iz <= Math.floor((c.cz + rr) / CH_CELL); iz++) { const k = hkey(ix, iz); if (!collHash.has(k)) collHash.set(k, []); collHash.get(k).push(c); }
+  COLL.push(c); return c;
+}
+function toLocal(c, x, z) { const dx = x - c.cx, dz = z - c.cz; return [dx * c.c - dz * c.s, dx * c.s + dz * c.c]; }
+function roofY(c, lx, lz) {
+  if (!c.rh) return c.y1;
+  if (c.rt === 'gable') return c.y1 + c.rh * (1 - Math.abs(lz) / c.hz);
+  if (c.rt === 'gablez') return c.y1 + c.rh * (1 - Math.abs(lx) / c.hx);
+  return c.y1 + c.rh * (1 - Math.max(Math.abs(lx) / c.hx, Math.abs(lz) / c.hz));
+}
+function collAt(x, z) { return collHash.get(hkey(Math.floor(x / CH_CELL), Math.floor(z / CH_CELL))) || []; }
+function groundAt(x, z, out) {
+  let h = hAt(x, z), hit = null;
+  for (const c of collAt(x, z)) { const [lx, lz] = toLocal(c, x, z); if (Math.abs(lx) < c.hx && Math.abs(lz) < c.hz) { const y = roofY(c, lx, lz); if (y > h) { h = y; hit = c; } } }
+  if (out) out.c = hit;
+  return h;
+}
+function surfaceAt(x, z) {
+  const o = {}; const h = groundAt(x, z, o);
+  if (o.c) return o.c.bridge ? 'pave' : 'roof';
+  if (lakeE(x, z) < 1) return 'water';
+  if (inLot(x, z) || roadInfo(x, z) || hwyD(x, z) < HW) return 'pave';
+  if (inForest(x, z)) return 'litter';
+  return 'grass';
+}
+// push a point out of building walls (for flying/walking)
+function pushOut(p, rad) {
+  let hit = false;
+  for (const c of collAt(p.x, p.z)) {
+    const [lx, lz] = toLocal(c, p.x, p.z);
+    const ex = c.hx + rad, ez = c.hz + rad;
+    if (Math.abs(lx) < ex && Math.abs(lz) < ez && p.y < roofY(c, clamp(lx, -c.hx, c.hx), clamp(lz, -c.hz, c.hz)) - 0.15 && p.y > c.y0 - 0.5) {
+      const px = ex - Math.abs(lx), pz = ez - Math.abs(lz);
+      let nlx = lx, nlz = lz;
+      if (px < pz) nlx = Math.sign(lx || 1) * ex; else nlz = Math.sign(lz || 1) * ez;
+      p.x = c.cx + nlx * c.c + nlz * c.s; p.z = c.cz - nlx * c.s + nlz * c.c; hit = true;
+    }
+  }
+  return hit;
+}
+
+// ====================================================================== static perches (poles, roofs, signs) + wires
+const PERCH = [], perchHash = new Map(), WIRES = [];
+function addPerch(x, y, z, kind) { const p = { p: new V3(x, y, z), kind }; PERCH.push(p); const k = hkey(Math.floor(x / CH_CELL), Math.floor(z / CH_CELL)); if (!perchHash.has(k)) perchHash.set(k, []); perchHash.get(k).push(p); return p; }
+
+// ====================================================================== buildings
+const buildMats = {};
+function wallMat(key, tex, color) { if (!buildMats[key]) buildMats[key] = new THREE.MeshLambertMaterial({ map: tex, color: color || 0xffffff }); return buildMats[key]; }
+const roofFlat = new THREE.MeshLambertMaterial({ color: 0x5a5856 });
+function boxUV(geo, w, h, d, uw, uh) {
+  const uv = geo.attributes.uv;
+  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; if (f === 2 || f === 3) { uv.setXY(i, 0.01, 0.01); continue; } uv.setXY(i, uv.getX(i) * faces[f][0] / uw, uv.getY(i) * faces[f][1] / uh); }
+}
+const MERGE = {};
+function building(cx, cz, w, d, hgt, rot, tex, opts = {}) {
+  const y0 = (opts.base ?? Math.min(hAt(cx - w / 2, cz - d / 2), hAt(cx + w / 2, cz + d / 2), hAt(cx, cz))) - 0.3;
+  const geo = new THREE.BoxGeometry(w, hgt, d); boxUV(geo, w, hgt, d, opts.uw || 10, opts.uh || hgt);
+  const m = new THREE.Mesh(geo, [tex, tex, roofFlat, roofFlat, tex, tex]);
+  m.position.set(cx, y0 + hgt / 2, cz); m.rotation.y = rot || 0; m.castShadow = m.receiveShadow = true;
+  if (opts.merge) { m.updateMatrix(); const g = geo.toNonIndexed(); const col = new Float32Array(g.attributes.position.count * 3).fill(1); for (let i = 12; i < 24; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = .42; g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.clearGroups(); g.applyMatrix4(m.matrix); (MERGE[tex.uuid] ||= { tex, geos: [] }).geos.push(g); }
+  else scene.add(m);
+  const c = addColl({ cx, cz, hx: w / 2, hz: d / 2, rot: rot || 0, y0, y1: y0 + hgt, rh: 0 });
+  if (opts.parapetPerch) for (const [a, b] of [[-.4, -.5], [.4, -.5], [-.5, 0], [.5, .3], [0, .5]]) { const lx = a * w, lz = b * d; addPerch(cx + lx * Math.cos(rot || 0) + lz * Math.sin(rot || 0), y0 + hgt + .02, cz - lx * Math.sin(rot || 0) + lz * Math.cos(rot || 0), 'roof'); }
+  return { m, c, y0 };
+}
+function gableRoof(cx, cz, w, d, ybase, rh, rot, mat) {
+  const sh = new THREE.Shape(); sh.moveTo(-d / 2 - .4, 0); sh.lineTo(d / 2 + .4, 0); sh.lineTo(0, rh); sh.lineTo(-d / 2 - .4, 0);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: w + .8, bevelEnabled: false }); geo.translate(0, 0, -(w + .8) / 2); geo.rotateY(Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat); m.position.set(cx, ybase, cz); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+const tudorMat = new THREE.MeshLambertMaterial({ map: T.tudor });
+const slateMat = new THREE.MeshLambertMaterial({ map: T.roof, color: 0x8a8078 });
+
+// --- The Cheshire (Tudor-style hotel, 6300 Clayton Rd)
+const CHESHIRE = { x: -150, z: 52 };
+{
+  const rot = -5 * DEG;
+  const main = building(-150, 50, 70, 17, 11, rot, tudorMat, { uw: 16, uh: 11 });
+  gableRoof(-150, 50, 70, 17, main.y0 + 11, 7, rot, slateMat);
+  main.c.rh = 7; main.c.rt = 'gable';
+  for (const gx of [-26, -2, 20]) { // front cross gables facing Clayton Rd (north)
+    const lx = gx, lz = -9.5; const x = -150 + lx * Math.cos(rot) + lz * Math.sin(rot), z = 50 - lx * Math.sin(rot) + lz * Math.cos(rot);
+    const b = building(x, z - 1, 9, 5, 12.5, rot, tudorMat, { uw: 9, uh: 12.5, base: main.y0 });
+    const rm = gableRoof(x, z - 1, 5.6, 9.6, main.y0 + 12.5, 5, rot + Math.PI / 2, slateMat); b.c.rh = 5;
+  }
+  const wing = building(-112, 78, 16, 34, 10, rot, tudorMat, { uw: 16, uh: 10 });
+  gableRoof(-112, 78, 34, 16, wing.y0 + 10, 6, rot + Math.PI / 2, slateMat); wing.c.rh = 6; wing.c.rt = 'gablez';
+  // gable roof ridge perches (crows love ridges)
+  for (let k = -30; k <= 30; k += 12) addPerch(-150 + k * Math.cos(rot), main.y0 + 11 + 7 + .02, 50 + k * Math.sin(rot), 'ridge');
+  // chimneys
+  for (const k of [-33, 33]) { const ch = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4, 1.6), wallMat('chim', T.house)); ch.position.set(-150 + k, main.y0 + 15, 50); ch.castShadow = true; scene.add(ch); addPerch(-150 + k, main.y0 + 17.02, 50, 'chimney'); }
+  // flagpole with a Union flag over the entrance
+  const fx = -152, fz = 38.5, fy = hAt(fx, fz);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 12, 6), new THREE.MeshLambertMaterial({ color: 0xdddddd })); pole.position.set(fx, fy + 6, fz); scene.add(pole);
+  addPerch(fx, fy + 12.05, fz, 'flagpole');
+  const flagTex = canvasTex(120, 60, (g, w, h) => {
+    g.fillStyle = '#012169'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fff'; g.lineWidth = 12; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+    g.strokeStyle = '#C8102E'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+    g.fillStyle = '#fff'; g.fillRect(w / 2 - 10, 0, 20, h); g.fillRect(0, h / 2 - 10, w, 20);
+    g.fillStyle = '#C8102E'; g.fillRect(w / 2 - 6, 0, 12, h); g.fillRect(0, h / 2 - 6, w, 12);
+  });
+  const flagGeo = new THREE.PlaneGeometry(2.4, 1.2, 12, 4); flagGeo.translate(1.2, 0, 0);
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide })); flag.position.set(fx, fy + 11.2, fz); scene.add(flag);
+  CHESHIRE.flag = flag; CHESHIRE.flagBase = flagGeo.attributes.position.array.slice();
+  // covered pool and terrace behind
+  const pool = new THREE.Mesh(new THREE.BoxGeometry(22, .3, 10), new THREE.MeshLambertMaterial({ color: 0x31546e })); pool.position.set(-150, hAt(-150, 74) + .1, 72); pool.rotation.y = rot; scene.add(pool);
+}
+// --- Hi-Pointe Theatre (1005 McCausland, 1922)
+const THEATRE = { x: 33, z: 40 };
+{
+  const b = building(33, 40, 24, 44, 10, 0, wallMat('theatre', T.theatre), { uw: 12, uh: 10, parapetPerch: 1 });
+  const signTex = canvasTex(64, 320, (g, w, h) => {
+    g.fillStyle = '#1d2a3a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f0c75a'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#ffd77a'; g.font = 'bold 34px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    'HI-POINTE'.split('').forEach((ch, i) => g.fillText(ch, w / 2, 26 + i * 33.5));
+  });
+  const sm = new THREE.MeshBasicMaterial({ map: signTex });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.6, 8, .5), [new THREE.MeshLambertMaterial({ color: 0x1d2a3a }), new THREE.MeshLambertMaterial({ color: 0x1d2a3a }), new THREE.MeshLambertMaterial({ color: 0xf0c75a }), new THREE.MeshLambertMaterial({ color: 0x1d2a3a }), sm, sm]);
+  sign.position.set(20.2, b.y0 + 9.5, 34); scene.add(sign);
+  addPerch(20.2, b.y0 + 13.52, 34, 'sign');
+  const marq = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 12), new THREE.MeshLambertMaterial({ color: 0xf4e6c0, emissive: 0x5a4a20 })); marq.position.set(19.8, b.y0 + 4.2, 34); scene.add(marq);
+  THEATRE.y = b.y0 + 13.52;
+}
+// --- Hi-Pointe Drive-In (shipping containers on the old Del Taco site, 1033 McCausland)
+const DRIVEIN = { x: 40, z: 112, cars: [] };
+{
+  const cols = [0xc8392f, 0xf0c33c, 0x2e8b8b, 0xeeeeea, 0x2d4a7a];
+  const conts = [[34, 106, 0, 0], [34, 108.5, 0, 1], [34, 111, 0, 0], [42, 117, Math.PI / 2, 0], [30.5, 108.5, Math.PI / 2, 1]];
+  conts.forEach(([x, z, rot, lvl], i) => {
+    const y0 = hAt(40, 112) - .1 + lvl * 2.6;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(12.2, 2.6, 2.44), new THREE.MeshLambertMaterial({ map: T.container, color: cols[i % cols.length] }));
+    m.position.set(x, y0 + 1.3, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true; scene.add(m);
+    addColl({ cx: x, cz: z, hx: rot ? 1.22 : 6.1, hz: rot ? 6.1 : 1.22, rot: 0, y0, y1: y0 + 2.6, rh: 0 });
+    if (lvl) for (const k of [-4, 0, 4]) addPerch(x + (rot ? 0 : k), y0 + 2.62, z + (rot ? k : 0), 'container');
+  });
+  // patio tables and a trash bin
+  for (const [x, z] of [[46, 104], [49, 104], [46, 100], [49, 100]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .06, 10), new THREE.MeshLambertMaterial({ color: 0x9a9a9a })); t.position.set(x, hAt(x, z) + .75, z); scene.add(t); const l = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .75, 5), t.material); l.position.set(x, hAt(x, z) + .37, z); scene.add(l); addPerch(x + .4, hAt(x, z) + .79, z, 'table'); }
+  const bin = new THREE.Mesh(new THREE.CylinderGeometry(.35, .3, 1, 10), new THREE.MeshLambertMaterial({ color: 0x2d4030 })); bin.position.set(52, hAt(52, 102) + .5, 102); scene.add(bin); addPerch(52, hAt(52, 102) + 1.02, 102, 'bin');
+  DRIVEIN.bin = new V3(52, hAt(52, 102), 102);
+}
+// --- landmark sign at the corner (plain oval, no lettering)
+{
+  const x = 13, z = 12, y = hAt(x, z);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, 16, 8), new THREE.MeshLambertMaterial({ color: 0x6d6d70 })); pole.position.set(x, y + 8, z); scene.add(pole);
+  const ov = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, .5, 32), [new THREE.MeshLambertMaterial({ color: 0x8b2b2b }), new THREE.MeshLambertMaterial({ color: 0xf1efe8 }), new THREE.MeshLambertMaterial({ color: 0xf1efe8 })]);
+  ov.scale.set(1.35, 1, 1); ov.rotation.set(Math.PI / 2, 0, 0); ov.rotation.order = 'YXZ'; ov.rotation.y = Math.PI / 4; ov.position.set(x, y + 18, z); scene.add(ov);
+  addPerch(x, y + 21.05, z, 'sign');
+}
+// --- Wydown-Skinker apartments, Clayton Rd shops
+{
+  const r = rng(21);
+  for (const z of [-300, -520]) building(-42, z, 22, 40, 44, 0, wallMat('apt2', T.apt2), { uw: 8, uh: 3.2 * 3, parapetPerch: 1 });
+  for (let z = -60; z > -1000; z -= 46) { if (Math.abs(z + 300) < 34 || Math.abs(z + 520) < 34 || Math.abs(z + 210) < 12 || Math.abs(z + 425) < 12) continue; building(-36 - r() * 4, z, 22, 30, 10 + Math.floor(r() * 2) * 3.3, 0, wallMat(r() < .5 ? 'apt' : 'apt2', r() < .5 ? T.apt : T.apt2), { uw: 8, uh: 9.9, parapetPerch: r() < .4, merge: 1 }); }
+  for (let x = -90; x > -640; x -= 42) for (let z = -60; z > -1000; z -= 52) {
+    if (Math.abs(z + 213) < 18 || Math.abs(z + 429) < 18) continue;
+    if (z > -40 + x * 0.04 - 10) continue;
+    building(x + (r() - .5) * 6, z + (r() - .5) * 6, 26, 20, 9.9 + (r() < .3 ? 3.3 : 0), (r() - .5) * .04, wallMat(r() < .5 ? 'apt' : 'apt2', r() < .5 ? T.apt : T.apt2), { uw: 8, uh: 9.9, merge: 1 });
+  }
+  for (let x = -22; x > -120; x -= 20) building(x, -24 + x * 0.084, 18, 12, 4.5, 5 * DEG, wallMat('shop', T.shop), { uw: 6, uh: 4.5, parapetPerch: 1, merge: 1 });
+  for (const k in MERGE) { const mm = MERGE[k]; const m = new THREE.Mesh(mergeGeometries(mm.geos), new THREE.MeshLambertMaterial({ map: mm.tex.map, vertexColors: true })); m.castShadow = m.receiveShadow = true; scene.add(m); }
+}
+// --- houses (instanced): Hi-Pointe, Dogtown edge, Richmond Heights
+const HOUSES = [];
+{
+  const r = rng(31);
+  const ok = (x, z, hw, hd) => !nearRoad(x, z, Math.max(hw, hd) * .9) && !inPark(x, z) && x > X0 + 10 && x < X1 - 10 && z < Z1 - 10 && hwyD(x, z) > HW + 14 && !collAt(x, z).some(c => { const [lx, lz] = toLocal(c, x, z); return Math.abs(lx) < c.hx + hw + 2 && Math.abs(lz) < c.hz + hd + 2; }) && !inLot(x, z) && !HOUSES.some(h => Math.abs(h.x - x) < 11 && Math.abs(h.z - z) < 14);
+  const add = (x, z, front) => { const w = 8 + r() * 3, d = 11 + r() * 4; if (!ok(x, z, w / 2, d / 2)) return; HOUSES.push({ x, z, w, d, h: 5.4 + r() * 1.8, rh: 2.4 + r() * 1.4, col: r(), front }); };
+  for (const zs of [300, 420, 540]) for (const s of [-1, 1]) for (let x = -930; x < 1240; x += 14 + r() * 3) add(x + r() * 2, zs + s * 17, -s);
+  for (let x = -260; x > -930; x -= 15 + r() * 3) { const zc = -(x) * (80 / 950); add(x, zc + 22, 1); add(x, (zc + hwyZ(x)) / 2 + 12, 1); }
+  for (let x = 92; x < 272; x += 15 + r() * 2) { add(x, 30 + x * .02, 1); add(x, 72, 1); }
+  for (let x = 400; x < 1240; x += 15 + r() * 3) { const zc = 200 + (x - 380) * 50 / 870; add(x, zc + 20, 1); add(x, zc - 22, 1); }
+  for (let x = 20; x < 380; x += 15) add(x, 240, 1);
+  const wallG = new THREE.BoxGeometry(1, 1, 1); boxUV(wallG, 1, 1, 1, 1, 1); wallG.translate(0, .5, 0);
+  const roofG = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1); roofG.rotateY(Math.PI / 4); roofG.translate(0, .5, 0);
+  const wallsI = new THREE.InstancedMesh(wallG, new THREE.MeshLambertMaterial({ map: T.house }), HOUSES.length);
+  const roofI = new THREE.InstancedMesh(roofG, new THREE.MeshLambertMaterial({ map: T.roof }), HOUSES.length);
+  const cols = [0xc06a50, 0xb05a45, 0xd8c4a8, 0xf3efe2, 0xa86a52, 0xd0b090, 0x9a5a48, 0xe8e0d0];
+  const roofCols = [0x8a8078, 0x7a5a4a, 0x9a948c, 0x6a6058, 0x5a6470];
+  HOUSES.forEach((h, i) => {
+    const y0 = Math.min(hAt(h.x - h.w / 2, h.z), hAt(h.x + h.w / 2, h.z), hAt(h.x, h.z - h.d / 2), hAt(h.x, h.z + h.d / 2)) - .3;
+    h.y0 = y0;
+    tmpM.compose(tmpV.set(h.x, y0, h.z), tmpQ.identity(), tmpS.set(h.w, h.h, h.d)); wallsI.setMatrixAt(i, tmpM); wallsI.setColorAt(i, new THREE.Color(cols[Math.floor(h.col * cols.length)]));
+    tmpM.compose(tmpV.set(h.x, y0 + h.h, h.z), tmpQ.identity(), tmpS.set(h.w * 1.08, h.rh, h.d * 1.06)); roofI.setMatrixAt(i, tmpM); roofI.setColorAt(i, new THREE.Color(roofCols[i % 5]));
+    addColl({ cx: h.x, cz: h.z, hx: h.w / 2, hz: h.d / 2, rot: 0, y0, y1: y0 + h.h, rh: h.rh, rt: 'hip' });
+    if (i % 3 === 0) addPerch(h.x, y0 + h.h + h.rh + .02, h.z, 'roof');
+  });
+  wallsI.castShadow = wallsI.receiveShadow = roofI.castShadow = roofI.receiveShadow = true;
+  scene.add(wallsI, roofI);
+}
+// --- highway trench walls, median, bridges
+{
+  const wallMatC = new THREE.MeshLambertMaterial({ color: 0x9a968e });
+  const pos = [];
+  const steps = 220, L = polyLen(HWY);
+  for (const side of [-1, 1]) for (let i = 0; i < steps; i++) {
+    const a = polyAt(HWY, L * i / steps), b = polyAt(HWY, L * (i + 1) / steps);
+    const ax = a[0] - a[3] * HW * side, az = a[1] + a[2] * HW * side, bx = b[0] - b[3] * HW * side, bz = b[1] + b[2] * HW * side;
+    const ay0 = hBase(a[0], a[1]) - CUT - .2, ay1 = hBase(ax, az) + .9, by0 = hBase(b[0], b[1]) - CUT - .2, by1 = hBase(bx, bz) + .9;
+    pos.push(ax, ay0, az, bx, by0, bz, bx, by1, bz, ax, ay0, az, bx, by1, bz, ax, ay1, az);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x9a968e, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
+  const med = [];
+  for (let i = 0; i < steps; i++) {
+    const a = polyAt(HWY, L * i / steps), b = polyAt(HWY, L * (i + 1) / steps);
+    const ay = hBase(a[0], a[1]) - CUT, by = hBase(b[0], b[1]) - CUT;
+    med.push(a[0], ay, a[1], b[0], by, b[1], b[0], by + .85, b[1], a[0], ay, a[1], b[0], by + .85, b[1], a[0], ay + .85, a[1]);
+  }
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(med, 3)); mg.computeVertexNormals();
+  scene.add(new THREE.Mesh(mg, new THREE.MeshLambertMaterial({ color: 0xb4b0a6, side: THREE.DoubleSide })));
+  // bridges where city roads cross the trench
+  for (const rd of ROADS) for (let i = 0; i < rd.p.length - 1; i++) {
+    const [ax, az] = rd.p[i], [bx, bz] = rd.p[i + 1]; const L2 = Math.hypot(bx - ax, bz - az);
+    let prev = hwyD(ax, az) < HW, found = null;
+    for (let s = 0; s <= L2; s += 2) { const x = lerp(ax, bx, s / L2), z = lerp(az, bz, s / L2); const inn = hwyD(x, z) < HW + 2; if (inn && !found) found = [x, z, s]; if (found && !inn) { found.push(s); break; } }
+    if (found && found.length === 4) {
+      const s0 = found[2] - 4, s1 = found[3] + 4, sm = (s0 + s1) / 2, x = lerp(ax, bx, sm / L2), z = lerp(az, bz, sm / L2);
+      const rot = Math.atan2(bx - ax, bz - az), top = hBase(x, z) + .05, len = s1 - s0;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(rd.w + 3, 1.2, len), [roofFlat, roofFlat, new THREE.MeshLambertMaterial({ color: 0x3e3f43 }), roofFlat, roofFlat, roofFlat]);
+      deck.position.set(x, top - .6, z); deck.rotation.y = rot; deck.castShadow = deck.receiveShadow = true; scene.add(deck);
+      addColl({ cx: x, cz: z, hx: (rd.w + 3) / 2, hz: len / 2, rot, y0: top - 1.2, y1: top, rh: 0, bridge: 1 });
+      for (const s of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(.3, .9, len), roofFlat); rail.position.set(x + Math.cos(rot) * s * (rd.w / 2 + 1.3), top + .45, z - Math.sin(rot) * s * (rd.w / 2 + 1.3)); rail.rotation.y = rot; scene.add(rail); }
+    }
+  }
+}
+// --- light poles and utility wires
+{
+  const poles = [];
+  for (let z = -40; z > -1040; z -= 44) poles.push([9.5, z]);
+  for (let z = -110; z > -1040; z -= 52) poles.push([145.5, z]);
+  for (const [x, z] of [[16, 86], [72, 86], [16, 140], [72, 140], [-180, 30], [-180, 98], [-100, 120], [-170, 120], [152, -24], [188, -24]]) poles.push([x, z]);
+  const pg = new THREE.CylinderGeometry(.09, .13, 1, 6); pg.translate(0, .5, 0);
+  const hg = new THREE.BoxGeometry(.4, .18, .9);
+  const pi = new THREE.InstancedMesh(pg, new THREE.MeshLambertMaterial({ color: 0x55585c }), poles.length);
+  const hi = new THREE.InstancedMesh(hg, new THREE.MeshLambertMaterial({ color: 0x3c3e41, emissive: 0x000000 }), poles.length);
+  poles.forEach(([x, z], i) => { const y = hAt(x, z), H = 9; tmpM.compose(tmpV.set(x, y, z), tmpQ.identity(), tmpS.set(1, H, 1)); pi.setMatrixAt(i, tmpM); tmpM.compose(tmpV.set(x, y + H, z), tmpQ.identity(), tmpS.set(1, 1, 1)); hi.setMatrixAt(i, tmpM); addPerch(x, y + H + .1, z, 'lamp'); });
+  pi.castShadow = true; scene.add(pi, hi);
+  window.__lampHeads = hi;
+  // utility poles + wires along Clayton Rd (south side) and along house rows
+  const upos = [], lines = [];
+  const runs = [];
+  { const run = []; for (let x = -20; x > -940; x -= 38) run.push([x, -x * 80 / 950 + 10]); runs.push(run); }
+  for (const zs of [300, 420, 540]) { const run = []; for (let x = -920; x < 1230; x += 40) run.push([x, zs + 32]); runs.push(run); }
+  { const run = []; for (let z = 20; z < 175; z += 38) run.push([-9, z]); runs.push(run); }
+  for (const run of runs) {
+    const pts = run.filter(([x, z]) => hwyD(x, z) > HW + 3 && !HOUSES.some(h => Math.abs(h.x - x) < h.w / 2 + .6 && Math.abs(h.z - z) < h.d / 2 + .6));
+    for (const p of pts) upos.push(p);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; if (Math.hypot(bx - ax, bz - az) > 60) continue;
+      for (const [hgt, off] of [[9.6, -.7], [9.6, .7], [8.4, 0]]) {
+        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), nx = -dz / L * off, nz = dx / L * off;
+        const a = new V3(ax + nx, hAt(ax, az) + hgt, az + nz), b = new V3(bx + nx, hAt(bx, bz) + hgt, bz + nz);
+        WIRES.push({ a, b });
+        for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6; const p0 = a.clone().lerp(b, t0); p0.y -= .5 * 4 * t0 * (1 - t0); const p1 = a.clone().lerp(b, t1); p1.y -= .5 * 4 * t1 * (1 - t1); lines.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z); }
+      }
+    }
+  }
+  const ug = new THREE.CylinderGeometry(.13, .16, 10.4, 6); ug.translate(0, 5.2, 0);
+  const ui = new THREE.InstancedMesh(ug, new THREE.MeshLambertMaterial({ color: 0x5b4a3a }), upos.length);
+  const ag = new THREE.BoxGeometry(2.0, .12, .12); ag.translate(0, 9.6, 0);
+  const ai = new THREE.InstancedMesh(ag, ui.material, upos.length);
+  upos.forEach(([x, z], i) => { tmpM.makeTranslation(x, hAt(x, z), z); ui.setMatrixAt(i, tmpM); const pts = runs.find(r => r.some(p => p[0] === x && p[1] === z)); let rot = 0; if (pts) { const j = pts.findIndex(p => p[0] === x && p[1] === z); const q = pts[Math.min(j + 1, pts.length - 1)], p0 = pts[Math.max(0, j - 1)]; rot = Math.atan2(q[0] - p0[0], q[1] - p0[1]) + Math.PI / 2; } tmpM.compose(tmpV.set(x, hAt(x, z), z), tmpQ.setFromAxisAngle(new V3(0, 1, 0), rot), tmpS.set(1, 1, 1)); ai.setMatrixAt(i, tmpM); addPerch(x, hAt(x, z) + 10.45, z, 'pole'); });
+  ui.castShadow = true; scene.add(ui, ai);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+  scene.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x15161a })));
+}
+
+// ====================================================================== trees
+const KIND = {
+  syc: { H0: 7, r0: .5, depth: 4, n: 3, ang: 38, lr: .72, upb: .22, col: [.55, .52, .46], hi: [.88, .86, .8], lead: 2, haze: twigGray, hazeOp: 1 },
+  oak: { H0: 5, r0: .45, depth: 4, n: 3, ang: 50, lr: .74, upb: .08, col: [.30, .27, .24], lead: 1, haze: twigGray },
+  oak2: { H0: 4.5, r0: .42, depth: 4, n: 3, ang: 56, lr: .78, upb: .02, col: [.28, .25, .22], lead: 1, haze: twigGray },
+  maple: { H0: 4, r0: .32, depth: 4, n: 3, ang: 30, lr: .74, upb: .3, col: [.38, .36, .33], lead: 2, haze: twigGray },
+  pinoak: { H0: 4, r0: .34, depth: 4, n: 3, ang: 62, lr: .66, upb: -.05, col: [.33, .30, .27], lead: 3, haze: twigLeaf },
+  walnut: { H0: 4.5, r0: .34, depth: 4, n: 3, ang: 46, lr: .72, upb: .12, col: [.22, .19, .17], lead: 1, haze: twigGray },
+  young: { H0: 2.5, r0: .16, depth: 3, n: 3, ang: 40, lr: .7, upb: .2, col: [.35, .32, .29], lead: 1, haze: twigGray },
+};
+const KINDS = Object.keys(KIND);
+const TPL = {};
+function makeTemplate(kind, seed) {
+  const cfg = KIND[kind], r = rng(seed), geos = [], perches = [];
+  const up = new V3(0, 1, 0);
+  function seg(a, b, r0, r1, rs, depth) {
+    const L = a.distanceTo(b); const g = new THREE.CylinderGeometry(r1, r0, L, rs, 1, true); g.translate(0, L / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize())); g.translate(a.x, a.y, a.z);
+    const n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const y = g.attributes.position.getY(i); let c = cfg.col; if (cfg.hi && (depth > 0 || y > 6)) c = cfg.hi; const v = .9 + r() * .2; col[i * 3] = (c[0] * v) ** 2.2; col[i * 3 + 1] = (c[1] * v) ** 2.2; col[i * 3 + 2] = (c[2] * v) ** 2.2; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv'); geos.push(g);
+  }
+  function grow(p, dir, len, rad, depth) {
+    const end = p.clone().addScaledVector(dir, len);
+    const rs = depth === 0 ? 7 : depth === 1 ? 5 : depth === 2 ? 4 : 3;
+    if (depth < 2) { const mid = p.clone().addScaledVector(dir, len * .5); const bend = dir.clone().add(new V3(r() - .5, r() * .2, r() - .5).multiplyScalar(.25)).normalize(); const e2 = mid.clone().addScaledVector(bend, len * .5); seg(p, mid, rad, rad * .85, rs, depth); seg(mid, e2, rad * .85, rad * .66, rs, depth); end.copy(e2); }
+    else seg(p, end, rad, rad * .6, rs, depth);
+    if (depth === 2) perches.push(end.clone());
+    if (depth >= cfg.depth - 1 && depth >= 2) perches.push(end.clone());
+    if (depth >= cfg.depth) return;
+    const n = cfg.n + (r() < .4 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const lead = i === 0 && depth < cfg.lead;
+      const t = depth === 0 ? (lead ? 1 : .55 + .45 * r()) : (lead ? 1 : .35 + .6 * r());
+      const start = p.clone().lerp(end, t);
+      const phi = (i / n) * Math.PI * 2 + r() * 1.2 + depth;
+      const a = (lead ? 8 + r() * 8 : cfg.ang * (.7 + .6 * r())) * DEG;
+      const perp = new V3(Math.cos(phi), 0, Math.sin(phi)); perp.sub(dir.clone().multiplyScalar(perp.dot(dir))).normalize();
+      const nd = dir.clone().multiplyScalar(Math.cos(a)).addScaledVector(perp, Math.sin(a)); nd.y += cfg.upb * (depth > 1 ? .6 : 1); if (cfg.upb < 0 && depth > 1) nd.y -= .25; nd.normalize();
+      grow(start, nd, len * (lead ? .9 : cfg.lr * (.8 + .4 * r())), rad * (lead ? .72 : .55), depth + 1);
+    }
+  }
+  grow(new V3(0, -.6, 0), new V3(0, 1, 0), cfg.H0 + .6, cfg.r0, 0);
+  const geo = mergeGeometries(geos);
+  geo.computeBoundingBox(); const bb = geo.boundingBox;
+  // crown ellipsoid for the twig haze
+  const top = bb.max.y, cx = 0, cz = 0;
+  const rx = Math.max(bb.max.x, -bb.min.x) * .9, rz = Math.max(bb.max.z, -bb.min.z) * .9;
+  const cy = cfg.H0 + (top - cfg.H0) * .55, ry = (top - cfg.H0) * .55;
+  perches.sort((a, b) => b.y - a.y);
+  const P = perches.filter(p => p.y > cfg.H0 * .9).filter((p, i) => i % 2 === 0).slice(0, 22);
+  return { geo, kind, H: top, crown: { cy, rx, ry, rz }, perches: P, trunkH: cfg.H0, trunkR: cfg.r0 };
+}
+for (const k of KINDS) { TPL[k] = [0, 1].map(i => makeTemplate(k, 100 + i * 17 + k.length * 5)); }
+
+const TREES = [], treeHash = new Map();
+function addTree(x, z, kind, s, v) {
+  if (lakeE(x, z) < 1.25) return null;
+  const t = { x, z, y: hAt(x, z), kind, v: v ?? Math.floor(R() * 2), s, rot: R() * 6.28, i: TREES.length };
+  t.tpl = kind === 'cedar' ? null : TPL[kind][t.v];
+  TREES.push(t); const k = hkey(Math.floor(x / CH_CELL), Math.floor(z / CH_CELL)); if (!treeHash.has(k)) treeHash.set(k, []); treeHash.get(k).push(t); return t;
+}
+function freeSpot(x, z, m) { return !nearRoad(x, z, m) && !inLot(x, z) && !collAt(x, z).some(c => { const [lx, lz] = toLocal(c, x, z); return Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m; }) && x > X0 + 5 && x < X1 - 5 && z > Z0 + 5 && z < Z1 - 5; }
+const FT = addTree(FAMILY_TREE.x, FAMILY_TREE.z, 'syc', 1.22, 0);
+const WT = WALNUT_TREES.map(([x, z]) => addTree(x, z, 'walnut', 1.05));
+const PO = addTree(PINOAK[0], PINOAK[1], 'pinoak', 1.0, 0);
+{
+  const tooClose = (x, z, d) => TREES.some(t => Math.abs(t.x - x) < d && Math.abs(t.z - z) < d);
+  // Kennedy Forest
+  for (let x = 140; x < 800; x += 13) for (let z = -790; z < -240; z += 13) {
+    const px = x + (R() - .5) * 9, pz = z + (R() - .5) * 9; if (!inForest(px, pz) || !freeSpot(px, pz, 3) || tooClose(px, pz, 7)) continue;
+    const q = R(); const kind = q < .1 ? 'cedar' : q < .48 ? 'oak' : q < .7 ? 'oak2' : q < .84 ? 'maple' : q < .95 ? 'walnut' : 'syc';
+    addTree(px, pz, kind, .8 + R() * .35);
+  }
+  // savanna oaks and the staging trees around Deer Lake
+  for (let i = 0; i < 70; i++) { const px = 290 + R() * 360, pz = -260 + R() * 280; if (!inSavanna(px, pz) || !freeSpot(px, pz, 4) || tooClose(px, pz, 16)) continue; addTree(px, pz, R() < .5 ? 'oak' : 'oak2', 1 + R() * .25); }
+  for (let a = 0; a < 6.28; a += .34) { const px = LAKE.x + Math.cos(a) * (LAKE.rx + 16 + R() * 10), pz = LAKE.z + Math.sin(a) * (LAKE.rz + 14 + R() * 10); if (!freeSpot(px, pz, 3) || tooClose(px, pz, 9) || !inPark(px, pz)) continue; addTree(px, pz, R() < .4 ? 'syc' : 'oak', 1.05 + R() * .2); }
+  // park lawns: scattered trees
+  for (let i = 0; i < 900; i++) { const px = 15 + R() * 1230, pz = -1045 + R() * 1000; if (!inPark(px, pz) || inForest(px, pz) || inSavanna(px, pz) || !freeSpot(px, pz, 4) || tooClose(px, pz, 22)) continue; if (px > SPOTS_LAWN.x0 - 6 && px < SPOTS_LAWN.x1 + 6 && pz > SPOTS_LAWN.z0 && pz < SPOTS_LAWN.z1 && R() < .7) continue; const q = R(); addTree(px, pz, q < .15 ? 'cedar' : q < .4 ? 'syc' : q < .65 ? 'oak' : q < .85 ? 'maple' : 'pinoak', .85 + R() * .3); }
+  // street trees
+  for (const rd of ROADS) { const L = polyLen(rd.p); for (let s = 8; s < L; s += rd.park ? 30 : 17) { const [x, z, dx, dz] = polyAt(rd.p, s); for (const side of [-1, 1]) { const o = rd.w / 2 + (rd.park ? 6 : 3.2); const px = x - dz * o * side, pz = z + dx * o * side; if (R() < .3 || !freeSpot(px, pz, 1.2) || tooClose(px, pz, 8) || hwyD(px, pz) < HW + 6 || lakeE(px, pz) < 1.4) continue; addTree(px, pz, R() < .5 ? 'maple' : R() < .5 ? 'young' : 'oak', .75 + R() * .3); } } }
+  // back-yard trees
+  for (let i = 0; i < 2600; i++) { const px = X0 + R() * WW, pz = Z0 + R() * WD; if (inPark(px, pz) || hwyD(px, pz) < HW + 10 || !freeSpot(px, pz, 2.5) || tooClose(px, pz, 12)) continue; const q = R(); addTree(px, pz, q < .12 ? 'cedar' : q < .5 ? 'maple' : q < .7 ? 'oak' : q < .85 ? 'young' : 'pinoak', .75 + R() * .35); }
+}
+// --- tree rendering: detailed branches near the viewer, simple trunks far away, twig haze everywhere
+const barkMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const NEAR_CAP = 70;
+const nearMeshes = {};
+for (const k of KINDS) for (let v = 0; v < 2; v++) { const im = new THREE.InstancedMesh(TPL[k][v].geo, barkMat, NEAR_CAP); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); nearMeshes[k + v] = im; }
+const decid = TREES.filter(t => t.kind !== 'cedar');
+const trunkG = new THREE.CylinderGeometry(.6, 1, 1, 6, 1, true); trunkG.translate(0, .5, 0);
+const farTrunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x4a423b }), decid.length); farTrunk.frustumCulled = false; scene.add(farTrunk);
+// far limbs: 3 thick crossed planes would look odd; use a coarse branch template (depth 2)
+const hazeG = new THREE.IcosahedronGeometry(1, 1);
+const hazeMats = { gray: new THREE.MeshLambertMaterial({ map: twigGray, alphaTest: .5, side: THREE.DoubleSide, color: 0xb0a89c }), leaf: new THREE.MeshLambertMaterial({ map: twigLeaf, alphaTest: .5, side: THREE.DoubleSide }) };
+twigGray.repeat.set(3, 2); twigLeaf.repeat.set(3, 2);
+const hazeGray = decid.filter(t => t.kind !== 'pinoak'), hazeLeaf = decid.filter(t => t.kind === 'pinoak');
+function hazeMesh(list, mat) {
+  const im = new THREE.InstancedMesh(hazeG, mat, list.length); im.castShadow = true;
+  list.forEach((t, i) => { const c = t.tpl.crown; tmpM.compose(tmpV.set(t.x, t.y + c.cy * t.s, t.z), tmpQ.setFromAxisAngle(new V3(0, 1, 0), t.rot), tmpS.set(c.rx * t.s, c.ry * t.s, c.rz * t.s)); im.setMatrixAt(i, tmpM); });
+  scene.add(im); return im;
+}
+hazeMesh(hazeGray, hazeMats.gray); hazeMesh(hazeLeaf, hazeMats.leaf);
+// cedars (evergreen)
+{
+  const ced = TREES.filter(t => t.kind === 'cedar');
+  const cg = mergeGeometries([0, 1, 2].map(i => { const g = new THREE.ConeGeometry(2.4 - i * .6, 4.2, 7); g.translate(0, 2.6 + i * 2.4, 0); return g; }).concat([(() => { const g = new THREE.CylinderGeometry(.18, .25, 1.6, 5); g.translate(0, .8, 0); return g; })()]));
+  const im = new THREE.InstancedMesh(cg, new THREE.MeshLambertMaterial({ color: 0x2f4a32 }), ced.length);
+  ced.forEach((t, i) => { tmpM.compose(tmpV.set(t.x, t.y, t.z), tmpQ.setFromAxisAngle(new V3(0, 1, 0), t.rot), tmpS.set(t.s, t.s * 1.1, t.s)); im.setMatrixAt(i, tmpM); });
+  im.castShadow = true; scene.add(im);
+}
+const treeMat4 = t => { tmpQ.setFromAxisAngle(new V3(0, 1, 0), t.rot); return tmpM.compose(tmpV.set(t.x, t.y, t.z), tmpQ, tmpS.set(t.s, t.s, t.s)); };
+let nearSet = new Set();
+function updateTreeLOD(pos, force) {
+  const R2 = 190 * 190;
+  const counts = {}; for (const k in nearMeshes) counts[k] = 0;
+  const cand = [];
+  for (const t of decid) { const d2 = (t.x - pos.x) ** 2 + (t.z - pos.z) ** 2; if (d2 < R2) cand.push([d2, t]); }
+  cand.sort((a, b) => a[0] - b[0]);
+  const ns = new Set();
+  for (const [, t] of cand) { const key = t.kind + t.v; if (counts[key] >= NEAR_CAP) continue; nearMeshes[key].setMatrixAt(counts[key]++, treeMat4(t)); ns.add(t.i); }
+  for (const k in nearMeshes) { nearMeshes[k].count = counts[k]; nearMeshes[k].instanceMatrix.needsUpdate = true; }
+  decid.forEach((t, i) => { if (ns.has(t.i)) tmpM.makeScale(0, 0, 0); else tmpM.compose(tmpV.set(t.x, t.y - .5, t.z), tmpQ.identity(), tmpS.set(t.tpl.trunkR * t.s, (t.tpl.crown.cy) * t.s, t.tpl.trunkR * t.s)); farTrunk.setMatrixAt(i, tmpM); });
+  farTrunk.instanceMatrix.needsUpdate = true; nearSet = ns;
+}
+function treePerches(t) {
+  if (!t.tpl) return [];
+  if (t._pp) return t._pp;
+  const q = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), t.rot);
+  t._pp = t.tpl.perches.map(p => p.clone().multiplyScalar(t.s).applyQuaternion(q).add(new V3(t.x, t.y, t.z)));
+  return t._pp;
+}
+function treesNear(x, z, r) { const out = []; for (let ix = Math.floor((x - r) / CH_CELL); ix <= Math.floor((x + r) / CH_CELL); ix++) for (let iz = Math.floor((z - r) / CH_CELL); iz <= Math.floor((z + r) / CH_CELL); iz++) { const a = treeHash.get(hkey(ix, iz)); if (a) for (const t of a) if ((t.x - x) ** 2 + (t.z - z) ** 2 < r * r) out.push(t); } return out; }
+function perchesNear(x, z, r) { const out = []; for (let ix = Math.floor((x - r) / CH_CELL); ix <= Math.floor((x + r) / CH_CELL); ix++) for (let iz = Math.floor((z - r) / CH_CELL); iz <= Math.floor((z + r) / CH_CELL); iz++) { const a = perchHash.get(hkey(ix, iz)); if (a) out.push(...a); } return out; }
+function nearestPerch(pos, maxD) {
+  let best = null, bd = maxD;
+  for (const t of treesNear(pos.x, pos.z, 30)) for (const p of treePerches(t)) { const d = p.distanceTo(pos); if (d < bd) { bd = d; best = { p: p.clone(), kind: 'branch', tree: t }; } }
+  for (const s of perchesNear(pos.x, pos.z, maxD + 5)) { if (s.kind === 'snag' && HAWK.state !== 'gone') continue; const d = s.p.distanceTo(pos); if (d < bd) { bd = d; best = { p: s.p.clone(), kind: s.kind }; } }
+  for (const w of WIRES) { if (Math.abs(w.a.x - pos.x) > 70 || Math.abs(w.a.z - pos.z) > 70) continue; const ab = tmpV.copy(w.b).sub(w.a); const t = clamp(tmpV2.copy(pos).sub(w.a).dot(ab) / ab.lengthSq(), .05, .95); const q = w.a.clone().addScaledVector(ab, t); q.y -= .5 * 4 * t * (1 - t); const d = q.distanceTo(pos); if (d < bd) { bd = d; best = { p: q, kind: 'wire' }; } }
+  return best;
+}
+
+// ====================================================================== crows (instanced, wing flap in the vertex shader)
+function crowGeometry() {
+  const parts = [];
+  const tag = (g, w) => { g.deleteAttribute('uv'); const n = g.attributes.position.count; const a = new Float32Array(n); if (w) for (let i = 0; i < n; i++) a[i] = g.attributes.position.getX(i); g.setAttribute('aW', new THREE.BufferAttribute(a, 1)); if (!g.index) { } return g.index ? g.toNonIndexed() : g; };
+  const body = new THREE.SphereGeometry(1, 12, 8); body.scale(.08, .075, .19); body.translate(0, 0, .02); parts.push(tag(body));
+  const head = new THREE.SphereGeometry(.056, 10, 8); head.translate(0, .05, -.19); parts.push(tag(head));
+  const bill = new THREE.ConeGeometry(.02, .08, 6); bill.rotateX(-Math.PI / 2); bill.translate(0, .04, -.27); parts.push(tag(bill));
+  const tail = new THREE.BoxGeometry(.1, .012, .17); tail.translate(0, .0, .27); parts.push(tag(tail));
+  for (const sx of [-1, 1]) { const leg = new THREE.BoxGeometry(.012, .1, .012); leg.translate(.028 * sx, -.1, .03); parts.push(tag(leg)); }
+  for (const sg of [-1, 1]) {
+    const st = [[.05, -.08, .1], [.2, -.09, .11], [.34, -.075, .09], [.47, -.03, .05]];
+    const pos = [];
+    for (let i = 0; i < st.length - 1; i++) { const a = st[i], b = st[i + 1]; const ax = a[0] * sg, bx = b[0] * sg; pos.push(ax, 0, a[1], bx, 0, b[1], bx, 0, b[2], ax, 0, a[1], bx, 0, b[2], ax, 0, a[2]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); parts.push(tag(g, true));
+  }
+  return mergeGeometries(parts.map(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'aW'].includes(k)) g.deleteAttribute(k); return g; }));
+}
+const MAXC = 430;
+const crowGeo = crowGeometry();
+const aPhase = new THREE.InstancedBufferAttribute(new Float32Array(MAXC), 1), aFlap = new THREE.InstancedBufferAttribute(new Float32Array(MAXC), 1), aFold = new THREE.InstancedBufferAttribute(new Float32Array(MAXC), 1);
+for (let i = 0; i < MAXC; i++) aPhase.array[i] = R() * 6.28;
+crowGeo.setAttribute('aPhase', aPhase); crowGeo.setAttribute('aFlap', aFlap); crowGeo.setAttribute('aFold', aFold);
+const crowU = { uT: { value: 0 } };
+const crowMat = new THREE.MeshStandardMaterial({ color: 0x0c0d12, roughness: .42, metalness: .05, side: THREE.DoubleSide });
+crowMat.onBeforeCompile = sh => {
+  sh.uniforms.uT = crowU.uT;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aW, aPhase, aFlap, aFold; uniform float uT;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+    if (aW != 0.0) { float sg = sign(aW); float span = abs(aW) - .05; float f = aFold;
+      float sp = span * mix(1., .16, f); float ang = aFlap * (sin(uT*21. + aPhase)*.85 + .1);
+      transformed.x = sg*(.05 + sp*cos(ang)); transformed.y += sp*sin(ang) + f*.035; transformed.z += f*span*.5; }`);
+};
+const crowIM = new THREE.InstancedMesh(crowGeo, crowMat, MAXC); crowIM.castShadow = true; crowIM.frustumCulled = false; scene.add(crowIM);
+crowU.uT.value = 0;
+
+class Crow {
+  constructor(i) { this.i = i; this.pos = new V3(0, -999, 0); this.vel = new V3(); this.mode = 'hidden'; this.route = []; this.yaw = 0; this.pitch = 0; this.bank = 0; this.spd = 11; this.flap = 0; this.fold = 1; this.cawT = 2 + R() * 10; this.idleT = R() * 5; this.data = {}; this.scale = 1; }
+  hide() { this.mode = 'hidden'; this.route = []; }
+  perchAt(p) { this.mode = 'perch'; this.pos.copy(p); this.vel.set(0, 0, 0); this.route = []; this.yaw = R() * 6.28; }
+  flyRoute(route, spd) { if (this.mode === 'perch' || this.mode === 'ground' || this.mode === 'hidden') { this.vel.set(Math.sin(this.yaw) * -2, 3, Math.cos(this.yaw) * -2); if (this.mode !== 'hidden') this.pos.y += .2; } this.mode = 'fly'; this.route = route; this.spd = spd || 10 + R() * 2.5; }
+  update(dt) {
+    if (this.mode === 'hidden') return;
+    if (this.mode === 'fly') {
+      const tgt = this.route[0];
+      if (!tgt) { this.mode = 'perch'; return; }
+      const final = this.route.length === 1 && tgt.land;
+      const to = tmpV.copy(tgt).sub(this.pos); const d = to.length();
+      let spd = this.spd; if (final) spd = Math.min(spd, Math.max(2.2, d * 1.3));
+      to.multiplyScalar(spd / Math.max(d, 1e-3));
+      const k = 1 - Math.exp(-(final && d < 6 ? 6 : 2.4) * dt);
+      this.vel.lerp(to, k);
+      this.pos.addScaledVector(this.vel, dt);
+      if (final && d < .35) { this.pos.copy(tgt); this.mode = tgt.ground ? 'ground' : 'perch'; this.route = []; this.vel.set(0, 0, 0); if (tgt.onArrive) tgt.onArrive(this); }
+      else if (!final && d < (tgt.r || 14)) this.route.shift();
+      const hv = Math.hypot(this.vel.x, this.vel.z);
+      if (hv > .3) { const ny = Math.atan2(-this.vel.x, -this.vel.z); this.bank = lerp(this.bank, clamp(angDiff(this.yaw, ny) * 3, -.7, .7), 1 - Math.exp(-4 * dt)); this.yaw = ny; }
+      this.pitch = Math.atan2(this.vel.y, Math.max(hv, .1)) * .7;
+      this.fold = Math.max(0, this.fold - dt * 4);
+      this.flap = (this.vel.y > .5 || final || Math.sin(this.i * 3.1 + crowU.uT.value * .4) > -.6) ? 1 : 0.08;
+      const g = groundAt(this.pos.x, this.pos.z); if (this.pos.y < g + .3 && !final) this.pos.y = g + .3;
+    } else if (this.mode === 'perch' || this.mode === 'ground') {
+      this.fold = Math.min(1, this.fold + dt * 3); this.flap = 0; this.pitch = 0; this.bank = 0;
+      this.idleT -= dt; if (this.idleT < 0) { this.idleT = 1.5 + R() * 5; this.yaw += (R() - .5) * 1.6; if (this.mode === 'ground' && this.data.wander) { const w = this.data.wander; const a = R() * 6.28; const nx = clamp(this.pos.x + Math.cos(a) * 1.2, w.x0, w.x1), nz = clamp(this.pos.z + Math.sin(a) * 1.2, w.z0, w.z1); this.data.walkTo = new V3(nx, groundAt(nx, nz), nz); } }
+      if (this.mode === 'ground' && this.data.walkTo) { const to = tmpV.copy(this.data.walkTo).sub(this.pos); to.y = 0; const d = to.length(); if (d < .05) this.data.walkTo = null; else { this.yaw = Math.atan2(-to.x, -to.z); this.pos.addScaledVector(to.normalize(), Math.min(d, .9 * dt)); this.pos.y = groundAt(this.pos.x, this.pos.z); } }
+    }
+    if (this.mode !== 'hidden' && (this.mode === 'perch' || this.mode === 'ground' || this.mode === 'mob')) { }
+    this.cawT -= dt;
+    if (this.cawT < 0) { this.cawT = (this.data.cawRate || 9) * (.5 + R()); if (audio.on) { const d = this.pos.distanceTo(P.pos); if (d < 140) cawSound(this.pos, R() < .3 ? 1 : 2 + Math.floor(R() * 3), .9 + R() * .25, this.data.alarm ? 1.4 : 1); } }
+  }
+  writeMatrix() {
+    const i = this.i;
+    if (this.mode === 'hidden') { tmpM.makeScale(0, 0, 0); crowIM.setMatrixAt(i, tmpM); return; }
+    tmpE.set(this.pitch, this.yaw, this.bank); tmpQ.setFromEuler(tmpE);
+    const lift = (this.mode === 'perch' || this.mode === 'ground') ? .145 : 0;
+    tmpM.compose(tmpV.set(this.pos.x, this.pos.y + lift * this.scale, this.pos.z), tmpQ, tmpS.setScalar(this.scale)); crowIM.setMatrixAt(i, tmpM);
+    aFlap.array[i] = this.flap; aFold.array[i] = this.fold;
+  }
+}
+const crows = []; for (let i = 0; i < MAXC; i++) crows.push(new Crow(i));
+const PLAYER_I = 0, FAM = [crows[1], crows[2], crows[3]];
+FAM[0].name = 'Mother'; FAM[1].name = 'Father'; FAM[2].name = 'Sister';
+const others = crows.slice(4);
+
+// ====================================================================== other animals, people, items
+function mk(geo, color, opts = {}) { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, ...opts })); m.castShadow = true; return m; }
+// red-tailed hawk
+const hawk = new THREE.Group();
+{
+  const body = mk(new THREE.SphereGeometry(1, 12, 8), 0x6a4a30); body.scale.set(.11, .11, .26);
+  const belly = mk(new THREE.SphereGeometry(1, 12, 8), 0xe8dcc4); belly.scale.set(.09, .1, .2); belly.position.set(0, -.03, -.03);
+  const head = mk(new THREE.SphereGeometry(.07, 10, 8), 0x5c4028); head.position.set(0, .07, -.24);
+  const bill = mk(new THREE.ConeGeometry(.022, .06, 6), 0x3a3a3a); bill.rotation.x = -Math.PI / 2 - .5; bill.position.set(0, .05, -.31);
+  const tail = mk(new THREE.BoxGeometry(.16, .015, .22), 0xb4542a); tail.position.set(0, 0, .33);
+  hawk.add(body, belly, head, bill, tail);
+  hawk.wings = [];
+  for (const sg of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(.07 * sg, .03, 0); const w = mk(new THREE.BoxGeometry(.55, .015, .26), 0x5e4630); w.position.x = .28 * sg; piv.add(w); hawk.add(piv); hawk.wings.push(piv); }
+  scene.add(hawk);
+}
+const HAWK = { state: 'gone', pos: new V3(), home: new V3(), t: 0, vel: new V3(), lungeT: 0, annoy: 0 };
+// snag the hawk perches on
+{ const x = HAWK_SNAG.x, z = HAWK_SNAG.z, y = hAt(x, z); const sn = mk(new THREE.CylinderGeometry(.18, .35, 15, 7), 0x8c8478); sn.position.set(x, y + 7.5, z); scene.add(sn); const br = mk(new THREE.CylinderGeometry(.07, .12, 3, 5), 0x8c8478); br.rotation.z = 1.1; br.position.set(x + 1.1, y + 13, z); scene.add(br); HAWK.home.set(x, y + 15.05, z); addPerch(x, y + 15.05, z, 'snag'); }
+
+function person(coat, hat) {
+  const g = new THREE.Group();
+  const legs = []; for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(.11 * s, .88, 0); const l = mk(new THREE.BoxGeometry(.15, .88, .17), 0x2c2f38); l.position.y = -.44; piv.add(l); g.add(piv); legs.push(piv); }
+  const torso = mk(new THREE.BoxGeometry(.46, .62, .28), coat); torso.position.y = 1.2; g.add(torso);
+  const head = mk(new THREE.SphereGeometry(.12, 10, 8), 0xc89a7a); head.position.y = 1.64; g.add(head);
+  if (hat) { const h = mk(new THREE.CylinderGeometry(.13, .13, .12, 10), hat); h.position.y = 1.74; g.add(h); }
+  g.legs = legs; scene.add(g); g.visible = false; return g;
+}
+const PEOPLE = [person(0x7a2a2a, 0x222222), person(0x2a4a6a), person(0x4a5a3a, 0x8a2a2a), person(0x6a6a70), person(0x3a3a3a, 0x3a6a8a)];
+const dog = new THREE.Group();
+{ const b = mk(new THREE.BoxGeometry(.28, .3, .75), 0xb08a5a); b.position.y = .5; const h = mk(new THREE.BoxGeometry(.22, .24, .3), 0xb08a5a); h.position.set(0, .72, -.45); const sn = mk(new THREE.BoxGeometry(.12, .1, .14), 0x6a5038); sn.position.set(0, .66, -.65); dog.add(b, h, sn); dog.legs = []; for (const [x, z] of [[-.1, -.28], [.1, -.28], [-.1, .28], [.1, .28]]) { const piv = new THREE.Group(); piv.position.set(x, .38, z); const l = mk(new THREE.BoxGeometry(.07, .38, .07), 0xa07a4a); l.position.y = -.19; piv.add(l); dog.add(piv); dog.legs.push(piv); } const tl = mk(new THREE.BoxGeometry(.05, .05, .3), 0xb08a5a); tl.position.set(0, .66, .48); tl.rotation.x = .6; dog.add(tl); scene.add(dog); dog.visible = false; }
+const DOG = { state: 'off', pos: new V3(), owner: PEOPLE[1], t: 0, path: [[24, -60], [24, -340]], s: 0 };
+
+// cars ------------------------------------------------------------------
+const carBodyG = new THREE.BoxGeometry(1.8, .75, 4.5); carBodyG.translate(0, .62, 0);
+const carCabG = new THREE.BoxGeometry(1.6, .6, 2.4); carCabG.translate(0, 1.27, .2);
+const NCAR = 190;
+const carBody = new THREE.InstancedMesh(carBodyG, new THREE.MeshStandardMaterial({ roughness: .35, metalness: .4 }), NCAR);
+const carCab = new THREE.InstancedMesh(carCabG, new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: .15, metalness: .3 }), NCAR);
+carBody.castShadow = true; carBody.frustumCulled = carCab.frustumCulled = false; scene.add(carBody, carCab);
+const CARCOLS = [0xeeeeee, 0x1a1a1a, 0x8a8f96, 0x9a1f1f, 0x1f3f7a, 0x5a5f66, 0xd8d4c8, 0x2f4f3f, 0x6a3a2a];
+const CARS = [];
+{
+  const r = rng(77);
+  const hwyLanes = [-13.2, -9.5, -5.8, -2.4, 2.4, 5.8, 9.5, 13.2];
+  const L = polyLen(HWY);
+  for (let i = 0; i < 96; i++) { const lane = hwyLanes[i % 8]; CARS.push({ kind: 'hwy', path: HWY, L, s: r() * L, dir: lane > 0 ? 1 : -1, off: Math.abs(lane), v: 26 + r() * 6, pos: new V3(), yaw: 0 }); }
+  for (const rd of ROADS) { if (rd.park && false) continue; const Lr = polyLen(rd.p); const n = rd.grid ? Math.round(Lr / 260) : Math.round(Lr / 90); for (let i = 0; i < n; i++) CARS.push({ kind: 'city', road: rd, path: rd.p, L: Lr, s: r() * Lr, dir: r() < .5 ? 1 : -1, off: rd.w / 4, v: rd.park ? 9 : rd.grid ? 8 : 13 + r() * 3, pos: new V3(), yaw: 0 }); }
+  // parked cars in lots (static)
+  for (const l of LOTS) for (let x = l.x0 + 3; x < l.x1 - 2; x += 2.8) for (const z of [l.z0 + 3.5, l.z1 - 3.5]) { if (r() < .4) continue; if (l === LOTS[2]) continue; CARS.push({ kind: 'parked', pos: new V3(x, hAt(x, z), z), yaw: 0 }); }
+  CARS.length = Math.min(CARS.length, NCAR - 4);
+  CARS.forEach((c, i) => { carBody.setColorAt(i, new THREE.Color(CARCOLS[Math.floor(r() * CARCOLS.length)])); c.i = i; });
+  for (let k = 0; k < 4; k++) { const c = { kind: 'drivein', pos: new V3(0, -99, 0), yaw: 0, i: CARS.length, active: false }; CARS.push(c); DRIVEIN.cars.push(c); carBody.setColorAt(c.i, new THREE.Color(CARCOLS[(k * 3 + 1) % CARCOLS.length])); }
+}
+function updateCars(dt) {
+  for (const c of CARS) {
+    if (c.kind === 'hwy' || c.kind === 'city') {
+      c.s = (c.s + c.v * dt * c.dir + c.L) % c.L;
+      const [x, z, dx, dz] = polyAt(c.path, c.s);
+      const ddx = dx * c.dir, ddz = dz * c.dir;
+      c.pos.set(x - ddz * c.off, 0, z + ddx * c.off);
+      c.pos.y = hBase(x, z) - CUT;
+      if (c.kind === 'city') c.pos.y = Math.max(hAt(c.pos.x, c.pos.z), bridgeTop(c.pos.x, c.pos.z));
+      c.yaw = Math.atan2(ddx, ddz); c.vx = ddx * c.v; c.vz = ddz * c.v;
+    }
+    tmpM.compose(c.pos, tmpQ.setFromAxisAngle(new V3(0, 1, 0), c.yaw), tmpS.set(1, 1, 1));
+    if (c.kind === 'drivein' && !c.active) tmpM.makeScale(0, 0, 0);
+    carBody.setMatrixAt(c.i, tmpM); carCab.setMatrixAt(c.i, tmpM);
+  }
+  carBody.instanceMatrix.needsUpdate = carCab.instanceMatrix.needsUpdate = true;
+}
+function bridgeTop(x, z) { let h = -1e9; for (const c of collAt(x, z)) if (c.bridge) { const [lx, lz] = toLocal(c, x, z); if (Math.abs(lx) < c.hx && Math.abs(lz) < c.hz) h = Math.max(h, c.y1); } return h; }
+// is there a moving car about to hit point p? returns distance of nearest car that would pass within 1.4 m soon
+function carThreat(p, horizon = 2.2) {
+  let worst = null;
+  for (const c of CARS) {
+    if (c.kind === 'parked' || (c.kind === 'drivein' && !c.active)) continue;
+    const dx = p.x - c.pos.x, dz = p.z - c.pos.z; if (dx * dx + dz * dz > 900) continue;
+    if (Math.abs(p.y - c.pos.y) > 2.5) continue;
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const along = dx * fx + dz * fz, side = Math.abs(-dx * fz + dz * fx);
+    const v = c.kind === 'drivein' ? (c.speed || 0) * (c.rev ? -1 : 1) : c.v;
+    if (side < 1.3) {
+      if (Math.abs(along) < 2.5) return { hit: true, car: c };
+      const tt = along / (v || 1e-3); if (tt > 0 && tt < horizon && (!worst || tt < worst.t)) worst = { t: tt, car: c };
+    }
+  }
+  return worst;
+}
+
+// food items ------------------------------------------------------------
+const ITEM_GEO = {
+  worm: (() => { const c = new THREE.CatmullRomCurve3([new V3(-.04, 0, 0), new V3(-.015, .006, .012), new V3(.015, 0, -.01), new V3(.04, .004, .006)]); return new THREE.TubeGeometry(c, 10, .0045, 5); })(),
+  grub: (() => { const g = new THREE.TorusGeometry(.012, .007, 6, 10, 4.2); g.rotateX(Math.PI / 2); return g; })(),
+  walnut: new THREE.SphereGeometry(.024, 10, 8),
+  cracked: (() => { const a = new THREE.SphereGeometry(.024, 10, 6, 0, 6.3, 0, 1.6); a.rotateX(Math.PI); const b = a.clone(); a.translate(-.03, .02, 0); b.translate(.03, .02, 0); return mergeGeometries([a, b]); })(),
+  acorn: (() => { const a = new THREE.SphereGeometry(.009, 8, 6); a.scale(1, 1.4, 1); const c = new THREE.SphereGeometry(.0105, 8, 4, 0, 6.3, 0, 1.4); c.translate(0, .006, 0); return mergeGeometries([a, c]); })(),
+  fry: new THREE.BoxGeometry(.008, .008, .07),
+  bun: (() => { const g = new THREE.SphereGeometry(.025, 8, 6); g.scale(1, .45, .8); return g; })(),
+  spot: (() => { const g = new THREE.CircleGeometry(.18, 10); g.rotateX(-Math.PI / 2); return g; })(),
+};
+const ITEM_COL = { worm: 0xc07a78, grub: 0xf0e8d8, walnut: 0x2e2a20, cracked: 0x7a5a3a, acorn: 0x8a6a3a, fry: 0xe8c050, bun: 0xd8a868, spot: 0x5a4430 };
+const ITEMS = [];
+function addItem(type, x, z, y) {
+  const m = new THREE.Mesh(ITEM_GEO[type], new THREE.MeshLambertMaterial({ color: ITEM_COL[type] })); const gy = y ?? groundAt(x, z);
+  m.position.set(x, gy + (type === 'spot' ? .02 : .015), z); m.rotation.y = R() * 6.28; scene.add(m);
+  const it = { type, m, pos: m.position, alive: true, vel: new V3() }; ITEMS.push(it); return it;
+}
+function clearItems() { for (const it of ITEMS) scene.remove(it.m); ITEMS.length = 0; }
+function removeItem(it) { it.alive = false; scene.remove(it.m); }
+function setItemType(it, type) { it.type = type; it.m.geometry = ITEM_GEO[type]; it.m.material.color.setHex(ITEM_COL[type]); }
+// carried item shown in the bill (first person) / at the bill (third person)
+const carryMesh = new THREE.Mesh(ITEM_GEO.walnut, new THREE.MeshLambertMaterial({ color: 0x2e2a20 })); carryMesh.visible = false; camera.add(carryMesh); carryMesh.position.set(0, -.075, -.2);
+// the crow's own bill at the bottom of the view
+const billFP = new THREE.Mesh(new THREE.ConeGeometry(.007, .05, 8), new THREE.MeshBasicMaterial({ color: 0x0a0a0c })); billFP.rotation.x = -Math.PI / 2 - .55; billFP.position.set(0, -.062, -.15); billFP.visible = false; // the bill sits below the view; kept as an object for future tweaks
+
+// markers ------------------------------------------------------------------
+const ring = new THREE.Mesh(new THREE.TorusGeometry(.45, .04, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthTest: false })); ring.renderOrder = 5; scene.add(ring); ring.visible = false;
+const goal = new THREE.Mesh(new THREE.TorusGeometry(1.4, .09, 6, 36), new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: .9, depthTest: false })); goal.renderOrder = 5; scene.add(goal); goal.visible = false;
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 60, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: .22, depthWrite: false })); scene.add(beam); beam.visible = false;
+
+// labels --------------------------------------------------------------------
+const LABELS = [];
+function label(text, x, y, z, small) {
+  const c = document.createElement('canvas'); const g = c.getContext('2d'); g.font = `600 ${small ? 26 : 30}px system-ui,sans-serif`; const w = Math.ceil(g.measureText(text).width) + 24; c.width = w; c.height = 46;
+  g.font = `600 ${small ? 26 : 30}px system-ui,sans-serif`; g.fillStyle = 'rgba(12,14,18,.62)'; g.beginPath(); g.roundRect(0, 0, w, 46, 10); g.fill(); g.fillStyle = small ? '#f2c14e' : '#f3efe6'; g.textBaseline = 'middle'; g.fillText(text, 12, 24);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, sizeAttenuation: false, transparent: true })); s.renderOrder = 8;
+  s.scale.set(.0009 * w * (small ? .9 : 1), .0009 * 46 * (small ? .9 : 1), 1); s.position.set(x, y, z); s.center.set(.5, 0); scene.add(s); LABELS.push(s); return s;
+}
+label('The Cheshire', CHESHIRE.x, 34, CHESHIRE.z);
+label('Hi-Pointe Theatre', THEATRE.x, 22, THEATRE.z);
+label('Hi-Pointe Drive-In', DRIVEIN.x, 12, DRIVEIN.z);
+label('Forest Park', 220, 40, -60);
+label('Kennedy Forest', 420, 46, -520);
+label('Deer Lake', LAKE.x, 14, LAKE.z);
+label('I-64 / US 40', 600, 10, hwyZ(600));
+label('Skinker Blvd', -4, 8, -150, 1);
+label('McCausland Ave', -4, 8, 260, 1);
+label('Clayton Rd', -350, 8, 30, 1);
+label('Wydown-Skinker', -260, 30, -330);
+label('Hi-Pointe', 250, 26, 340);
+label('Richmond Heights', -560, 24, 150);
+const famLabel = label('Family sycamore', FAMILY_TREE.x, 34, FAMILY_TREE.z, 1);
+const famTags = FAM.map(c => label(c.name, 0, 0, 0, 1));
+let showLabels = true;
+
+// ====================================================================== audio (synthesized)
+const audio = { on: false, ctx: null, master: null, wind: null, traffic: null, muted: false };
+function initAudio() {
+  if (audio.ctx) return; try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)(); audio.ctx = ac;
+    audio.master = ac.createGain(); audio.master.gain.value = .8; audio.master.connect(ac.destination);
+    const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = (b + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.5; }
+    audio.noise = nb;
+    const mkLoop = (f) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; const g = ac.createGain(); g.gain.value = 0; s.connect(lp); lp.connect(g); g.connect(audio.master); s.start(); return { g, lp }; };
+    audio.wind = mkLoop(500); audio.traffic = mkLoop(380);
+    const wn = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const w = wn.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1; audio.white = wn;
+    audio.on = true;
+  } catch (e) { console.warn(e); }
+}
+function cawSound(pos, n = 3, pitch = 1, vol = 1, self) {
+  const ac = audio.ctx; if (!ac || audio.muted) return;
+  if (!self) { const now = ac.currentTime; audio.budget = Math.min(4, (audio.budget ?? 4) + (now - (audio.bt || now)) * 3); audio.bt = now; if (audio.budget < 1) return; audio.budget -= 1; }
+  let pan = 0, g0 = vol;
+  if (!self) { const rel = tmpV2.copy(pos).sub(camPos); const d = rel.length(); g0 = vol * .9 / (1 + d / 18); const yaw = viewYaw(); const rx = rel.x * Math.cos(yaw) - rel.z * Math.sin(yaw); pan = clamp(rx / (d + 1), -1, 1); if (g0 < .02) return; }
+  const t0 = ac.currentTime + .02;
+  for (let k = 0; k < n; k++) {
+    const t = t0 + k * (.34 + Math.random() * .08), dur = .2 + Math.random() * .08;
+    const o = ac.createOscillator(); o.type = 'sawtooth'; const f = 560 * pitch * (1 - k * .03);
+    o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * .78, t + dur);
+    const fm = ac.createOscillator(); fm.frequency.value = 68 + Math.random() * 20; const fmg = ac.createGain(); fmg.gain.value = 140 * pitch; fm.connect(fmg); fmg.connect(o.frequency);
+    const ns = ac.createBufferSource(); ns.buffer = audio.white; const nbp = ac.createBiquadFilter(); nbp.type = 'bandpass'; nbp.frequency.value = 1500; nbp.Q.value = .8; const ng = ac.createGain(); ng.gain.value = .35; ns.connect(nbp); nbp.connect(ng);
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1150 * pitch; bp.Q.value = 1.6;
+    const pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2600; pk.gain.value = 8;
+    const env = ac.createGain(); env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(g0 * .55, t + .025); env.gain.setValueAtTime(g0 * .5, t + dur - .05); env.gain.linearRampToValueAtTime(0, t + dur + .04);
+    const p = ac.createStereoPanner ? ac.createStereoPanner() : null; if (p) p.pan.value = pan;
+    o.connect(bp); ng.connect(bp); bp.connect(pk); pk.connect(env); if (p) { env.connect(p); p.connect(audio.master); } else env.connect(audio.master);
+    o.start(t); fm.start(t); ns.start(t); o.stop(t + dur + .06); fm.stop(t + dur + .06); ns.stop(t + dur + .06);
+  }
+}
+function thump(vol = .3) { const ac = audio.ctx; if (!ac || audio.muted) return; const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = audio.noise; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); s.connect(lp); lp.connect(g); g.connect(audio.master); s.start(t); s.stop(t + .2); }
+function crack() { const ac = audio.ctx; if (!ac || audio.muted) return; const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = audio.white; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800; const g = ac.createGain(); g.gain.setValueAtTime(.6, t); g.gain.exponentialRampToValueAtTime(.001, t + .09); s.connect(hp); hp.connect(g); g.connect(audio.master); s.start(t); s.stop(t + .1); }
+function screech() { const ac = audio.ctx; if (!ac || audio.muted) return; const t = ac.currentTime + .02; const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(1300, t + 1.6); const ns = ac.createBufferSource(); ns.buffer = audio.white; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 3; const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .1); g.gain.linearRampToValueAtTime(0, t + 1.7); o.connect(bp); ns.connect(bp); bp.connect(g); g.connect(audio.master); o.start(t); ns.start(t); o.stop(t + 1.8); ns.stop(t + 1.8); }
+
+// ====================================================================== day, time, light
+const DAY = { lat: 38.64, dec: -23.0, noon: 11.9 };
+function sunPos(h) {
+  const H = (h - DAY.noon) * 15 * DEG, la = DAY.lat * DEG, de = DAY.dec * DEG;
+  const el = Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H));
+  let az = Math.acos(clamp((Math.sin(de) - Math.sin(el) * Math.sin(la)) / (Math.cos(el) * Math.cos(la)), -1, 1)); if (H > 0) az = 2 * Math.PI - az;
+  return { el, az, dir: new V3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) };
+}
+function tempC(h) { if (h < 7) return -2; if (h < 14.5) return -2 + 8.7 * (1 - Math.cos(Math.PI * (h - 7) / 7.5)) / 2; return 6.7 - (h - 14.5) * 1.2; }
+function fmtClock(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const ap = hh >= 12 ? 'p.m.' : 'a.m.'; const h12 = ((hh + 11) % 12) + 1; return `${h12}:${String(mm).padStart(2, '0')} ${ap}`; }
+const C = (h) => new THREE.Color(h);
+function mixC(a, b, t) { return a.clone().lerp(b, clamp(t, 0, 1)); }
+const SKY = {
+  night: { zen: C(0x070a16), hor: C(0x1a2236), glow: C(0x22283a), cloud: C(0x181c28) },
+  twi: { zen: C(0x283a62), hor: C(0xc98a6a), glow: C(0xff9a5a), cloud: C(0x7a6a70) },
+  low: { zen: C(0x4a6ea8), hor: C(0xe6c9a8), glow: C(0xffc080), cloud: C(0xe8dcd0) },
+  day: { zen: C(0x3f6db4), hor: C(0xbccfe2), glow: C(0xfff0d0), cloud: C(0xf2f2f2) },
+};
+function skyAt(el) {
+  const e = el / DEG; let a, b, t;
+  if (e < -8) { a = SKY.night; b = SKY.night; t = 0; } else if (e < -1) { a = SKY.night; b = SKY.twi; t = (e + 8) / 7; } else if (e < 6) { a = SKY.twi; b = SKY.low; t = (e + 1) / 7; } else { a = SKY.low; b = SKY.day; t = (e - 6) / 12; }
+  return { zen: mixC(a.zen, b.zen, t), hor: mixC(a.hor, b.hor, t), glow: mixC(a.glow, b.glow, t), cloud: mixC(a.cloud, b.cloud, t) };
+}
+function applyLight(h) {
+  const s = sunPos(h); const e = s.el / DEG;
+  const sk = skyAt(s.el);
+  skyMat.uniforms.uSun.value.copy(s.dir); skyMat.uniforms.uZen.value.copy(sk.zen); skyMat.uniforms.uHor.value.copy(sk.hor); skyMat.uniforms.uGlow.value.copy(sk.glow); skyMat.uniforms.uCloud.value.copy(sk.cloud);
+  sun.intensity = 2.6 * smooth(-1.5, 8, e);
+  sun.color.copy(mixC(C(0xff9b5a), C(0xfff0dc), smooth(0, 22, e)));
+  hemi.intensity = .42 + .65 * smooth(-9, 12, e);
+  hemi.color.copy(mixC(C(0x8a8aa0), C(0xc8d6ea), smooth(-6, 10, e)));
+  hemi.groundColor.copy(mixC(C(0x4a4436), C(0x6b5f4a), smooth(-6, 10, e)));
+  scene.fog.color.copy(sk.hor).lerp(sk.zen, .25);
+  lake.material.color.copy(sk.zen).lerp(sk.hor, .55).multiplyScalar(.55);
+  const haze = 1 - .45 * smooth(-4, 6, e) * (1 - smooth(9, 12, h)) ;
+  FOG.near = 140 * (e < 4 ? .7 : 1); FOG.far = 2400 * (h < 9 ? lerp(.62, 1, smooth(7, 9.5, h)) : 1);
+  renderer.toneMappingExposure = 1.0 + .9 * (1 - smooth(-6, 6, e));
+  groundU.uFrost.value = .6 * (1 - smooth(8.2, 10.4, h));
+  const lampsOn = e < 1.5; if (window.__lampHeads) window.__lampHeads.material.emissive.setHex(lampsOn ? 0xffc070 : 0x000000);
+  return s;
+}
+const FOG = { near: 140, far: 2400 };
+
+// ====================================================================== player
+const P = {
+  mode: 'perch', pos: new V3(), yaw: 0, pitch: 0, spd: 0, carry: null, task: null, landA: null, perchCand: null, flapBurst: 0, bob: 0, eye: .17, groundT: 0, lastCaw: 0, third: false, wide: false,
+};
+function lookDir(out = new V3()) { return out.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)); }
+function takeoff(spd = 6.5, pitchMin = .25) {
+  if (P.mode === 'fly') return;
+  if (P.mode === 'perch' || P.mode === 'ground') { P.pos.y += .25; }
+  P.mode = 'fly'; P.spd = spd; P.pitch = Math.max(P.pitch, pitchMin); P.task = null; P.landA = null; thump(.25);
+}
+function landOn(cand) {
+  const from = P.pos.clone(); const d = from.distanceTo(cand.p);
+  P.landA = { from, to: cand.p.clone(), t: 0, dur: clamp(d / 7, .35, 1.2), kind: cand.kind, tree: cand.tree, ground: cand.ground };
+  P.mode = 'landing';
+}
+function landGround() { P.mode = 'ground'; P.pos.y = groundAt(P.pos.x, P.pos.z); P.spd = 0; P.pitch = Math.min(P.pitch, 0); thump(.2); onLanded({ kind: 'ground' }); }
+function onLanded(info) { S.lastLand = info; partHook('land', info); }
+
+// ====================================================================== input
+const keys = {}; const pressed = new Set();
+addEventListener('keydown', e => { if (e.repeat) { keys[e.code] = true; return; } keys[e.code] = true; pressed.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+let locked = false, dragging = false, lastMX = 0, lastMY = 0;
+canvas.addEventListener('click', () => { if (!started) return; if (canvas.requestPointerLock && !locked) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } } });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
+canvas.addEventListener('mousedown', e => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; });
+addEventListener('mouseup', () => dragging = false);
+addEventListener('mousemove', e => {
+  if (!started) return;
+  let dx = 0, dy = 0;
+  if (locked) { dx = e.movementX; dy = e.movementY; } else if (dragging) { dx = e.clientX - lastMX; dy = e.clientY - lastMY; lastMX = e.clientX; lastMY = e.clientY; } else return;
+  if (G.active && P.mode === 'fly') return;
+  const k = .0022 * (P.wide ? 1.3 : 1);
+  P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k, -1.35, 1.35);
+});
+
+// ====================================================================== game state, parts
+const PARTS = [
+  { t: 6 + 40 / 60, title: 'Leaving the roost', obj: 'Fly west with the stream and land on your family\'s sycamore (gold ring).' },
+  { t: 8.5, title: 'Breakfast on the lawn', obj: 'Land on the park lawn and probe the dark turf patches with F. Find 6 worms or grubs.' },
+  { t: 10.5, title: 'Walnuts and a cache', obj: 'Pick up a black walnut (F), drop it on pavement from high up (Q), then eat it. Crack 2 walnuts, and cache 1 acorn in the lawn.' },
+  { t: 12.5, title: 'Lunch at the Drive-In', obj: 'Collect 6 dropped fries and bun crumbs from the Hi-Pointe Drive-In lot. Stay out of the cars\' path.' },
+  { t: 14.25, title: 'Mobbing the hawk', obj: 'A red-tailed hawk is perched in Kennedy Forest. Join the mob: stay close, but not too close, and caw (C) until it leaves.' },
+  { t: 15 + 50 / 60, title: 'To the roost', obj: 'Join the staging flock in the trees by Deer Lake. Wait for sunset (hold R while perched), then follow the stream east.' },
+];
+const NOTES = [
+  `<h3>Leaving the roost</h3><p>In winter, crows gather by the thousands in downtown St. Louis to spend the night, perching in trees and on building edges near the federal courthouse and a TV station. City roosts are warmer than open country: on winter nights urban areas run several degrees warmer than the countryside, and there are fewer predators.</p><p>In the morning the roost empties and family groups fly back to the places where they spend the day. Many winter crows return to the same daytime area day after day.</p><p>Watch the direction groups of crows fly in early morning or late afternoon: there is probably a roost that way.</p><p class="src">KSDK (downtown crows); MDC Conservationist (roosts warmer than countryside); Stouffer and Caccamise 1991, Wilson Bulletin (daily return to activity centres); Star Tribune.</p>`,
+  `<h3>Breakfast on the lawn</h3><p>American crows usually feed on the ground. They eat almost anything: grains, seeds, nuts, fruit, earthworms, insects and their grubs, mice, crayfish and other small animals, carrion and garbage.</p><p>Families stay together all year. The breeding pair keeps the young from the past two years with them, and the whole family helps raise new nestlings.</p><p>Crows are hunted by great horned owls, red-tailed hawks, raccoons and opossums, so on open ground they stay alert. In this simulation your father keeps watch from a light pole and calls a warning when a dog comes.</p><p class="src">Cornell Lab, All About Birds (diet, families); MDC (predators).</p>`,
+  `<h3>Walnuts and a cache</h3><p>A black walnut is too hard for a crow's bill. Crows that get past the husk drop the nut onto a hard surface from high enough to crack the shell; on grass it just bounces. In this simulation a drop from higher up cracks more often.</p><p>Do crows use cars as nutcrackers? A field study in California found that crows put walnuts down on roads mainly because pavement is hard; cars only sometimes do the job. Japanese carrion crows have been seen placing walnuts in front of cars on purpose.</p><p>American crows are moderate cachers: they hide food all year, but never depend on it completely. Like other corvids they have a relatively large hippocampus, the brain area tied to remembering places.</p><p class="src">Stanford Birds; Cristol and Switzer 1999, Behavioral Ecology; Nihei 1995, Japanese Journal of Ornithology; Smithsonian Migratory Bird Center.</p>`,
+  `<h3>Lunch at the Drive-In</h3><p>The Hi-Pointe Drive-In on McCausland was built from old shipping containers on the site of a demolished Del Taco. Despite the name, at the neighbourhood's request it has no drive-through.</p><p>Cities offer crows plenty to scavenge. Crows also read traffic: in a study on a narrow road, crows feeding in the same lane as an approaching car always flew off, while many in the other lane stayed put.</p><p>Crows remember faces. In Seattle, researchers in a "dangerous" mask trapped and banded crows; for years afterwards crows scolded and dive-bombed anyone wearing that mask, including crows that had never been caught.</p><p class="src">St. Louis Magazine; nextSTL; GCN (car-lane study); Marzluff et al., Proceedings of the Royal Society B.</p>`,
+  `<h3>Mobbing the hawk</h3><p>Kennedy Forest is about 90 acres of woodland in the southwest corner of Forest Park, some of it older than the park itself. The National Audubon Society lists it as an Important Bird Area; red-tailed hawks and barred owls live there.</p><p>Crows work together to drive off predators. This is called mobbing: harsh "scold" calls bring other crows in to join, and the mob swoops at the predator until it leaves.</p><p>Red-tailed hawks and great horned owls both kill crows, so a mob keeps its distance while it scolds.</p><p class="src">Forest Park Forever; Kennedy Forest guide; Cornell Lab (mobbing); MDC (predators); Marzluff (scolds).</p>`,
+  `<h3>To the roost</h3><p>An hour or two before dark, crows gather in a staging area away from the final roost, where they spend a lot of time calling, chasing and fighting. Groups from several staging areas can merge before the final flight. Near sunset the gathered flock moves to the roost.</p><p>Winter roosts can hold hundreds, thousands, even more than a million American crows. Some birds stay restless late into the night, which may help the roost spot great horned owls.</p><p>In the early 2000s West Nile virus killed a large share of American crows. Crows don't breed until they are several years old, so the population has been slow to recover.</p><p class="src">Cornell crow FAQ; Star Tribune; Audubon; MPR News; KSDK.</p>`,
+];
+const S = { part: 0, clock: 6.67, rate: 20, done: false, food: 0, cracked: 0, cached: 0, scraps: 0, annoy: 0, departed: false, restT: 0, failT: 0, completeT: 0, toastT: 0, autoNext: 0, startedAt: 0, lastLand: null };
+let started = false, paused = false;
+const STREAM = [[1260, 46, -38], [900, 44, -28], [620, 40, -8], [380, 36, -8], [160, 30, -30]];
+function streamWP(off, from = 0, to = STREAM.length) { return STREAM.slice(from, to).map(([x, y, z]) => new V3(x + off.x * .3, y + off.y, z + off.z)); }
+function randomTreePerch(filter) { for (let k = 0; k < 40; k++) { const t = TREES[Math.floor(R() * TREES.length)]; if (!t.tpl || (filter && !filter(t))) continue; const pp = treePerches(t); if (pp.length) { const p = pp[Math.floor(R() * Math.min(8, pp.length))].clone(); p.land = true; return p; } } const p = new V3(60, groundAt(60, -200), -200); p.land = true; p.ground = true; return p; }
+function landPt(v, ground) { const p = v.clone(); p.land = true; if (ground) p.ground = true; return p; }
+const famPerches = () => treePerches(FT);
+const STAGE = { trees: [], perches: [] };
+function stagingSetup() { STAGE.trees = treesNear(LAKE.x, LAKE.z, 110).filter(t => t.tpl && inPark(t.x, t.z)); STAGE.perches = []; for (const t of STAGE.trees) STAGE.perches.push(...treePerches(t)); }
+
+function resetWorld() {
+  for (const c of crows) { c.hide(); c.data = {}; c.scale = 1; }
+  clearItems(); HAWK.state = 'gone'; hawk.visible = false; HAWK.annoy = 0;
+  DOG.state = 'off'; dog.visible = false; for (const p of PEOPLE) { p.visible = false; p.userData = {}; }
+  for (const c of DRIVEIN.cars) c.active = false;
+  S.food = S.cracked = S.cached = S.scraps = 0; S.annoy = 0; S.departed = false; S.done = false; S.completeT = 0; S.autoNext = 0; S.failT = 0;
+  P.carry = null; P.task = null; P.landA = null; P.spd = 0; carryMesh.visible = false;
+  G.steps = []; G.wait = 0;
+}
+function perchPlayer(p, yaw) { P.mode = 'perch'; P.pos.copy(p); P.yaw = yaw ?? P.yaw; P.pitch = -.1; P.spd = 0; }
+function startPart(i) {
+  S.part = i; resetWorld(); S.clock = PARTS[i].t; S.startedAt = performance.now(); S.p5t0 = simT; S.staged = false;
+  const fp = famPerches();
+  if (i === 0) {
+    P.mode = 'fly'; P.pos.set(1180, 44, -36); P.yaw = Math.PI / 2; P.pitch = -.02; P.spd = 11;
+    others.forEach((c, k) => { if (k > 200) return; const off = new V3((R() - .5) * 90, (R() - .5) * 18, (R() - .5) * 60); const ahead = (R() - .25) * 700; c.pos.set(1180 - ahead + off.x * .3, 44 + off.y, -36 + off.z); c.mode = 'fly'; c.vel.set(-11, 0, 0); const wps = STREAM.map(([x, y, z]) => new V3(x + off.x * .2, y + off.y, z + off.z)).filter(w => w.x < c.pos.x - 20); const peel = Math.floor(R() * (wps.length + 1)); const dest = randomTreePerch(t => R() < .5 ? inPark(t.x, t.z) : !inPark(t.x, t.z)); c.flyRoute(wps.slice(0, peel).concat([dest]), 10.5 + R() * 2.5); c.data.cawRate = 14; });
+    FAM.forEach((c, k) => { c.pos.set(1180 - 8 - k * 5, 44 + k, -36 + (k - 1) * 4); c.mode = 'fly'; c.vel.set(-11, 0, 0); c.flyRoute(streamWP(new V3(0, k * 1.5, (k - 1) * 5)).filter(w => w.x < 1150).concat([landPt(fp[k + 1])]), 11.2); c.data.cawRate = 10; });
+  } else {
+    perchPlayer(fp[0], -Math.PI * .75);
+    if (i === 3) { perchPlayer(new V3(20.2, THEATRE.y, 34), Math.PI); }
+    FAM.forEach((c, k) => c.perchAt(fp[k + 1]));
+  }
+  if (i === 1) {
+    for (let k = 0; k < 16; k++) { let x, z; for (let a = 0; a < 50; a++) { x = lerp(SPOTS_LAWN.x0, SPOTS_LAWN.x1, R()); z = lerp(SPOTS_LAWN.z0, SPOTS_LAWN.z1, R()); if (!nearRoad(x, z, 2) && treesNear(x, z, 3).length === 0 && inPark(x, z)) break; } addItem('spot', x, z).food = R() < .6 ? 'worm' : 'grub'; }
+    // mother and sister forage on the lawn; father keeps watch from a lamp post
+    FAM[0].pos.set(70, 0, -150); FAM[0].pos.y = groundAt(70, -150); FAM[0].mode = 'ground'; FAM[0].data.wander = { x0: 40, x1: 110, z0: -260, z1: -90 };
+    FAM[2].pos.set(84, 0, -170); FAM[2].pos.y = groundAt(84, -170); FAM[2].mode = 'ground'; FAM[2].data.wander = { x0: 40, x1: 110, z0: -260, z1: -90 };
+    const lamp = perchesNear(9.5, -172, 10).find(p => p.kind === 'lamp') || { p: new V3(9.5, hAt(9.5, -172) + 9.1, -172) }; FAM[1].perchAt(lamp.p); FAM[1].data.sentinel = true;
+    DOG.state = 'walk'; DOG.s = 0; dog.visible = true; DOG.owner.visible = true; DOG.pos.set(24, hAt(24, -60), -60); DOG.cool = 14;
+    neighbours(10, { x0: 60, x1: 130, z0: -330, z1: -240 });
+  }
+  if (i === 2) {
+    for (const t of WT) for (let k = 0; k < 4; k++) { const a = R() * 6.28, r = 1.5 + R() * 6; const x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r; if (!roadInfo(x, z)) addItem('walnut', x, z); }
+    for (let k = 0; k < 6; k++) { const a = R() * 6.28, r = 1 + R() * 5; addItem('acorn', PO.x + Math.cos(a) * r, PO.z + Math.sin(a) * r); }
+    FAM[0].perchAt(treePerches(WT[1])[0]); FAM[2].pos.set(100, 0, -150); FAM[2].pos.y = groundAt(100, -150); FAM[2].mode = 'ground'; FAM[2].data.wander = { x0: 70, x1: 125, z0: -200, z1: -120 };
+    neighbours(8, { x0: 30, x1: 130, z0: -330, z1: -230 });
+  }
+  if (i === 3) {
+    for (let k = 0; k < 9; k++) spawnScrap();
+    FAM[1].perchAt(new V3(34, hAt(40, 112) - .1 + 2.6 + .02, 108.5 + 3)); FAM[0].perchAt(perchesNear(72, 86, 6).find(p => p.kind === 'lamp')?.p || fp[1]);
+    FAM[2].perchAt(new V3(52, hAt(52, 102) + 1.02, 102));
+    DRIVEIN.cars.forEach((c, k) => { c.active = false; c.wait = 2 + k * 7; c.phase = 'off'; });
+    PEOPLE.slice(0, 4).forEach((p, k) => { p.visible = true; p.userData = { t: k * 6, path: [[60 - k * 9, 92 + (k % 2) * 40], [47, 102]], s: 0, dir: 1 }; });
+    S.nextScrap = 8;
+  }
+  if (i === 4) {
+    HAWK.state = 'perch'; HAWK.pos.copy(HAWK.home); hawk.visible = true; HAWK.lungeT = 4; HAWK.annoy = 0;
+    const mob = others.slice(0, 9).concat(FAM);
+    mob.forEach((c, k) => { c.mode = 'mob'; c.data = { ang: k / mob.length * 6.28, rad: 7 + R() * 7, h: 2 + R() * 6, w: (R() < .5 ? 1 : -1) * (.4 + R() * .4), cawRate: 1.6, alarm: true }; c.pos.copy(HAWK.home).add(new V3(Math.cos(c.data.ang) * 10, 4, Math.sin(c.data.ang) * 10)); });
+  }
+  if (i === 5) {
+    stagingSetup();
+    const pick = () => { const p = STAGE.perches[Math.floor(R() * STAGE.perches.length)].clone(); p.land = true; return p; };
+    others.forEach((c, k) => { if (k < 170) { c.perchAt(pick()); c.data.cawRate = 6; } else if (k < 400) { c.data.arriveAt = 1 + R() * 140; c.data.cawRate = 7; } });
+    FAM.forEach((c, k) => c.perchAt(fp[k + 1]));
+    S.departAt = 16 + 36 / 60;
+  }
+  updateTreeLOD(P.pos, true);
+  $('notes').innerHTML = NOTES[i];
+  toast(`${fmtClock(S.clock)} · ${PARTS[i].title}`, 3.2);
+  if (G.active) G.steps = [];
+}
+function neighbours(n, box) { others.slice(0, n).forEach(c => { if (R() < .5) { const x = lerp(box.x0, box.x1, R()), z = lerp(box.z0, box.z1, R()); c.pos.set(x, groundAt(x, z), z); c.mode = 'ground'; c.data.wander = box; } else c.perchAt(randomTreePerch(t => Math.abs(t.x - (box.x0 + box.x1) / 2) < 160 && Math.abs(t.z - (box.z0 + box.z1) / 2) < 160)); c.data.cawRate = 14; }); }
+function spawnScrap(x, z) {
+  const l = LOTS[2];
+  if (x === undefined) { for (let a = 0; a < 30; a++) { x = lerp(l.x0 + 2, l.x1 - 2, R()); z = lerp(l.z0 + 2, l.z1 - 2, R()); if (!collAt(x, z).some(c => { const [lx, lz] = toLocal(c, x, z); return Math.abs(lx) < c.hx + .5 && Math.abs(lz) < c.hz + .5; })) break; } }
+  return addItem(R() < .65 ? 'fry' : 'bun', x, z);
+}
+function partProgress() {
+  switch (S.part) {
+    case 0: return S.done ? 'Home.' : `Sycamore: ${Math.round(Math.hypot(P.pos.x - FT.x, P.pos.z - FT.z))} m`;
+    case 1: return `Food: ${S.food} / 6`;
+    case 2: return `Walnuts cracked and eaten: ${S.cracked} / 2 · Acorn cached: ${S.cached} / 1`;
+    case 3: return `Scraps: ${S.scraps} / 6`;
+    case 4: return HAWK.state === 'leave' || S.done ? 'The hawk is leaving.' : `Hawk's patience: ${Math.max(0, 100 - Math.round(S.annoy))}%`;
+    case 5: return S.done ? 'Off to the roost.' : S.departed ? `Follow the stream east: ${Math.max(0, Math.round(1100 - P.pos.x))} m` : (S.clock < S.departAt ? `Departure near sunset (${fmtClock(S.departAt)})` : '');
+  }
+  return '';
+}
+function goalPos() {
+  switch (S.part) {
+    case 0: return FT && famPerches()[0];
+    case 1: { const s = nearestItem(['spot'], P.pos); return s ? s.pos : null; }
+    case 2: { if (P.carry === 'walnut') return null; if (P.carry === 'acorn') return new V3(70, groundAt(70, -220), -220); const c = nearestItem(['cracked'], P.pos); if (c) return c.pos; if (S.cracked < 2) { const w = nearestItem(['walnut'], P.pos); return w && w.pos; } const a = nearestItem(['acorn'], P.pos); return a && a.pos; }
+    case 3: { const s = nearestItem(['fry', 'bun'], P.pos); return s && s.pos; }
+    case 4: return HAWK.state === 'perch' || HAWK.state === 'lunge' ? HAWK.pos : null;
+    case 5: return S.departed ? new V3(1100, 45, -30) : new V3(LAKE.x, 20, LAKE.z);
+  }
+}
+function nearestItem(types, pos, maxD = 1e9) { let best = null, bd = maxD; for (const it of ITEMS) if (it.alive && types.includes(it.type) && !it.carried) { const d = it.pos.distanceTo(pos); if (d < bd) { bd = d; best = it; } } return best; }
+
+function complete(msg) { if (S.done) return; S.done = true; S.completeT = 0; toast(msg + (S.part < 5 ? '  Next part: N' : ''), 5); cawSound(P.pos, 3, 1.05, .6, true); if (G.active) S.autoNext = 4.5; }
+function fail(msg) { if (S.failT > 0) return; S.failT = 2.6; toast(msg + ' Restarting this part…', 2.6); }
+
+function partHook(ev, info) {
+  if (ev === 'land' && S.part === 0 && info.tree === FT) complete('Home at the family sycamore, with sunrise behind you.');
+  if (ev === 'land' && S.part === 5 && !S.departed && info.tree && STAGE.trees.includes(info.tree) && !S.staged) { S.staged = true; toast('You\'ve joined the staging flock. Hold R to let the afternoon pass.', 4); }
+}
+
+// actions (F) ------------------------------------------------------------
+function promptText() {
+  if (P.task) return P.task.label + '…';
+  if (S.part === 1 && P.mode === 'ground') { const s = nearestItem(['spot'], P.pos, .9); if (s) return 'F — probe the turf'; }
+  if (S.part === 2 && P.mode === 'ground') {
+    if (!P.carry) { const c = nearestItem(['cracked'], P.pos, .9); if (c) return 'F — eat the walnut'; const w = nearestItem(['walnut', 'acorn'], P.pos, .9); if (w) return `F — pick up the ${w.type}`; }
+    if (P.carry === 'acorn' && surfaceAt(P.pos.x, P.pos.z) === 'grass') return 'F — cache the acorn here';
+  }
+  if (S.part === 2 && P.mode === 'fly' && P.carry === 'walnut') { const s = surfaceAt(P.pos.x, P.pos.z); const h = P.pos.y - groundAt(P.pos.x, P.pos.z); return `Q — drop the walnut · ${Math.round(h)} m over ${s === 'pave' ? 'pavement' : s === 'roof' ? 'a roof' : s === 'water' ? 'water' : 'soft ground'}`; }
+  if (S.part === 3 && P.mode === 'ground') { const s = nearestItem(['fry', 'bun'], P.pos, .9); if (s) return `F — eat the ${s.type === 'fry' ? 'fry' : 'bun crumb'}`; }
+  if (P.mode === 'fly' && P.perchCand) return `E — land on the ${P.perchCand.kind === 'branch' ? 'branch' : P.perchCand.kind}`;
+  if (P.mode === 'perch') return S.part === 5 && !S.departed ? 'Hold R — let time pass · Space — fly' : 'Space or E — take off';
+  return '';
+}
+function doAct() {
+  if (P.task) return;
+  if (S.part === 1 && P.mode === 'ground') { const s = nearestItem(['spot'], P.pos, .9); if (s) { P.task = { label: 'Probing', t: 0, dur: 1.2, done: () => { removeItem(s); S.food++; toast(s.food === 'worm' ? 'An earthworm!' : 'A white grub.', 1.4); if (S.food >= 6) complete('Breakfast done: six worms and grubs.'); } }; return; } }
+  if (S.part === 2 && P.mode === 'ground') {
+    if (!P.carry) {
+      const c = nearestItem(['cracked'], P.pos, .9); if (c) { P.task = { label: 'Eating the walnut', t: 0, dur: 2.2, done: () => { removeItem(c); S.cracked++; toast(`Walnut eaten (${S.cracked}/2).`, 1.6); checkP2(); } }; return; }
+      const w = nearestItem(['walnut', 'acorn'], P.pos, .9); if (w) { P.task = { label: 'Picking up', t: 0, dur: .5, done: () => { removeItem(w); P.carry = w.type; } }; return; }
+    } else if (P.carry === 'acorn') {
+      const s = surfaceAt(P.pos.x, P.pos.z); if (s !== 'grass') { toast('Cache it in the lawn, not here.', 1.6); return; }
+      P.task = { label: 'Pushing the acorn into the turf', t: 0, dur: 1.6, done: () => { P.carry = null; S.cached++; const it = addItem('acorn', P.pos.x, P.pos.z); it.m.position.y -= .012; it.cache = true; it.type = 'cache'; toast('Acorn cached. You\'ll remember this spot.', 2); checkP2(); } }; return;
+    }
+  }
+  if (S.part === 3 && P.mode === 'ground') { const s = nearestItem(['fry', 'bun'], P.pos, .9); if (s) { P.task = { label: 'Eating', t: 0, dur: .9, done: () => { removeItem(s); S.scraps++; if (S.scraps >= 6) complete('Lunch done. Six scraps from the Drive-In lot.'); } }; return; } }
+}
+function checkP2() { if (S.cracked >= 2 && S.cached >= 1) complete('Two walnuts cracked and eaten, one acorn cached.'); }
+function doDrop() {
+  if (!P.carry) return; const type = P.carry; P.carry = null;
+  const it = addItem(type, P.pos.x, P.pos.z, P.pos.y - .1); it.falling = true; it.dropH = P.pos.y - groundAt(P.pos.x, P.pos.z); it.vel.set(-Math.sin(P.yaw) * P.spd * .25, 0, -Math.cos(P.yaw) * P.spd * .25);
+  if (P.mode !== 'fly') { it.falling = false; it.pos.y = groundAt(P.pos.x, P.pos.z) + .015; }
+}
+function updateItems(dt) {
+  for (const it of ITEMS) {
+    if (!it.alive) continue;
+    if (it.falling) {
+      it.vel.y -= 9.8 * dt; it.pos.addScaledVector(it.vel, dt); it.m.rotation.x += dt * 8;
+      const g = groundAt(it.pos.x, it.pos.z);
+      if (it.pos.y <= g + .02) {
+        it.falling = false; it.pos.y = g + .02; it.m.rotation.x = 0;
+        const s = surfaceAt(it.pos.x, it.pos.z);
+        if (it.type === 'walnut') {
+          if (s === 'water') { removeItem(it); toast('Plop. Lost in Deer Lake.', 1.8); continue; }
+          const h = it.dropH; const pr = s === 'pave' ? clamp((h - 3) / 14, 0, .85) : s === 'roof' ? clamp((h - 3) / 14, 0, .85) * .6 : 0;
+          if (R() < pr) { setItemType(it, 'cracked'); crack(); toast(`Crack! (${Math.round(h)} m drop onto ${s === 'pave' ? 'pavement' : 'a roof'})`, 2); }
+          else { thump(.15); toast(s === 'pave' || s === 'roof' ? `Still whole after a ${Math.round(h)} m drop. Try higher.` : 'It bounced on soft ground. Drop it on pavement.', 2); }
+        }
+      }
+    } else if (it.type === 'walnut' && !it.carried) {
+      // a passing car may crush it
+      if (surfaceAt(it.pos.x, it.pos.z) === 'pave') { const th = carThreat(it.pos, 0); if (th && th.hit) { setItemType(it, 'cracked'); crack(); if (P.pos.distanceTo(it.pos) < 80) toast('A passing car cracked it this time.', 2); } }
+    }
+  }
+}
+
+// ====================================================================== guide (autopilot)
+const G = { active: false, steps: [], wait: 0, cawT: 0 };
+function gFly(p, r = 6) { return { t: 'fly', p, r }; }
+function gPerch(cand) { return { t: 'perch', cand }; }
+function gGround(x, z) { return { t: 'ground', x, z }; }
+function gWalk(x, z, r = .35) { return { t: 'walk', x, z, r }; }
+function gAct() { return { t: 'act' }; }
+function gWait(s) { return { t: 'wait', s }; }
+function gFn(f) { return { t: 'fn', f }; }
+function steer(target, dt, opts = {}) {
+  const to = tmpV.copy(target).sub(P.pos); const dh = Math.hypot(to.x, to.z);
+  let ty = target.y;
+  const gHere = groundAt(P.pos.x, P.pos.z);
+  if (dh > (opts.near || 70)) ty = Math.max(target.y, gHere + 30, P.pos.y > gHere + 25 ? P.pos.y : 0);
+  const desYaw = Math.atan2(-to.x, -to.z);
+  const desPitch = clamp(Math.atan2(ty - P.pos.y, Math.max(dh, 6)), -.55, .5);
+  P.yaw += clamp(angDiff(P.yaw, desYaw), -2.2 * dt, 2.2 * dt);
+  P.pitch += clamp(desPitch - P.pitch, -1.6 * dt, 1.6 * dt);
+  const inp = { flap: false, brake: false, boost: false };
+  const dist = to.length();
+  if (dist > 40 && P.spd < 13) inp.flap = true;
+  if (P.pitch > .15 && P.spd < 9) inp.flap = true;
+  if (dist < (opts.slowR || 22) && P.spd > (opts.vslow || 7.5)) inp.brake = true;
+  if (dist < (opts.slowR || 22) && P.spd < 5.5) inp.flap = true;
+  return { inp, dist, dh };
+}
+function guideUpdate(dt) {
+  if (!G.active || S.failT > 0) return null;
+  if (S.done) { if (P.mode === 'fly' && S.part !== 5) { const c = nearestPerch(P.pos, 40); if (c) { G.steps = [gPerch(c)]; } } }
+  if (!G.steps.length && !S.done) planGuide();
+  if (S.done && S.part === 5) return null;
+  const st = G.steps[0]; if (!st) return null;
+  let inp = null, fin = false;
+  switch (st.t) {
+    case 'fly': { if (P.mode !== 'fly') { takeoff(7, .35); } const r = steer(st.p, dt, st); inp = r.inp; fin = r.dist < st.r; break; }
+    case 'perch': {
+      if (P.mode === 'perch' && P.pos.distanceTo(st.cand.p) < .2) { fin = true; break; }
+      if (P.mode === 'landing') break;
+      if (P.mode !== 'fly') takeoff(6.5, .4);
+      const above = st.cand.p.clone(); above.y += 1.5;
+      const r = steer(above, dt, { slowR: 26, vslow: 6.5 }); inp = r.inp;
+      if (P.pos.distanceTo(st.cand.p) < 6.5) landOn(st.cand);
+      break;
+    }
+    case 'ground': {
+      const gy = groundAt(st.x, st.z);
+      if (P.mode === 'ground' && Math.hypot(P.pos.x - st.x, P.pos.z - st.z) < 3) { fin = true; break; }
+      if (P.mode === 'landing') break;
+      if (P.mode !== 'fly') takeoff(6.5, .45);
+      const dh = Math.hypot(P.pos.x - st.x, P.pos.z - st.z);
+      const tgt = new V3(st.x, gy + (dh > 10 ? 4 : 0), st.z);
+      const r = steer(tgt, dt, { slowR: 30, vslow: 6 }); inp = r.inp;
+      if (dh < 4 && P.pos.y - gy < 3) { landOn({ p: new V3(P.pos.x + (st.x - P.pos.x) * .6, 0, P.pos.z + (st.z - P.pos.z) * .6), kind: 'ground', ground: true }); P.landA.to.y = groundAt(P.landA.to.x, P.landA.to.z); }
+      break;
+    }
+    case 'walk': {
+      if (P.mode !== 'ground') { G.steps.unshift(gGround(st.x, st.z)); break; }
+      const dx = st.x - P.pos.x, dz = st.z - P.pos.z, d = Math.hypot(dx, dz);
+      if (d < st.r) { fin = true; break; }
+      P.yaw += clamp(angDiff(P.yaw, Math.atan2(-dx, -dz)), -4 * dt, 4 * dt); P.pitch = lerp(P.pitch, -.35, dt * 3);
+      inp = { fwd: 1, run: d > 3 };
+      break;
+    }
+    case 'act': { if (!st.started) { doAct(); st.started = true; if (!P.task) { fin = true; break; } } fin = !P.task; break; }
+    case 'drop': doDrop(); fin = true; break;
+    case 'wait': st.s -= dt; fin = st.s <= 0; inp = { rest: st.rest }; break;
+    case 'fn': fin = st.f(dt); break;
+  }
+  if (fin) G.steps.shift();
+  return inp;
+}
+function planGuide() {
+  const fp = famPerches();
+  const perchC = p => ({ p: p.clone(), kind: 'branch', tree: FT });
+  switch (S.part) {
+    case 0: G.steps = [gFly(new V3(400, 38, -20), 30), gPerch({ p: fp[0].clone(), kind: 'branch', tree: FT })]; break;
+    case 1: {
+      const s = nearestItem(['spot'], P.pos); if (!s) break;
+      if (DOG.state === 'chase') { const c = nearestPerch(P.pos, 60) || { p: fp[0], kind: 'branch', tree: FT }; G.steps = [gPerch(c), gWait(3)]; break; }
+      G.steps = [gGround(s.pos.x + 1.2, s.pos.z + .8), gWalk(s.pos.x, s.pos.z, .4), gAct()]; break;
+    }
+    case 2: {
+      if (P.carry === 'walnut') { const x = 170, z = -29; const gy = hAt(x, z); G.steps = [{ t: 'fly', p: new V3(x, gy + 19, z), r: 6, slowR: 40, vslow: 5, near: 120 }, { t: 'drop' }, gWait(2.2)]; break; }
+      if (P.carry === 'acorn') { G.steps = [gGround(70, -220), gAct()]; break; }
+      const c = nearestItem(['cracked'], P.pos);
+      if (c) { if (carNear(c.pos, 14)) { G.steps = [gWait(1.2)]; if (P.mode === 'ground' && roadInfo(P.pos.x, P.pos.z)) takeoff(); break; } G.steps = [gGround(c.pos.x + (c.pos.x > 140 ? 1.5 : -1.5), c.pos.z + 1), gWalk(c.pos.x, c.pos.z, .4), gAct()]; break; }
+      if (S.cracked < 2) { const w = nearestItem(['walnut'], P.pos); if (w) { G.steps = [gGround(w.pos.x + 1, w.pos.z + 1), gWalk(w.pos.x, w.pos.z, .4), gAct()]; break; } }
+      if (S.cached < 1) { const a = nearestItem(['acorn'], P.pos); if (a) { G.steps = [gGround(a.pos.x + 1, a.pos.z + 1), gWalk(a.pos.x, a.pos.z, .4), gAct()]; break; } }
+      break;
+    }
+    case 3: {
+      const list = ITEMS.filter(it => it.alive && (it.type === 'fry' || it.type === 'bun'));
+      list.sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos));
+      const s = list.find(it => !carNear(it.pos, 9) && !PEOPLE.some(p => p.visible && p.position.distanceTo(it.pos) < 3));
+      if (!s) { const c = nearestPerch(new V3(45, 9, 112), 30) || { p: new V3(16, hAt(16, 86) + 9.1, 86), kind: 'lamp' }; G.steps = [gPerch(c), gWait(1.5)]; break; }
+      G.steps = [gGround(s.pos.x + .9, s.pos.z + .9), gWalk(s.pos.x, s.pos.z, .4), gAct()]; break;
+    }
+    case 4: {
+      const a = (G.orb = (G.orb || 0) + 1.1); const r = 6.5;
+      G.steps = [gFly(HAWK.pos.clone().add(new V3(Math.cos(a) * r, 2.5, Math.sin(a) * r)), 5)]; break;
+    }
+    case 5: {
+      if (!S.departed) { if (P.mode === 'perch' && S.staged) { G.steps = [{ t: 'wait', s: 2, rest: true }]; break; } const p = STAGE.perches[7].clone(); const tr = STAGE.trees.find(t => treePerches(t).some(q => q.distanceTo(p) < .01)); G.steps = [gPerch({ p, kind: 'branch', tree: tr })]; break; }
+      const c = flockCentre(); G.steps = [gFly(new V3(Math.max(c.x + 40, P.pos.x + 60), 44, -30), 12)]; break;
+    }
+  }
+}
+function carNear(p, r) { for (const c of CARS) { if (c.kind === 'parked' || (c.kind === 'drivein' && !c.active)) continue; if (Math.abs(c.pos.y - p.y) < 3 && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < r) return true; } return false; }
+function flockCentre() { const c = new V3(); let n = 0; for (const k of others) if (k.mode === 'fly') { c.add(k.pos); n++; } return n ? c.multiplyScalar(1 / n) : P.pos.clone(); }
+
+// ====================================================================== VR
+const VR = { on: false, session: null, s: .12, snapCD: 0, panel: null, panelOn: true, btn: {} };
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  VR.pc = c; VR.pt = t;
+  VR.panel = new THREE.Mesh(new THREE.PlaneGeometry(.64, .32), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false })); VR.panel.renderOrder = 20; VR.panel.position.set(0, -.2, -.75); VR.panel.rotation.x = -.25; VR.panel.visible = false; camera.add(VR.panel);
+}
+function drawVRPanel() {
+  const g = VR.pc.getContext('2d'); g.clearRect(0, 0, 1024, 512); g.fillStyle = 'rgba(14,16,20,.78)'; g.beginPath(); g.roundRect(0, 0, 1024, 512, 30); g.fill();
+  g.fillStyle = '#f3efe6'; g.font = '600 40px system-ui'; g.fillText($('clock').textContent, 36, 66);
+  g.fillStyle = '#f2c14e'; g.font = '600 38px system-ui'; g.fillText($('partT').textContent, 36, 118);
+  g.fillStyle = '#f3efe6'; g.font = '30px system-ui'; wrap(g, $('obj').textContent, 36, 166, 950, 38, 4);
+  g.fillStyle = '#c8c0b0'; g.font = '28px system-ui'; g.fillText($('stat').textContent.slice(0, 70), 36, 340);
+  g.fillStyle = '#f2c14e'; g.font = '600 30px system-ui'; g.fillText(promptText(), 36, 392);
+  g.fillStyle = '#9a9488'; g.font = '24px system-ui'; g.fillText('Trigger R act · Trig L drop · A land/takeoff · B caw · Grip R boost/rest · Grip L guide · X next · Y panel', 36, 470);
+  VR.pt.needsUpdate = true;
+}
+function wrap(g, text, x, y, w, lh, max) { const words = text.split(' '); let line = '', n = 0; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > w) { g.fillText(line, x, y); y += lh; line = wd; if (++n >= max) return; } else line = t; } g.fillText(line, x, y); }
+async function enterVR() {
+  if (!navigator.xr) return;
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+    renderer.xr.setReferenceSpaceType('local-floor');
+    await renderer.xr.setSession(session);
+    VR.on = true; VR.session = session; VR.panel.visible = VR.panelOn;
+    session.addEventListener('end', () => { VR.on = false; VR.panel.visible = false; rig.scale.setScalar(1); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); });
+    if (!started) begin(false);
+  } catch (e) { console.warn(e); toast('Could not start VR: ' + e.message, 3); }
+}
+function vrInput(dt) {
+  const out = { fwd: 0, strafe: 0, flap: false, brake: false, boost: false, rest: false, climb: 0 };
+  const s = VR.session; if (!s) return out;
+  const btn = {};
+  for (const src of s.inputSources) {
+    const gp = src.gamepad; if (!gp) continue; const h = src.handedness;
+    const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
+    const b = i => gp.buttons[i] && gp.buttons[i].pressed;
+    if (h === 'left') { out.fwd = -ax[1]; out.strafe = ax[0]; btn.lt = b(0); btn.lg = b(1); btn.x = b(4); btn.y = b(5); }
+    if (h === 'right') { out.climb = -ax[1]; btn.rx = ax[0]; btn.rt = b(0); btn.rg = b(1); btn.a = b(4); btn.b = b(5); }
+  }
+  const edge = k => btn[k] && !VR.btn[k];
+  if (edge('rt')) pressed.add('KeyF');
+  if (edge('lt')) pressed.add('KeyQ');
+  if (edge('a')) pressed.add('KeyE');
+  if (edge('b')) pressed.add('KeyC');
+  if (edge('x')) pressed.add('KeyN');
+  if (edge('y')) { VR.panelOn = !VR.panelOn; VR.panel.visible = VR.panelOn; }
+  if (edge('lg')) pressed.add('KeyG');
+  out.boost = !!btn.rg; out.rest = !!btn.rg;
+  out.flap = out.fwd > .4; out.brake = out.fwd < -.4;
+  VR.snapCD -= dt; if (Math.abs(btn.rx || 0) > .7 && VR.snapCD <= 0) { VR.yaw = (VR.yaw || 0) - Math.sign(btn.rx) * 30 * DEG; VR.snapCD = .35; }
+  VR.btn = btn; return out;
+}
+VR.yaw = 0;
+
+// ====================================================================== main update
+const camPos = new V3();
+function viewYaw() { return VR.on ? camYawWorld : P.yaw; }
+let camYawWorld = 0;
+const clock = new THREE.Clock();
+let lodT = 0, hudT = 0, simT = 0;
+function toast(msg, dur = 2) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; S.toastT = dur; }
+
+function update(dt) {
+  simT += dt; crowU.uT.value = simT; skyMat.uniforms.uT.value = simT;
+  // ---- keys
+  const kp = c => pressed.has(c);
+  if (kp('KeyH')) { const h = $('help'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; }
+  if (kp('KeyP')) paused = !paused;
+  if (kp('KeyG')) { G.active = !G.active; G.steps = []; toast(G.active ? 'Guide on: the autopilot flies this part. Press G to take over.' : 'Guide off: you have the controls.', 2.2); }
+  if (kp('KeyT')) P.third = !P.third;
+  if (kp('KeyV')) { P.wide = !P.wide; camera.fov = P.wide ? 110 : 75; camera.updateProjectionMatrix(); toast(P.wide ? 'Wide view (crows see far around them; each eye looks mostly sideways).' : 'Normal view.', 2.2); }
+  if (kp('KeyL')) { showLabels = !showLabels; }
+  if (kp('KeyI')) { const n = $('notes'); n.style.display = n.style.display === 'none' ? 'block' : 'none'; }
+  if (kp('KeyK')) { const n = $('map'); n.style.display = n.style.display === 'none' ? 'block' : 'none'; }
+  if (kp('KeyM')) { audio.muted = !audio.muted; if (audio.master) audio.master.gain.value = audio.muted ? 0 : .8; }
+  for (let i = 1; i <= 6; i++) if (kp('Digit' + i)) startPart(i - 1);
+  if (kp('KeyN')) { if (S.part < 5) startPart(S.part + 1); else showEnd(); }
+  if (paused) { pressed.clear(); return; }
+  if (S.failT > 0) { S.failT -= dt; if (S.failT <= 0) startPart(S.part); }
+  if (S.autoNext > 0) { S.autoNext -= dt; if (S.autoNext <= 0) { if (S.part < 5) startPart(S.part + 1); } }
+  // ---- inputs
+  const vin = VR.on ? vrInput(dt) : null;
+  let inp = {
+    fwd: (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), strafe: (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), turn: (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) + (P.mode === 'fly' ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) : 0), pitchK: (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0),
+    flap: !!keys.KeyW, brake: !!keys.KeyS, boost: !!(keys.ShiftLeft || keys.ShiftRight), rest: !!keys.KeyR, run: !!(keys.ShiftLeft || keys.ShiftRight),
+  };
+  if (vin) { inp.fwd = Math.abs(vin.fwd) > .2 ? vin.fwd : inp.fwd; inp.strafe = Math.abs(vin.strafe) > .2 ? vin.strafe : inp.strafe; inp.flap = inp.flap || vin.flap; inp.brake = inp.brake || vin.brake; inp.boost = inp.boost || vin.boost; inp.rest = inp.rest || vin.rest; inp.climb = vin.climb; }
+  if (VR.on && !G.active) { const d = camera.getWorldDirection(tmpV); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.asin(clamp(d.y, -1, 1)) + (inp.climb || 0) * .35; }
+  const gi = guideUpdate(dt); if (gi) { inp = Object.assign({ fwd: 0, strafe: 0, turn: 0, pitchK: 0, flap: false, brake: false, boost: false, rest: false }, gi); }
+  if (G.active) { G.cawT -= dt; if (S.part === 4 && G.cawT < 0 && HAWK.pos.distanceTo(P.pos) < 12 && HAWK.state === 'perch') { pressed.add('KeyC'); G.cawT = 1.1; } }
+  // ---- clock
+  const rate = (P.mode === 'perch' && inp.rest) ? 180 : S.rate;
+  S.clock += dt * rate / 3600;
+  // ---- player
+  if (P.task) { P.task.t += dt; if (P.task.t >= P.task.dur) { const t = P.task; P.task = null; t.done(); } else if (Math.abs(inp.fwd) + Math.abs(inp.strafe) > .5 && P.task.t > .2) { P.task = null; } }
+  if (kp('KeyF')) doAct();
+  if (kp('KeyQ')) doDrop();
+  if (kp('KeyC')) { cawSound(P.pos, 3, 1, .5, true); P.lastCaw = simT; if (S.part === 4 && (HAWK.state === 'perch' || HAWK.state === 'lunge')) { const d = HAWK.pos.distanceTo(P.pos); const add = d < 12 ? 11 : d < 22 ? 4 : 0; S.annoy += add; if (add && !G.active && S.annoy < 100) toast(d < 12 ? 'Scold! The hawk shifts on its perch.' : 'Too far to bother it much. Get closer.', 1); } }
+  if (P.mode === 'fly') {
+    P.yaw -= inp.turn * 1.5 * dt; P.pitch = clamp(P.pitch + inp.pitchK * 1.0 * dt, -1.3, 1.3);
+    let thrust = (inp.flap ? 2.6 : 0) + (inp.boost ? 2.6 : 0) - (inp.brake ? 7 : 0);
+    if (kp('Space')) { P.spd += 3; P.pos.y += .4; thump(.3); }
+    const flightPitch = clamp(P.pitch, -1.2, 1.2);
+    P.spd += (thrust + (10 - P.spd) * .4 - 9.8 * Math.sin(flightPitch) * .75) * dt;
+    P.spd = clamp(P.spd, 1.5, 24);
+    lookDir(tmpV); if (VR.on && G.active === false) { } P.pos.addScaledVector(tmpV.set(-Math.sin(P.yaw) * Math.cos(flightPitch), Math.sin(flightPitch), -Math.cos(P.yaw) * Math.cos(flightPitch)), P.spd * dt);
+    if (P.spd < 5) P.pos.y -= (5 - P.spd) * 1.3 * dt;
+    if (pushOut(P.pos, .3)) { P.spd *= .6; }
+    const g = groundAt(P.pos.x, P.pos.z);
+    if (lakeE(P.pos.x, P.pos.z) < 1 && P.pos.y < WL + .6) { P.pos.y = WL + .6; P.pitch = Math.max(P.pitch, .2); }
+    else if (P.pos.y < g + .2) { if (P.spd < 10.5 && flightPitch < .6) landGround(); else { P.pos.y = g + .3; P.pitch = Math.max(P.pitch, .25); P.spd *= .65; thump(.4); toast('Oof. Brake (S) before you touch down.', 1.4); } }
+    P.pos.y = Math.min(P.pos.y, 260);
+    // world edges
+    const edge = (S.part === 0 || S.part === 5) ? 1260 : X1 - 20;
+    if (P.pos.x < X0 + 20 || P.pos.x > edge || P.pos.z < Z0 + 20 || P.pos.z > Z1 - 20) { const cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2; const des = Math.atan2(-(cx - P.pos.x), -(cz - P.pos.z)); P.yaw += clamp(angDiff(P.yaw, des), -1.5 * dt, 1.5 * dt); P.pos.x = clamp(P.pos.x, X0 + 15, X1 + 15); P.pos.z = clamp(P.pos.z, Z0 + 15, Z1 - 15); }
+    // perch candidate
+    P.perchCand = nearestPerch(P.pos, 7);
+    if (kp('KeyE')) { if (P.perchCand) landOn(P.perchCand); else if (P.pos.y - g < 4) landGround(); else toast('Nothing to land on within reach. Fly close to a branch, pole, wire or roof.', 1.6); }
+  } else if (P.mode === 'landing') {
+    const a = P.landA; a.t += dt / a.dur; const t = smooth(0, 1, a.t);
+    P.pos.lerpVectors(a.from, a.to, t); P.pos.y += Math.sin(t * Math.PI) * .6;
+    if (a.t >= 1) { P.pos.copy(a.to); P.mode = a.ground ? 'ground' : 'perch'; P.spd = 0; P.landA = null; thump(.2); onLanded({ kind: a.kind, tree: a.tree }); }
+  } else if (P.mode === 'perch') {
+    P.perchCand = null;
+    if (kp('Space') || kp('KeyE') || (inp.fwd > .5 && !G.active && !P.task)) takeoff(6.5, .2);
+  } else if (P.mode === 'ground') {
+    P.perchCand = null;
+    if (kp('Space') || kp('KeyE')) takeoff(6.5, .45);
+    else {
+      const sp = (inp.run ? 2.4 : 1.2) * (P.task ? 0 : 1);
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+      const mx = (fx * inp.fwd - fz * inp.strafe) * sp, mz = (fz * inp.fwd + fx * inp.strafe) * sp;
+      if (VR.on) { /* already uses head yaw */ }
+      const ox = P.pos.x, oz = P.pos.z;
+      P.pos.x += mx * dt; P.pos.z += mz * dt;
+      if (lakeE(P.pos.x, P.pos.z) < .97) { P.pos.x = ox; P.pos.z = oz; }
+      const gy = groundAt(P.pos.x, P.pos.z);
+      if (gy > P.pos.y + .35) { P.pos.x = ox; P.pos.z = oz; } // wall: don't climb
+      else if (gy < P.pos.y - 1.2) { P.mode = 'fly'; P.spd = 4; P.pitch = -.2; } // walked off a roof edge
+      else P.pos.y = gy;
+      if (Math.abs(mx) + Math.abs(mz) > .1) P.bob += dt * (inp.run ? 14 : 9);
+    }
+  }
+  // traffic danger on the ground
+  if (P.mode === 'ground' && S.failT <= 0) {
+    const th = carThreat(P.pos, 1.4);
+    if (th && th.hit) fail('Hit by a car.');
+    else if (th && G.active) { takeoff(6.5, .6); G.steps = []; }
+    else if (th && !G.active && S.toastT <= 0) toast('Car coming! Space to get out of the way.', 1);
+  }
+  // ---- part-specific simulation
+  partUpdate(dt);
+  // ---- npcs
+  for (const c of crows) c.update(dt);
+  // family follows the player loosely in flight parts
+  updateCars(dt);
+  updateItems(dt);
+  for (const c of crows) if (c.mode === 'mob') mobUpdate(c, dt);
+  pressed.clear();
+}
+
+function mobUpdate(c, dt) {
+  const d = c.data; d.ang += d.w * dt * (HAWK.state === 'leave' ? 0 : 1); const r = d.rad + Math.sin(simT * .7 + c.i) * 2.5;
+  let tgt;
+  if (HAWK.state === 'leave') tgt = HAWK.pos.clone().add(new V3(Math.cos(d.ang) * 5, 2 + d.h * .3, Math.sin(d.ang) * 5));
+  else tgt = HAWK.pos.clone().add(new V3(Math.cos(d.ang) * r, d.h + Math.sin(simT * 1.3 + c.i) * 1.5, Math.sin(d.ang) * r));
+  const to = tgt.sub(c.pos); const k = 1 - Math.exp(-2.5 * dt); c.vel.lerp(to.multiplyScalar(1.6), k); if (c.vel.length() > 14) c.vel.setLength(14);
+  c.pos.addScaledVector(c.vel, dt);
+  const hv = Math.hypot(c.vel.x, c.vel.z); if (hv > .3) { const ny = Math.atan2(-c.vel.x, -c.vel.z); c.bank = lerp(c.bank, clamp(angDiff(c.yaw, ny) * 3, -.8, .8), 1 - Math.exp(-4 * dt)); c.yaw = ny; }
+  c.pitch = Math.atan2(c.vel.y, Math.max(hv, .1)) * .6; c.flap = 1; c.fold = 0;
+}
+
+function partUpdate(dt) {
+  const i = S.part;
+  if (i === 0 && !S.done) {
+    // family flies with you; once you're home they land on the sycamore
+  }
+  if (i === 1) {
+    // dog: walks with its owner down the jogging trail; chases crows on the ground
+    if (DOG.state !== 'off') {
+      const own = DOG.owner; DOG.s += dt * 1.25; const L = 280; const s = DOG.s % (2 * L); const zz = -60 - (s < L ? s : 2 * L - s);
+      own.position.set(22, hAt(22, zz), zz); own.rotation.y = s < L ? 0 : Math.PI; own.legs.forEach((l, k) => l.rotation.x = Math.sin(simT * 6 + k * Math.PI) * .45);
+      const groundCrows = [P, ...FAM, ...others.slice(0, 10)].filter(c => c.mode === 'ground');
+      DOG.cool -= dt;
+      if (DOG.state === 'walk') {
+        DOG.pos.lerp(new V3(own.position.x + 1.5, own.position.y, own.position.z - 1), 1 - Math.exp(-2 * dt));
+        if (DOG.cool < 0) { const tgt = groundCrows.find(c => c.pos.distanceTo(DOG.pos) < 45); if (tgt) { DOG.state = 'chase'; DOG.tgt = tgt; DOG.t = 0; FAM[1].data.alarm = true; FAM[1].cawT = 0; FAM[1].data.cawRate = 1; if (tgt === P && !G.active) toast('Alarm calls from Dad! A dog is coming.', 2); } }
+      } else if (DOG.state === 'chase') {
+        DOG.t += dt; const tg = DOG.tgt.pos; const to = new V3(tg.x - DOG.pos.x, 0, tg.z - DOG.pos.z); const d = to.length();
+        if (DOG.t > 1.2) DOG.pos.addScaledVector(to.normalize(), Math.min(d, 7.5 * dt)); DOG.pos.y = hAt(DOG.pos.x, DOG.pos.z);
+        for (const c of groundCrows) if (c.pos.distanceTo(DOG.pos) < 3.2) { if (c === P) { takeoff(7, .6); toast('Flushed by the dog.', 1.5); G.steps = []; } else { const p = c.pos.clone(); c.flyRoute([p.clone().add(new V3(R() * 10 - 5, 9, R() * 10 - 5)), landPt(new V3(p.x + R() * 20 - 10, 0, p.z - 15 + R() * 30), true)], 8); c.route[1].y = groundAt(c.route[1].x, c.route[1].z); c.data.wanderLater = true; } }
+        if (DOG.t > 9 || DOG.tgt.mode !== 'ground') { DOG.state = 'return'; FAM[1].data.alarm = false; FAM[1].data.cawRate = 9; }
+      } else if (DOG.state === 'return') { const to = new V3(own.position.x + 1.5 - DOG.pos.x, 0, own.position.z - 1 - DOG.pos.z); const d = to.length(); DOG.pos.addScaledVector(to.normalize(), Math.min(d, 5 * dt)); DOG.pos.y = hAt(DOG.pos.x, DOG.pos.z); if (d < 1) { DOG.state = 'walk'; DOG.cool = 18 + R() * 10; } }
+      dog.position.copy(DOG.pos); const fwd = DOG.state === 'walk' ? own.rotation.y : Math.atan2(DOG.tgt ? DOG.tgt.pos.x - DOG.pos.x : 0, DOG.tgt ? DOG.tgt.pos.z - DOG.pos.z : 1) + Math.PI; dog.rotation.y = DOG.state === 'walk' ? own.rotation.y + Math.PI : fwd;
+      dog.legs.forEach((l, k) => l.rotation.x = Math.sin(simT * (DOG.state === 'chase' ? 16 : 8) + k * 1.7) * .6);
+      // crows that were flushed resume foraging when they land
+      for (const c of [...FAM, ...others.slice(0, 10)]) if (c.mode === 'ground' && c.data.wanderLater) { c.data.wanderLater = false; c.data.wander = c.data.wander || { x0: 40, x1: 110, z0: -260, z1: -90 }; }
+    }
+  }
+  if (i === 3) {
+    // drive-in: cars arrive, park, leave; customers walk; scraps appear
+    const l = LOTS[2];
+    DRIVEIN.cars.forEach((c, k) => {
+      const stall = [l.x0 + 6 + k * 13, l.z1 - 4.5];
+      if (c.phase === 'off') { c.wait -= dt; if (c.wait < 0) { c.phase = 'in'; c.active = true; c.path = [[-3, 90], [stall[0], 90], [stall[0], stall[1]]]; c.s = 0; c.L = polyLen(c.path); c.speed = 4.2; c.rev = false; } }
+      else if (c.phase === 'in' || c.phase === 'out') { c.s += c.speed * dt; const [x, z, dx, dz] = polyAt(c.path, Math.min(c.s, c.L)); c.pos.set(x, hAt(x, z), z); c.yaw = c.rev ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz); if (c.s >= c.L) { if (c.phase === 'in') { c.phase = 'park'; c.wait = 12 + R() * 10; c.speed = 0; } else { c.phase = 'off'; c.active = false; c.wait = 6 + R() * 8; } } }
+      else if (c.phase === 'park') { c.wait -= dt; if (c.wait < 0) { c.phase = 'out'; c.path = [[stall[0], stall[1]], [stall[0], 96], [stall[0] + 4, 90], [-3, 87]]; c.s = 0; c.L = polyLen(c.path); c.speed = 3.5; c.rev = false; if (R() < .7) spawnScrap(stall[0] + 2.2, stall[1] - 2); } }
+    });
+    PEOPLE.slice(0, 4).forEach((p, k) => { const u = p.userData; u.t += dt; const a = u.path[0], b = u.path[1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const per = L / 1.3 + 8; const ph = (u.t % (2 * per)); let t; if (ph < L / 1.3) t = ph / (L / 1.3); else if (ph < per) t = 1; else if (ph < per + L / 1.3) t = 1 - (ph - per) / (L / 1.3); else t = 0; const x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); const moving = (ph < L / 1.3) || (ph >= per && ph < per + L / 1.3); p.position.set(x, hAt(x, z), z); p.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]) + (ph >= per ? Math.PI : 0) + Math.PI; p.legs.forEach((l, j) => l.rotation.x = moving ? Math.sin(simT * 7 + j * Math.PI) * .5 : 0); if (P.mode === 'ground' && p.position.distanceTo(P.pos) < 2.2) { takeoff(6, .7); toast('A customer shoos you off.', 1.4); G.steps = []; } if (moving && R() < dt * .03) spawnScrap(x + R() - .5, z + R() - .5); });
+    S.nextScrap -= dt; if (S.nextScrap < 0 && ITEMS.filter(it => it.alive && (it.type === 'fry' || it.type === 'bun')).length < 8) { spawnScrap(); S.nextScrap = 10 + R() * 8; }
+  }
+  if (i === 4) {
+    if (HAWK.state === 'perch') {
+      const d = HAWK.pos.distanceTo(P.pos);
+      if (d < 8 && P.mode === 'fly') S.annoy += dt * 2.2;
+      S.annoy += dt * .25; // the rest of the mob
+      HAWK.lungeT -= dt; hawk.position.copy(HAWK.pos); hawk.rotation.set(0, Math.atan2(-(P.pos.x - HAWK.pos.x), -(P.pos.z - HAWK.pos.z)), 0); hawk.wings.forEach((w, k) => w.rotation.z = (k ? -1 : 1) * -1.3); hawk.wings.forEach(w => w.children[0].scale.x = .5);
+      if (HAWK.lungeT < 0 && d < 4.5) { HAWK.state = 'lunge'; HAWK.t = 0; HAWK.from = HAWK.pos.clone(); HAWK.target = P.pos.clone(); screech(); if (!G.active) toast('The hawk lunges!', 1); }
+      if (S.annoy >= 100) { HAWK.state = 'leave'; HAWK.t = 0; screech(); complete('The hawk gives up and flaps off southwest. The mob escorts it out.'); }
+    } else if (HAWK.state === 'lunge') {
+      HAWK.t += dt; const t = HAWK.t / .9;
+      if (t < 1) { HAWK.pos.lerpVectors(HAWK.from, HAWK.target, Math.sin(t * Math.PI / 2)); if (HAWK.pos.distanceTo(P.pos) < .7 && S.failT <= 0) { fail('Caught by the hawk.'); } }
+      else HAWK.pos.lerpVectors(HAWK.target, HAWK.home, clamp(t - 1, 0, 1));
+      if (t >= 2) { HAWK.state = 'perch'; HAWK.pos.copy(HAWK.home); HAWK.lungeT = 5 + R() * 4; }
+      hawk.position.copy(HAWK.pos); hawk.wings.forEach((w, k) => { w.children[0].scale.x = 1; w.rotation.z = (k ? -1 : 1) * Math.sin(simT * 14) * .7; });
+    } else if (HAWK.state === 'leave') {
+      HAWK.t += dt; HAWK.pos.add(new V3(-6 * dt, 2.2 * dt, 7 * dt)); hawk.position.copy(HAWK.pos); hawk.rotation.y = Math.atan2(6, -7);
+      hawk.wings.forEach((w, k) => { w.children[0].scale.x = 1; w.rotation.z = (k ? -1 : 1) * Math.sin(simT * 9) * .6; });
+      if (HAWK.t > 14) { HAWK.state = 'gone'; hawk.visible = false; for (const c of crows) if (c.mode === 'mob') { c.mode = 'fly'; c.flyRoute([randomTreePerch(t => Math.abs(t.x - 300) < 140 && Math.abs(t.z + 360) < 140)]); } }
+    }
+  }
+  if (i === 5) {
+    // arrivals from every direction
+    const el = S.clock;
+    for (const c of others) { if (c.data.arriveAt !== undefined && c.mode === 'hidden' && (simT - S.p5t0) > c.data.arriveAt / (P.mode === 'perch' && keys.KeyR || G.active ? 4 : 1)) { const a = R() * 6.28; c.pos.set(LAKE.x + Math.cos(a) * 700, 50 + R() * 30, LAKE.z + Math.sin(a) * 700); c.pos.x = clamp(c.pos.x, X0, X1); c.pos.z = clamp(c.pos.z, Z0, Z1); const p = STAGE.perches[Math.floor(R() * STAGE.perches.length)].clone(); p.land = true; c.mode = 'fly'; c.vel.set(0, 0, 0); c.flyRoute([new V3(LAKE.x + (R() - .5) * 120, 35, LAKE.z + (R() - .5) * 80), p], 11 + R() * 2); delete c.data.arriveAt; } }
+    // chasing and squabbling in the staging trees
+    if (!S.departed && R() < dt * 2.5) { const c = others[Math.floor(R() * 200)]; if (c.mode === 'perch') { const p = STAGE.perches[Math.floor(R() * STAGE.perches.length)].clone(); p.land = true; c.flyRoute([c.pos.clone().add(new V3(R() * 16 - 8, 5 + R() * 6, R() * 16 - 8)), p], 9); c.data.cawRate = 3; } }
+    if (!S.departed && S.clock >= S.departAt) {
+      S.departed = true; toast('Sunset. The flock lifts off and streams east toward downtown. Follow it!', 4);
+      const pool = [...others, ...FAM];
+      pool.forEach((c, k) => { if (c.mode === 'hidden') return; const delay = R() * 22; c.data.departIn = delay; });
+    }
+    if (S.departed) {
+      for (const c of [...others, ...FAM]) if (c.data.departIn !== undefined) { c.data.departIn -= dt; if (c.data.departIn < 0) { delete c.data.departIn; const off = new V3((R() - .5) * 70, (R() - .5) * 16, (R() - .5) * 50); c.flyRoute([new V3(LAKE.x + 60 + off.x * .3, 30 + off.y * .5, LAKE.z + 60 + off.z * .3), new V3(800 + off.x, 44 + off.y, -24 + off.z), new V3(1400 + off.x, 48 + off.y, -40 + off.z), new V3(4000, 60, -80)], 11 + R() * 2.5); c.data.cawRate = 6; } }
+      if (P.pos.x > 1100 && !S.done) { complete('Into the twilight with thousands of others.'); setTimeout(() => { if (S.part === 5 && S.done) showEnd(); }, 3500); }
+    }
+    for (const c of others) if (c.mode === 'fly' && c.pos.x > 1300) c.hide();
+  }
+}
+function showEnd() { $('end').style.display = 'flex'; if (document.exitPointerLock) document.exitPointerLock(); }
+
+// ====================================================================== camera, render
+let tpCam = new V3();
+function updateCamera(dt) {
+  const eyeOff = P.mode === 'fly' ? .04 : .2 + Math.abs(Math.sin(P.bob)) * .015;
+  P.eye = lerp(P.eye, eyeOff, 1 - Math.exp(-8 * dt));
+  const eye = tmpV.copy(P.pos); eye.y += P.eye;
+  if (VR.on) {
+    const s = VR.s; rig.scale.setScalar(s);
+    // standing height ~1.6 m * s ≈ crow eye height; put the rig origin so the head sits at the eye
+    rig.position.set(eye.x, eye.y - 1.45 * s, eye.z);
+    if (G.active && P.mode === 'fly') VR.yaw = lerp(VR.yaw, P.yaw - (camYawLocal()), 1 - Math.exp(-2 * dt));
+    rig.rotation.set(0, VR.yaw, 0);
+    scene.fog.near = FOG.near / s; scene.fog.far = FOG.far / s;
+    billFP.visible = false; carryMesh.position.set(0, -.06 / s * .12, -.2);
+    const d = camera.getWorldDirection(tmpV2); camYawWorld = Math.atan2(-d.x, -d.z);
+  } else {
+    rig.scale.setScalar(1); rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0);
+    scene.fog.near = FOG.near; scene.fog.far = FOG.far;
+    if (P.third) {
+      const back = lookDir(tmpV2).multiplyScalar(-2.4); back.y += .7; const want = P.pos.clone().add(back);
+      const g = groundAt(want.x, want.z); want.y = Math.max(want.y, g + .3);
+      tpCam.lerp(want, 1 - Math.exp(-6 * dt)); camera.position.copy(tpCam); camera.lookAt(P.pos.x, P.pos.y + .1, P.pos.z);
+      billFP.visible = false;
+    } else {
+      camera.position.copy(eye); camera.rotation.set(P.pitch, P.yaw, (P.mode === 'fly' ? clamp(-(P._yawRate || 0) * .25, -.5, .5) : 0), 'YXZ');
+      tpCam.copy(eye);
+    }
+    camYawWorld = P.yaw;
+  }
+  camera.getWorldPosition(camPos);
+  sky.position.copy(camPos);
+  // shadows follow the viewer
+  const sp = sunPos(S.clock);
+  sun.position.copy(P.pos).addScaledVector(sp.dir, 400); sun.target.position.copy(P.pos);
+  // player crow model (third person)
+  const pc = crows[PLAYER_I];
+  if (P.third && !VR.on) { pc.mode = P.mode === 'fly' || P.mode === 'landing' ? 'fly' : 'perch'; pc.pos.copy(P.pos); if (pc.mode !== 'fly') pc.pos.y -= 0; pc.yaw = P.yaw; pc.pitch = P.mode === 'fly' ? P.pitch * .6 : 0; pc.bank = 0; pc.flap = P.mode === 'fly' ? (P.spd < 9 || keys.KeyW ? 1 : .35) : 0; pc.fold = P.mode === 'fly' ? 0 : 1; if (pc.mode === 'perch') pc.pos.y -= .145 - .02; }
+  else pc.mode = 'hidden';
+  // carried item
+  carryMesh.visible = !!P.carry && !P.third;
+  if (P.carry) { carryMesh.geometry = ITEM_GEO[P.carry]; carryMesh.material.color.setHex(ITEM_COL[P.carry]); }
+}
+function camYawLocal() { const q = camera.quaternion; const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); return e.y; }
+
+function renderFrame(dt) {
+  for (const c of crows) c.writeMatrix();
+  crowIM.instanceMatrix.needsUpdate = true; aFlap.needsUpdate = aFold.needsUpdate = true;
+  // flag
+  if (CHESHIRE.flag) { const p = CHESHIRE.flag.geometry.attributes.position, b = CHESHIRE.flagBase; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 2.6 - simT * 5) * .12 * x / 2.4); } p.needsUpdate = true; }
+  // markers
+  const gp = goalPos();
+  const gd = gp ? gp.distanceTo(camPos) : 0;
+  goal.visible = beam.visible = !!gp && !S.done && gd > 5;
+  if (gp && gd > 5) { goal.position.copy(gp); goal.position.y += .15; goal.lookAt(camPos); const d = gp.distanceTo(camPos); goal.scale.setScalar(clamp(d / 25, .25, 6)); beam.position.set(gp.x, gp.y + 30, gp.z); beam.scale.set(clamp(d / 60, .3, 5), 1, clamp(d / 60, .3, 5)); }
+  ring.visible = !!P.perchCand && P.mode === 'fly';
+  if (ring.visible) { ring.position.copy(P.perchCand.p); ring.position.y += .05; ring.lookAt(camPos); }
+  // labels
+  for (const l of LABELS) l.visible = showLabels && l.position.distanceTo(camPos) < 650;
+  famTags.forEach((t, k) => { const c = FAM[k]; t.visible = showLabels && c.mode !== 'hidden' && c.pos.distanceTo(camPos) < 90; t.position.set(c.pos.x, c.pos.y + .55, c.pos.z); });
+  famLabel.visible = showLabels && S.part < 2;
+  renderer.render(scene, camera);
+}
+
+// ---- HUD and map
+const mapC = $('mapc'), mapG = mapC.getContext('2d');
+const MAPV = { x0: -320, x1: 1150, z0: -820, z1: 320 };
+const mapBase = document.createElement('canvas'); mapBase.width = 220; mapBase.height = 170;
+{ const g = mapBase.getContext('2d'); const sx = (MAPV.x1 - MAPV.x0), sz = (MAPV.z1 - MAPV.z0); g.drawImage(groundCanvas, (MAPV.x0 - X0) * PXM, (MAPV.z0 - Z0) * PXM, sx * PXM, sz * PXM, 0, 0, 220, 170);
+  g.fillStyle = 'rgba(40,40,44,.85)'; for (const c of COLL) { if (c.hx * c.hz < 60) continue; const x = (c.cx - MAPV.x0) / sx * 220, y = (c.cz - MAPV.z0) / sz * 170; g.fillRect(x - c.hx / sx * 220, y - c.hz / sz * 170, c.hx * 2 / sx * 220, c.hz * 2 / sz * 170); }
+  g.fillStyle = 'rgba(60,80,100,.9)'; g.beginPath(); g.ellipse((LAKE.x - MAPV.x0) / sx * 220, (LAKE.z - MAPV.z0) / sz * 170, LAKE.rx / sx * 220, LAKE.rz / sz * 170, 0, 0, 7); g.fill(); }
+function mapXY(x, z) { return [(x - MAPV.x0) / (MAPV.x1 - MAPV.x0) * 220, (z - MAPV.z0) / (MAPV.z1 - MAPV.z0) * 170]; }
+function drawHUD() {
+  const h = S.clock; const t = tempC(h);
+  $('clock').textContent = `Sat 12 Dec 2026 · ${fmtClock(h)} · ${Math.round(t * 9 / 5 + 32)} °F (${Math.round(t)} °C)`;
+  $('partT').textContent = `Part ${S.part + 1} of 6 · ${PARTS[S.part].title}${G.active ? ' · guide on' : ''}`;
+  $('obj').textContent = `${PARTS[S.part].obj} ${partProgress()}`;
+  const g = groundAt(P.pos.x, P.pos.z);
+  const md = P.mode === 'fly' ? `Flying ${(P.spd * 3.6).toFixed(0)} km/h · ${Math.max(0, P.pos.y - g).toFixed(0)} m up` : P.mode === 'perch' ? `Perched ${Math.max(0, P.pos.y - hAt(P.pos.x, P.pos.z)).toFixed(0)} m up` : P.mode === 'ground' ? (surfaceAt(P.pos.x, P.pos.z) === 'roof' ? 'On a roof' : 'On the ground') : 'Landing';
+  $('stat').textContent = `${md}${P.carry ? ' · carrying ' + (P.carry === 'acorn' ? 'an acorn' : 'a walnut') : ''}${(P.mode === 'perch' && (keys.KeyR)) ? ' · time passing fast' : ''}`;
+  const pt = promptText(); const pr = $('prompt'); pr.textContent = pt; pr.style.display = pt ? 'block' : 'none';
+  // map
+  mapG.drawImage(mapBase, 0, 0);
+  const gp = goalPos(); if (gp) { const [x, y] = mapXY(gp.x, gp.z); mapG.strokeStyle = '#f2c14e'; mapG.lineWidth = 2; mapG.beginPath(); mapG.arc(x, y, 5, 0, 7); mapG.stroke(); }
+  mapG.fillStyle = 'rgba(10,10,12,.85)'; for (const c of crows) if (c.mode !== 'hidden' && c.i !== 0) { const [x, y] = mapXY(c.pos.x, c.pos.z); if (x > 0 && x < 220 && y > 0 && y < 170) mapG.fillRect(x - .8, y - .8, 1.6, 1.6); }
+  if (HAWK.state !== 'gone') { const [x, y] = mapXY(HAWK.pos.x, HAWK.pos.z); mapG.fillStyle = '#c0602a'; mapG.fillRect(x - 2, y - 2, 4, 4); }
+  const [px, py] = mapXY(P.pos.x, P.pos.z); const yaw = viewYaw();
+  mapG.save(); mapG.translate(clamp(px, 4, 216), clamp(py, 4, 166)); mapG.rotate(-yaw); mapG.fillStyle = '#fff'; mapG.strokeStyle = '#000'; mapG.lineWidth = 1; mapG.beginPath(); mapG.moveTo(0, -7); mapG.lineTo(4.5, 5); mapG.lineTo(0, 2.5); mapG.lineTo(-4.5, 5); mapG.closePath(); mapG.fill(); mapG.stroke(); mapG.restore();
+  mapG.fillStyle = 'rgba(255,255,255,.8)'; mapG.font = '10px system-ui'; mapG.fillText('N ↑', 198, 12);
+  if (VR.on && VR.panelOn) drawVRPanel();
+}
+function updateAudio() {
+  if (!audio.on || audio.muted) return;
+  const ac = audio.ctx;
+  const v = P.mode === 'fly' ? P.spd : 0;
+  audio.wind.g.gain.setTargetAtTime(clamp(v / 22, 0, 1) * .5, ac.currentTime, .2); audio.wind.lp.frequency.setTargetAtTime(250 + v * 45, ac.currentTime, .2);
+  const dh = Math.max(0, hwyD(P.pos.x, P.pos.z) - 10); audio.traffic.g.gain.setTargetAtTime(.35 / (1 + dh / 70) + .04, ac.currentTime, .3);
+}
+
+// ====================================================================== loop
+let lastYaw = 0;
+function frame() {
+  const raw = Math.min(clock.getDelta(), .1);
+  const sub = self.__sub || 1, dtMax = self.__dtMax || .05;
+  const dt = Math.min(raw, dtMax);
+  if (started) for (let k = 0; k < sub; k++) { update(dt); }
+  P._yawRate = angDiff(lastYaw, P.yaw) / Math.max(dt, 1e-3); lastYaw = P.yaw;
+  const sp = applyLight(S.clock);
+  if (S.toastT > 0) { S.toastT -= raw; if (S.toastT <= 0) $('toast').style.display = 'none'; }
+  lodT -= raw; if (lodT < 0) { lodT = .4; updateTreeLOD(P.pos); }
+  updateCamera(dt);
+  hudT -= raw; if (hudT < 0) { hudT = .1; drawHUD(); updateAudio(); }
+  if (!self.__norender) renderFrame(dt);
+}
+
+function begin(guide) {
+  $('intro').style.display = 'none'; started = true; initAudio();
+  G.active = !!guide;
+  S.p5t0 = simT;
+  startPart(Number(QS.get('part') || 1) - 1);
+  canvas.focus();
+}
+const _sp = startPart; // keep P5 arrival timer in sync
+function startPartWrap(i) { S.p5t0 = simT; _sp(i); }
+// (re-bind so key/N paths reset the timer)
+window.__startPart = startPartWrap;
+
+$('go').onclick = () => begin(false);
+$('goGuide').onclick = () => begin(true);
+$('again').onclick = () => { $('end').style.display = 'none'; startPartWrap(0); };
+$('endClose').onclick = () => { $('end').style.display = 'none'; };
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { $('goVR').disabled = false; $('goVR').onclick = () => enterVR(); } else $('vrnote').textContent = 'VR: no headset detected in this browser. Open the page in a WebXR browser (for example on a Quest) to fly in VR.'; }).catch(() => { });
+else $('vrnote').textContent = 'VR: this browser has no WebXR. Open the page in a WebXR browser (for example on a Quest) to fly in VR.';
+
+// hooks for testing and video capture
+self.SIM = { P, S, G, startPart: (i) => startPartWrap(i), scene, camera, renderer, crows, HAWK, CARS, ITEMS, TREES, begin, get clock() { return S.clock; }, set clock(v) { S.clock = v; }, groundAt, surfaceAt, updateTreeLOD };
+self.__ev = src => eval(src);
+
+$('loading').style.display = 'none';
+updateTreeLOD(new V3(FT.x, 0, FT.z), true);
+P.pos.copy(famPerches()[0]); P.yaw = -Math.PI * .75;
+renderer.setAnimationLoop(frame);
+if (QS.has('go')) begin(QS.has('guide'));
+</script>
+</body>
+</html>
