@@ -912,7 +912,7 @@ function jHop(J, dist, flee) { let yaw = flee ? yawOf(V3(0, 0, -1)) + rr(-0.6, 0
 restart();
 if (!IS_REC) renderer.setAnimationLoop(() => { try { frame(); } catch (e) { console.error(e); } });
 else ST.sound = false;
-window.__F = { ST, PL, camera, scene, renderer, REC, PREY: () => PREY, HER, RAC, frame, restart, resumeAuto, heronStart, raccoonStart, setH: h => { ST.h = h; }, begin, TASKS, ITIN, EV, startTask, startHop, startStrike, spawnPrey, eyePos, whereTxt, fmt, airF, H, Hg, zc, zone, edgeZ, WL, LIGHTP, selfFrog, V3, updWin, GRASS };
+window.__F = { ST, PL, camera, scene, renderer, REC, PREY: () => PREY, HER, RAC, frame, restart, resumeAuto, heronStart, raccoonStart, setH: h => { ST.h = h; }, begin, TASKS, ITIN, EV, startTask, startHop, startStrike, spawnPrey, eyePos, whereTxt, fmt, airF, H, Hg, zc, zone, edgeZ, WL, LIGHTP, selfFrog, V3, updWin, GRASS, killPrey, tongue, tTip, JUV, waterF, rainAmt, statTxt, poseRac };
 }
 </script>
 </body></html>
