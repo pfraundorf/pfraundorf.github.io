@@ -20,7 +20,9 @@
   #hud button:hover{background:#2c4458} #hud button.on{background:#3d5a2c;border-color:#6a9a4a}
   #board{right:10px;top:10px;width:340px;font-size:12.5px} #board .h{font-weight:600;color:#ffe2a0;font-size:13.5px} #board div{margin:2px 0} #board .p{color:#a8f0b8} #board .w{color:#ffb4a0}
   #msg{left:50%;bottom:14px;transform:translateX(-50%);max-width:760px;font-size:13.5px;display:none}
-  .gone2{display:none!important}
+  .gone2{display:none!important} .pane.min{width:auto!important;padding:6px}
+  .pane button.mini{float:right;margin:-2px -4px 0 6px;padding:2px 8px;font:600 12px -apple-system,sans-serif;color:#cfe0ec;background:#1d2e3c;border:1px solid #2f4658;border-radius:6px;cursor:pointer}
+  @media (max-width:1000px){#hud{width:220px;font-size:12px}#hud button{font-size:11px;padding:4px 3px}#board{width:270px;font-size:11.5px}#msg{font-size:12.5px;max-width:92vw}}
 </style></head><body>
 <div id="intro"><div class="card">
   <h1>Current loop laboratory: throw the charge</h1>
@@ -32,13 +34,14 @@
   Because B does no work, all of this holds at any speed, relativistic ones included, with p = γmv.</p>
   <p><b>On a screen:</b> press anywhere to set a charge down, drag out its velocity arrow (how far it would go in a second), and let go; a dashed line predicts its path.
   <kbd>Shift</kbd> aims the arrow along the loop's axis, <kbd>Ctrl</kbd> along the magnetic field where you start. The wheel moves the launch plane nearer or farther (while dragging, it tilts the arrow in or out).
-  Click a charge to read it on the board. <kbd>space</kbd> pause, <kbd>+</kbd>/<kbd>-</kbd> time, <kbd>X</kbd> sign of the next charge, <kbd>F</kbd> field lines, <kbd>G</kbd> guiding centres, <kbd>Del</kbd> clear,
+  Click a charge to read it on the board. <kbd>space</kbd> pause, <kbd>+</kbd>/<kbd>-</kbd> time, <kbd>X</kbd> sign of the next charge, <kbd>F</kbd> field lines, <kbd>G</kbd> guiding centres, <kbd>P</kbd> planet, <kbd>Z</kbd> forbidden zone, <kbd>H</kbd> hide the panels, <kbd>Del</kbd> clear,
   right-drag or arrow keys to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>R</kbd>/<kbd>T</kbd> up/down. The lab presets on the left set up the classic trajectories one at a time.</p>
   <p><b>In VR or mixed reality:</b> pull either trigger to take a charge in your hand (its predicted path follows your swing) and let go mid-swing to throw it. Squeeze a grip with your hand at the wire to
   pick up the whole loop and turn it; the charges and their tracks come with it. The menu on your left wrist sets the charge's sign, the current, time, the views and the lab presets.
   <b>X</b> pause, <b>Y</b> clear, <b>A</b> flips the sign.</p>
   <p><button class="go" id="enter">Enter the laboratory</button></p>
-  <p class="dim">Stage 1: the field, throwing, field lines and the lab presets. Coming: a planet round the loop for aurorae (Birkeland's terrella), instruments for finding the laws yourself, and games.
+  <p><b>The planet:</b> the Planet button wraps the loop in a globe 1.83 loop radii across, the proportions of the Earth round its core, whose currents the loop stands in for (Earth's field is that of a loop the size of its core carrying about 2 billion amps). What reaches the ground leaves a glow where it lands. Two presets use it: a radiation belt whose loss cone feeds two auroral ovals, and rays from deep space that get down only near the poles (Størmer's cutoff). The Forbidden zone button shows, on the half-plane that carries the selected charge round the axis, the region its energy and angular momentum keep it out of.</p>
+  <p class="dim">Built so far: the field, throwing, field lines, the lab presets, the planet and the forbidden zone. Coming: instruments for finding the laws yourself, and games.
   The loop is an infinitely thin, steady current; the charges don't radiate and don't feel each other. Changing the current here is instant (the electric field such a change would induce is ignored).</p>
 </div></div>
 <div id="hud" class="pane gone2"></div><div id="board" class="pane gone2"></div><div id="msg" class="pane"></div>
@@ -53122,7 +53125,7 @@ const LOOP = (() => {
       const px = v[0] + (v[1] * tz - v[2] * ty), py = v[1] + (v[2] * tx - v[0] * tz), pz = v[2] + (v[0] * ty - v[1] * tx);
       v[0] += (py * tz - pz * ty) * f; v[1] += (pz * tx - px * tz) * f; v[2] += (px * ty - py * tx) * f;
       x[0] += v[0] * h / 2; x[1] += v[1] * h / 2; x[2] += v[2] * h / 2; left -= h; P.tau += h;
-      const rr = Math.hypot(x[0], x[1]); if (Math.hypot(rr - 1, x[2]) < WIRE) { P.dead = "wire"; break; } if (Math.hypot(rr, x[2]) > RMAX && x[0] * v[0] + x[1] * v[1] + x[2] * v[2] > 0) { P.dead = "away"; break; } }
+      const rr = Math.hypot(x[0], x[1]); if (P.Rin && rr * rr + x[2] * x[2] < P.Rin * P.Rin) { P.dead = "ground"; break; } if (Math.hypot(rr - 1, x[2]) < WIRE) { P.dead = "wire"; break; } if (Math.hypot(rr, x[2]) > RMAX && x[0] * v[0] + x[1] * v[1] + x[2] * v[2] > 0) { P.dead = "away"; break; } }
     return n; }
   // the two exact constants: the speed (energy) and the canonical angular momentum about the axis, P_phi = rho v_phi + s rho A_phi (in m v0 a)
   function pphi(P) { const [x, y, z] = P.x, rho = Math.hypot(x, y); return (x * P.v[1] - y * P.v[0]) + P.s * rho * aphi(rho, z); }
@@ -53163,7 +53166,7 @@ const GLOW_T = texOf((g, w, h) => { const r = g.createRadialGradient(w / 2, h / 
 // gyrates at W0 = 10 rad/s (1.6 turns a second). Then a charge thrown at u m/s has kappa = u / (a W0 |current|), and the physics clock runs at
 // dtau/dt = W0 |current| x RATE for every charge alike, so it leaves your hand at the speed you threw it (at RATE 1). ----------
 const A = 0.5, W0 = 10;
-const RATES = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32], CURS = [0.25, 0.5, 1, 2, 4, 8];
+const RATES = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256], CURS = [0.25, 0.5, 1, 2, 4, 8];
 let RATE = 1, CUR = 1, paused = false, SIGN = 1, started = false, arMode = false;
 const wc = () => W0 * Math.abs(CUR), sgnI = () => Math.sign(CUR);
 // a real-world reading of kappa: the same loop (1 m across) carrying 1,000 A has B0 = mu0 I / 2a = 1.257 mT, so p c = kappa e B0 a c = kappa x 188.4 keV
@@ -53176,7 +53179,8 @@ const fx = (v, n = 3) => (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(1) : (
 // ---------- the loop ----------
 const LOOPG = new THREE.Group(); LOOPG.scale.setScalar(A); scene.add(LOOPG);
 let ORIENT = "hoop";
-function placeLoop() { if (ORIENT === "hoop") LOOPG.position.set(0, 1.45, -2.3); else LOOPG.position.set(0, 1.0, -2.0); LOOPG.quaternion.setFromEuler(ORIENT === "hoop" ? new THREE.Euler(0, 0, 0) : new THREE.Euler(-Math.PI / 2, 0, 0)); }
+let planetOn = false;
+function placeLoop() { if (planetOn) LOOPG.position.set(0, 1.3, -4.6); else if (ORIENT === "hoop") LOOPG.position.set(0, 1.45, -2.3); else LOOPG.position.set(0, 1.0, -2.0); LOOPG.quaternion.setFromEuler(ORIENT === "hoop" ? new THREE.Euler(0, 0, 0) : new THREE.Euler(-Math.PI / 2, 0, 0)); }
 placeLoop();
 const WIRE = new THREE.Mesh(new THREE.TorusGeometry(1, LOOP.WIRE, 18, 200), new THREE.MeshStandardMaterial({ color: 0xd08a3a, metalness: 0.75, roughness: 0.32, emissive: 0x3a1c06 })); LOOPG.add(WIRE);
 const ARROWS = []; { const g = new THREE.ConeGeometry(0.05, 0.13, 12), m = new THREE.MeshBasicMaterial({ color: 0xffd060 }); for (let i = 0; i < 14; i++) { const c = new THREE.Mesh(g, m); LOOPG.add(c); ARROWS.push(c); } }
@@ -53205,22 +53209,22 @@ const BMAP = (() => { const N = 220, R = 3.2, t = texOf((g, w, h) => { const img
 function bmapFace() { if (!BMAP.visible) return; const c = LOOPG.worldToLocal(camera.getWorldPosition(V3())); BMAP.rotation.z = Math.atan2(c.y, c.x) - Math.PI / 2; }
 
 // ---------- charges ----------
-const NTR = 40000, MAXP = 16, PAL = [0xff7a5a, 0x5ab8ff, 0xffd25a, 0x7cf0a0, 0xd08aff, 0xff9ad8, 0x9af0ff, 0xf0f0f0];
+const NTR = 20000, MAXP = 140, PAL = [0xff7a5a, 0x5ab8ff, 0xffd25a, 0x7cf0a0, 0xd08aff, 0xff9ad8, 0x9af0ff, 0xf0f0f0];
 const PLUS_C = 0xff7a5a, MINUS_C = 0x5ab8ff, PARTS = []; let SEL = null, NID = 1, SHOW_GC = false, CURP = null;
 const sphG = new THREE.SphereGeometry(0.04, 16, 12);
-function makeTrail(col, op, dashed) { const pos = new Float32Array(NTR * 3), g = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(pos, 3); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("position", at); g.setDrawRange(0, 0);
-  const l = new THREE.Line(g, dashed ? new THREE.LineDashedMaterial({ color: col, dashSize: 0.06, gapSize: 0.05, transparent: true, opacity: op }) : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op })); l.frustumCulled = false; LOOPG.add(l); return { l, pos, at, n: 0, from: null, full: false }; }
-function trailPush(T, x, y, z) { if (T.n >= NTR) { T.pos.copyWithin(0, (NTR / 2) * 3); T.n = NTR / 2; T.full = true; T.from = null; } const i = T.n * 3; T.pos[i] = x; T.pos[i + 1] = y; T.pos[i + 2] = z; if (!T.full && T.from === null) T.from = i; T.n++; }
+function makeTrail(col, op, dashed, cap = NTR) { const pos = new Float32Array(cap * 3), g = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(pos, 3); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("position", at); g.setDrawRange(0, 0);
+  const l = new THREE.Line(g, dashed ? new THREE.LineDashedMaterial({ color: col, dashSize: 0.06, gapSize: 0.05, transparent: true, opacity: op }) : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op })); l.frustumCulled = false; LOOPG.add(l); return { l, pos, at, cap, n: 0, from: null, full: false }; }
+function trailPush(T, x, y, z) { if (T.n >= T.cap) { T.pos.copyWithin(0, (T.cap >> 1) * 3); T.n = T.cap >> 1; T.full = true; T.from = null; } const i = T.n * 3; T.pos[i] = x; T.pos[i + 1] = y; T.pos[i + 2] = z; if (!T.full && T.from === null) T.from = i; T.n++; }
 function trailFlush(T) { const at = T.at; if (T.full) { at.clearUpdateRanges(); at.needsUpdate = true; } else if (T.from !== null) { at.clearUpdateRanges(); at.addUpdateRange(T.from, T.n * 3 - T.from); at.needsUpdate = true; } T.full = false; T.from = null; T.l.geometry.setDrawRange(0, T.n); }
 function trailFree(T) { LOOPG.remove(T.l); T.l.geometry.dispose(); T.l.material.dispose(); }
 const _g = [0, 0, 0];
-function addCharge(o) { if (PARTS.length >= MAXP) removeCharge(PARTS[0]);
-  const k = Math.hypot(...o.v), col = o.col ?? (o.q > 0 ? PLUS_C : MINUS_C), P = { x: o.x.slice(), v: o.v.slice(), k: Math.max(k, 1e-9), s: o.q * sgnI(), tau: 0, rest: k < 1e-6 };
+function addCharge(o) { if (PARTS.length >= MAXP) removeCharge(PARTS.find(c => c.wind) || PARTS[0]);
+  const k = Math.hypot(...o.v), col = o.col ?? (o.q > 0 ? PLUS_C : MINUS_C), P = { x: o.x.slice(), v: o.v.slice(), k: Math.max(k, 1e-9), s: o.q * sgnI(), tau: 0, rest: k < 1e-6, Rin: PLANET.on ? RG : 0 };
   const mesh = new THREE.Mesh(sphG, new THREE.MeshBasicMaterial({ color: col })), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_T, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(0.32); mesh.add(glow); LOOPG.add(mesh);
-  const c = { id: NID++, q: o.q, P, col, mesh, name: o.name || "", tr: makeTrail(col, 0.9), gtr: makeTrail(0xffffff, 0.75), p0: LOOP.pitch(P), Pphi0: LOOP.pphi(P), turns: 0, lastPhi: Math.atan2(P.x[1], P.x[0]), flips: [], cross: [], vpar: 0, muS: 0, muT: 0, muAv: null, mu0: null, vr: 0, last: P.x.slice(), lastG: null };
-  c.vpar = c.p0.vpar; c.gtr.l.visible = SHOW_GC; mesh.position.set(...P.x); trailPush(c.tr, ...P.x); trailFlush(c.tr); PARTS.push(c); SEL = c; return c; }
+  const c = { id: NID++, q: o.q, P, col, mesh, name: o.name || "", tr: makeTrail(col, o.wind ? 0.55 : 0.9, false, o.ntr || NTR), gtr: makeTrail(0xffffff, 0.75, false, o.ntr || NTR), wind: !!o.wind, deadT: 0, p0: LOOP.pitch(P), Pphi0: LOOP.pphi(P), turns: 0, lastPhi: Math.atan2(P.x[1], P.x[0]), flips: [], cross: [], vpar: 0, muS: 0, muT: 0, muAv: null, mu0: null, vr: 0, last: P.x.slice(), lastG: null };
+  c.vpar = c.p0.vpar; c.gtr.l.visible = SHOW_GC; mesh.position.set(...P.x); trailPush(c.tr, ...P.x); trailFlush(c.tr); PARTS.push(c); if (!o.keepSel) SEL = c; return c; }
 function removeCharge(c) { const i = PARTS.indexOf(c); if (i >= 0) PARTS.splice(i, 1); LOOPG.remove(c.mesh); c.mesh.material.dispose(); trailFree(c.tr); trailFree(c.gtr); if (SEL === c) SEL = PARTS[PARTS.length - 1] || null; }
-function clearAll() { while (PARTS.length) removeCharge(PARTS[0]); for (const m of MARKS) LOOPG.remove(m); MARKS.length = 0; }
+function clearAll() { while (PARTS.length) removeCharge(PARTS[0]); PLANET.hits.length = 0; hitBase(); for (const m of MARKS) LOOPG.remove(m); MARKS.length = 0; }
 // a charge's own clock: its path is split into pieces of 1/100 a so the trail follows it, and its turning points and axis crossings are noted
 function stepCharge(c, dt) { const P = c.P; if (P.dead || P.rest) return; let dtau = dt * RATE * wc(); const piece = 0.01 / P.k; let n = Math.ceil(dtau / piece), h = dtau / n; if (n > 400) { n = 400; h = dtau / n; }
   for (let i = 0; i < n && !P.dead; i++) { LOOP.advance(P, h, 4000); const x = P.x;
@@ -53231,7 +53235,7 @@ function stepCharge(c, dt) { const P = c.P; if (P.dead || P.rest) return; let dt
     c.muS += pt.mu * h; c.muT += h; if (c.muT >= TAU / pt.b) { c.muAv = c.muS / c.muT; if (c.mu0 === null) c.mu0 = c.muAv; c.muS = c.muT = 0; }
     const rho = Math.hypot(x[0], x[1]), vr = (x[0] * P.v[0] + x[1] * P.v[1]) / (rho + 1e-12); if (c.vr < 0 && vr >= 0 && rho < 0.08 && c.cross.length < 8) c.cross.push(x[2]); c.vr = vr; }
   c.mesh.position.set(...P.x); trailFlush(c.tr); trailFlush(c.gtr);
-  if (P.dead === "wire") { flash(P.x); c.mesh.visible = false; if (SEL === c) say(`Charge ${c.id} hit the wire.`, 3); } else if (P.dead === "away") { c.mesh.visible = false; } }
+  if (P.dead === "ground") { paintHit(P.x, c.q); if (!c.wind) flash(P.x); c.mesh.visible = false; if (SEL === c) say(`Charge ${c.id} reached the ground at latitude ${(Math.asin(P.x[2] / Math.hypot(...P.x)) / deg).toFixed(1)}°.`, 4); } else if (P.dead === "wire") { flash(P.x); c.mesh.visible = false; if (SEL === c) say(`Charge ${c.id} hit the wire.`, 3); } else if (P.dead === "away") { c.mesh.visible = false; } }
 const FLASHES = []; function flash(x) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_T, color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(...x); s.userData.t = 0; LOOPG.add(s); FLASHES.push(s); }
 function flashesUpdate(dt) { for (let i = FLASHES.length - 1; i >= 0; i--) { const s = FLASHES[i]; s.userData.t += dt; const t = s.userData.t; s.scale.setScalar(0.2 + t * 1.6); s.material.opacity = Math.max(0, 1 - t / 0.7); if (t > 0.7) { LOOPG.remove(s); s.material.dispose(); FLASHES.splice(i, 1); } } }
 // changing the current: each charge keeps its speed in the room, so its kappa scales as 1/|I|, and its sense of turning follows the current's sign
@@ -53269,20 +53273,20 @@ const PRESETS = [
   { id: "rosette", orient: "hoop", name: "Rosette in the plane", rate: 0.5, make() { const k = 0.5 * bAt(0.5, 0, 0)[2]; addCharge({ x: [0.5, 0, 0], v: [0.35 * k, -0.94 * k, 0], q: 1, col: 0xffd25a }); addCharge({ x: [0.3, 0, 0], v: [0, -0.5, 0], q: 1, col: 0x7cf0a0 }); },
     text: "In the loop's own plane the field has no sideways part, so a charge thrown in that plane stays in it exactly. Off the circle, its orbit precesses into a rosette. (Seen along the axis, as here, it is clearest.)" },
   { id: "chaos", orient: "flat", name: "Chaos: six near-twins", rate: 4, make() { for (let i = 0; i < 6; i++) addCharge({ x: [1.146, 0, 0.027], v: [0.436, -0.22 + i * 0.002, 0.873].map((u, _, a) => u / Math.hypot(...a) * 0.096), q: 1, col: PAL[i] }); },
-    text: "Six charges thrown from the same point 7 cm from the wire at κ ≈ 0.1, their directions differing by a tenth of a degree. For a while they fly as one; then they go completely different ways. With only two conserved quantities (energy and P_φ) for three dimensions of motion the problem is not integrable, and chaos is allowed: tiny differences grow exponentially." },
+    text: "Six charges thrown from the same point 7 cm from the wire at κ ≈ 0.1, their directions differing by a tenth of a degree. For a while they fly as one; then they go completely different ways. With only two conserved quantities (energy and P_φ) for three dimensions of motion the problem is not integrable, and chaos is allowed: tiny differences grow exponentially. Yet none of them can ever leave: turn on the Forbidden zone and the only place open to them is a small pocket round the wire." },
 ];
 const PRESET = {}; PRESETS.forEach((p, i) => { p.key = i < 9 ? String(i + 1) : i === 9 ? "0" : null; PRESET[p.id] = p; });
-function runPreset(id) { const p = PRESET[id]; clearAll(); if (CUR !== 1) setCurrent(1); if (p.orient && ORIENT !== p.orient) { ORIENT = p.orient; placeLoop(); } RATE = p.rate; SHOW_GC = !!p.gc; p.make(); for (const c of PARTS) c.gtr.l.visible = SHOW_GC; SEL = PARTS[p.sel || 0] || null; CURP = id; say(p.text, 30); refreshUI(); }
+function runPreset(id) { const p = PRESET[id]; clearAll(); if (CUR !== 1) setCurrent(1); if (p.orient && ORIENT !== p.orient) { ORIENT = p.orient; placeLoop(); } RATE = p.rate; SHOW_GC = !!p.gc; brng = 11; setPlanet(!!p.planet); PLANET.wind = !!p.wind; PLANET.belt = !!p.belt; p.make(); for (const c of PARTS) c.gtr.l.visible = SHOW_GC; SEL = PARTS[p.sel || 0] || null; CURP = id; say(p.text, 30); refreshUI(); }
 
 // ---------- throwing ----------
 const _q = new THREE.Quaternion();
 function localThrow(posW, velW) { const x = LOOPG.worldToLocal(posW.clone()), u = velW.length(), d = velW.clone().applyQuaternion(LOOPG.getWorldQuaternion(_q).invert()); if (u > 1e-9) d.normalize(); const k = u / (A * wc()); return { x: [x.x, x.y, x.z], v: [d.x * k, d.y * k, d.z * k], u, k }; }
-function throwCharge(posW, velW) { const t = localThrow(posW, velW); CURP = null; if (t.u < 0.03) { const c = addCharge({ x: t.x, v: [0, 0, 0], q: SIGN }); say(`Charge ${c.id} set down at rest. A charge at rest feels no magnetic force at all (F = qv × B), so it just stays there.`, 6); return c; }
+function throwCharge(posW, velW) { const t = localThrow(posW, velW); CURP = null; if (PLANET.on && Math.hypot(...t.x) < RG) { say("That is inside the planet: throw from outside it (turn the planet off to throw at the loop itself).", 4); return null; } if (t.u < 0.03) { const c = addCharge({ x: t.x, v: [0, 0, 0], q: SIGN }); say(`Charge ${c.id} set down at rest. A charge at rest feels no magnetic force at all (F = qv × B), so it just stays there.`, 6); return c; }
   const c = addCharge({ x: t.x, v: t.v, q: SIGN }); say(`Charge ${c.id} (${SIGN > 0 ? "+" : "−"}) thrown at ${t.u.toFixed(2)} m/s: κ = ${fx(t.k)}, its circle at the centre ${cmStr(t.k * A)} in radius.`, 5); refreshUI(); return c; }
 // the predicted path: the same integrator run ahead from the release point, up to 30 a of path or 9000 steps
 const GHOST = makeTrail(0xfff2b0, 0.75, true); GHOST.l.renderOrder = 2;
 function ghostFrom(posW, velW, q) { const t = localThrow(posW, velW); GHOST.n = 0; GHOST.full = true; if (t.u < 0.03) { GHOST.l.visible = false; return; } GHOST.l.visible = true;
-  const P = { x: t.x, v: t.v, k: t.k, s: q * sgnI(), tau: 0 }; trailPush(GHOST, ...P.x); let steps = 0, path = 0; const piece = 0.03 / P.k;
+  const P = { x: t.x, v: t.v, k: t.k, s: q * sgnI(), tau: 0, Rin: PLANET.on ? RG : 0 }; trailPush(GHOST, ...P.x); let steps = 0, path = 0; const piece = 0.03 / P.k;
   while (!P.dead && steps < 9000 && path < 30) { steps += LOOP.advance(P, piece, 300); path += 0.03; trailPush(GHOST, ...P.x); } trailFlush(GHOST); GHOST.l.computeLineDistances(); }
 function ghostOff() { GHOST.l.visible = false; }
 
@@ -53291,12 +53295,13 @@ const MSG = document.getElementById("msg"); let msgT = 0, MSGTXT = "";
 function say(t, s = 5) { MSGTXT = t; MSG.textContent = t; MSG.style.display = started && !renderer.xr.isPresenting ? "block" : "none"; msgT = s; boardDirty = true; }
 function boardLines() { const L = []; const c = SEL;
   L.push(["h", `Time ${RATE}×${paused ? " (paused)" : ""} · current ${CUR < 0 ? "reversed, " : ""}×${Math.abs(CUR)} · next charge ${SIGN > 0 ? "+" : "−"}`]);
+  planetLines(L);
   if (!c) { L.push(["", "Throw a charge, or pick a lab preset."]); return L; }
   const P = c.P, x = P.x, rho = Math.hypot(x[0], x[1]), dw = Math.hypot(rho - 1, x[2]), pt = LOOP.pitch(P), u = P.k * A * wc();
   L.push(["h", `Charge ${c.id} (${c.q > 0 ? "+" : "−"})${P.dead === "wire" ? ": hit the wire" : P.dead === "away" ? ": gone off" : P.rest ? ": at rest" : ""}`]);
   if (P.rest) { L.push(["", "At rest a charge feels no magnetic force; it stays put."]); return L; }
   L.push(["", `κ = p/qB₀a = ${fx(P.k)} · circle at the centre ${cmStr(P.k * A)} in radius`]);
-  L.push(["", `Speed ${u.toFixed(2)} m/s in the room, never changing${RATE !== 1 ? ` (shown ${RATE < 1 ? "slowed to " : ""}${RATE}×)` : ""}`]);
+  L.push(["", `Speed ${u >= 0.1 ? u.toFixed(2) + " m/s" : cmStr(u) + "/s"} in the room, never changing${RATE !== 1 ? ` (shown ${RATE < 1 ? "slowed to " : ""}${RATE}×)` : ""}`]);
   L.push(["", `As a 1 m loop of 1,000 A: a ${eStr(keOf(P.k * Math.abs(CUR), 510998.95))} electron or a ${eStr(keOf(P.k * Math.abs(CUR), 938272088))} proton`]);
   L.push(["", `At ρ = ${fx(rho)} a, z = ${fx(x[2])} a, ${cmStr(dw * A)} from the wire`]);
   L.push(["", `|B| = ${fx(pt.b)} B₀ · pitch ${pt.deg.toFixed(0)}° to B ${c.mu0 ? ` · ⟨v⊥²/B⟩ ×${fx(c.muAv / c.mu0)} its start` : ""}`]);
@@ -53308,22 +53313,28 @@ function boardLines() { const L = []; const c = SEL;
   if (firsts.length > 2) L.push(["p", `Beam: first crossings from ${fx(Math.min(...firsts))} to ${fx(Math.max(...firsts))} a (${firsts.length} rays)`]);
   return L; }
 const BOARD = document.getElementById("board"); let boardDirty = true, boardT = 0;
-function drawBoardHTML() { BOARD.innerHTML = boardLines().map(([k, t]) => `<div class="${k}">${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join(""); }
+BOARD.innerHTML = `<button class="mini" data-id="miniboard"></button><div id="bc"></div>`; const BC = document.getElementById("bc"), BMINI = BOARD.firstElementChild;
+function drawBoardHTML() { BOARD.classList.toggle("min", MINI.board); BMINI.textContent = MINI.board ? "Board ▸" : "◂"; BC.style.display = MINI.board ? "none" : ""; if (MINI.board) return; BC.innerHTML = boardLines().map(([k, t]) => `<div class="${k}">${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join(""); }
+BOARD.addEventListener("click", e => { const b = e.target.closest("button"); if (b) pressBtn(b.dataset.id); });
 let PAGE = "main";
 function model() { const R = [];
   R.push([{ id: "sp", label: "Throw +", on: SIGN > 0 }, { id: "sm", label: "Throw −", on: SIGN < 0 }]);
   R.push([{ id: "pause", label: paused ? "Play" : "Pause" }, { id: "slower", label: "Time ÷2" }, { id: "faster", label: "Time ×2" }]);
   R.push([{ id: "chalf", label: "Current ÷2" }, { id: "cdbl", label: "Current ×2" }, { id: "crev", label: "Reverse I" }]);
   R.push([{ id: "lines", label: "Field lines", on: SHOW_LINES }, { id: "map", label: "|B| map", on: BMAP.visible }, { id: "gc", label: "Guiding ctrs", on: SHOW_GC }]);
-  R.push([{ id: "orient", label: ORIENT === "hoop" ? "Lay it flat" : "Stand it up" }, { id: "clear", label: "Clear" }]);
+  R.push([{ id: "orient", label: ORIENT === "hoop" ? "Lay it flat" : "Stand it up" }, { id: "fz", label: "Forbidden zone", on: SHOW_FZ }, { id: "clear", label: "Clear" }]);
+  R.push([{ id: "planet", label: "Planet", on: PLANET.on }, { id: "wind", label: "Rays from afar", on: PLANET.wind }, { id: "wkd", label: "Rays κ ÷2" }, { id: "wku", label: "Rays κ ×2" }]);
   return R; }
 function presetRows() { const R = []; for (let i = 0; i < PRESETS.length; i += 2) R.push(PRESETS.slice(i, i + 2).map(p => ({ id: "p_" + p.id, label: (p.key ? p.key + " " : "") + p.name, on: CURP === p.id }))); return R; }
 const HUD = document.getElementById("hud");
+let MINI = { hud: false, board: false };
 function drawHUD() { const row = r => `<div class="row">${r.map(b => `<button data-id="${b.id}" class="${b.on ? "on" : ""}">${b.label}</button>`).join("")}</div>`;
-  HUD.innerHTML = `<div class="t">Throw the charge</div><div class="s">Drag to throw · Shift: along the axis · Ctrl: along B</div>` + model().map(row).join("") + `<div class="t">Lab presets</div>` + presetRows().map(row).join(""); }
+  HUD.classList.toggle("min", MINI.hud); HUD.innerHTML = `<button class="mini" data-id="minihud">${MINI.hud ? "Menu ▸" : "◂"}</button>` + (MINI.hud ? "" : `<div class="t">Throw the charge</div><div class="s">Drag to throw · Shift: along the axis · Ctrl: along B</div>` + model().map(row).join("") + `<div class="t">Lab presets</div>` + presetRows().map(row).join("")); }
 HUD.addEventListener("click", e => { const b = e.target.closest("button"); if (b) pressBtn(b.dataset.id); });
 function refreshUI() { if (started) { drawHUD(); drawBoardHTML(); } drawPanel(); boardDirty = true; }
 function pressBtn(id) {
+  if (id === "minihud" || id === "miniboard") { MINI[id.slice(4)] = !MINI[id.slice(4)]; refreshUI(); return; }
+  if (id === "hideall") { const h = !(MINI.hud && MINI.board); MINI.hud = MINI.board = h; MSG.style.display = "none"; refreshUI(); return; }
   if (id === "sp" || id === "sm") { SIGN = id === "sp" ? 1 : -1; say(`Next charge: ${SIGN > 0 ? "positive" : "negative"}. Opposite charges gyrate and drift in opposite senses.`, 3); }
   else if (id === "flip") { SIGN = -SIGN; say(`Next charge: ${SIGN > 0 ? "positive" : "negative"}.`, 2); }
   else if (id === "pause") { paused = !paused; say(paused ? "Paused." : "Running.", 2); }
@@ -53335,6 +53346,7 @@ function pressBtn(id) {
   else if (id === "gc") { SHOW_GC = !SHOW_GC; for (const c of PARTS) c.gtr.l.visible = SHOW_GC; if (SHOW_GC) say("Guiding centres (white): the centre of the little circle each charge is turning on. Where the gyration is small and quick, its slow bounce and drift show up clearly.", 6); }
   else if (id === "orient") { ORIENT = ORIENT === "hoop" ? "flat" : "hoop"; placeLoop(); say(ORIENT === "hoop" ? "Standing up, axis toward you: throw through the hoop." : "Lying flat, axis up, like the diagrams in the notes (and like the Earth's field).", 4); }
   else if (id === "clear") { clearAll(); CURP = null; say("Cleared.", 2); }
+  else if (planetBtn(id)) {}
   else if (id === "lab" || id === "main") PAGE = id;
   else if (id.startsWith("p_")) { runPreset(id.slice(2)); }
   refreshUI(); }
@@ -53378,7 +53390,7 @@ addEventListener("pointermove", e => { if (LOOK) { yaw -= (e.clientX - LOOK.x) *
 addEventListener("pointerup", () => { LOOK = null; if (!DRAG.on) return; DRAG.on = false; const v = dragVel(); throwCharge(DRAG.start, v); ARROW.visible = START.visible = PLANEV.visible = false; ghostOff(); });
 renderer.domElement.addEventListener("wheel", e => { e.preventDefault(); if (DRAG.on) { DRAG.tilt = clampN(DRAG.tilt - e.deltaY * 0.001, -2, 2); dragShow(); } else { DRAG.depth = clampN(DRAG.depth - e.deltaY * 0.001, -3, 2); say(`Launch plane ${DRAG.depth === 0 ? "through the loop's centre" : cmStr(Math.abs(DRAG.depth)) + (DRAG.depth < 0 ? " nearer you than" : " beyond") + " the loop's centre"}.`, 2); } }, { passive: false });
 addEventListener("keydown", e => { keys[e.code] = true; if (!started) return; if (DRAG.on && (e.code.startsWith("Shift") || e.code.startsWith("Control"))) dragShow();
-  const k = { Space: "pause", Equal: "faster", NumpadAdd: "faster", Minus: "slower", NumpadSubtract: "slower", KeyX: "flip", KeyF: "lines", KeyG: "gc", KeyM: "map", Delete: "clear", Backspace: "clear" }[e.code]; if (k) { e.preventDefault(); pressBtn(k); }
+  const k = { Space: "pause", Equal: "faster", NumpadAdd: "faster", Minus: "slower", NumpadSubtract: "slower", KeyX: "flip", KeyF: "lines", KeyG: "gc", KeyM: "map", KeyH: "hideall", KeyZ: "fz", KeyP: "planet", Delete: "clear", Backspace: "clear" }[e.code]; if (k) { e.preventDefault(); pressBtn(k); }
   const pr = PRESETS.find(p => p.key && e.code === "Digit" + p.key); if (pr) pressBtn("p_" + pr.id); });
 addEventListener("keyup", e => { keys[e.code] = false; if (DRAG.on && (e.code.startsWith("Shift") || e.code.startsWith("Control"))) dragShow(); });
 function walk(dt) { if (renderer.xr.isPresenting) return; const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.5; pitch = clampN(pitch + ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * dt * 1.2, -1.5, 1.4); rig.position.y += ((keys.KeyR ? 1 : 0) - (keys.KeyT ? 1 : 0)) * dt; if (f || s) { const fw = V3(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V3(Math.cos(yaw), 0, -Math.sin(yaw)); rig.position.addScaledVector(fw, f * 1.3 * dt).addScaledVector(rt, s * 1.3 * dt); } camera.rotation.set(pitch, yaw, 0, "YXZ"); }
@@ -53412,9 +53424,70 @@ if (navigator.xr) { navigator.xr.isSessionSupported("immersive-vr").then(ok => {
 function begin() { if (started) return; started = true; document.getElementById("intro").classList.add("gone"); HUD.classList.remove("gone2"); BOARD.classList.remove("gone2"); refreshUI(); runPreset("bottle"); say("A charge trapped in the loop's field, the way radiation-belt particles are trapped in Earth's. Drag anywhere to throw your own, or pick another preset on the left.", 10); }
 document.getElementById("enter").addEventListener("click", begin);
 
+// ---------- stage 2: a planet round the loop, as Birkeland's terrella. The loop stands in for the currents in a planet's molten core: Earth's
+// field is that of a loop the size of its core (0.55 of its radius) carrying about 2 billion amps. So the planet here has radius RG = 1.83 a, and
+// whatever reaches its surface leaves a glowing spot where it lands (green for negative charges, red for positive). ----------
+const RG = 1.83;
+const PLANET = { on: false, hits: [], wind: false, windK: 0.005, acc: 0 };
+const HITC = document.createElement("canvas"); HITC.width = 1024; HITC.height = 512; const HITT = new THREE.CanvasTexture(HITC); HITT.colorSpace = THREE.SRGBColorSpace;
+function hitBase() { const g = HITC.getContext("2d"); g.clearRect(0, 0, 1024, 512); g.strokeStyle = "rgba(160,200,240,.22)"; g.lineWidth = 2;
+  for (const lat of [-60, -30, 0, 30, 60]) { const y = (90 - lat) / 180 * 512; g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); } for (let i = 0; i < 12; i++) { const x = i / 12 * 1024; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); } HITT.needsUpdate = true; }
+hitBase();
+const GLOBE = new THREE.Group(); GLOBE.visible = false; LOOPG.add(GLOBE);
+{ const body = new THREE.Mesh(new THREE.SphereGeometry(RG, 72, 36), new THREE.MeshStandardMaterial({ color: 0x2c5a86, roughness: 0.85, transparent: true, opacity: 0.3, depthWrite: false })); body.rotation.x = Math.PI / 2; GLOBE.add(body);
+  const skin = new THREE.Mesh(new THREE.SphereGeometry(RG * 1.004, 72, 36), new THREE.MeshBasicMaterial({ map: HITT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); skin.rotation.x = Math.PI / 2; GLOBE.add(skin); }
+// a landing: a soft spot on the equirectangular skin (the sphere's poles are on the loop's axis, so latitude is measured from the loop's plane)
+function paintHit(x, q) { const r = Math.hypot(...x), lat = Math.asin(x[2] / r), lon = Math.atan2(x[1], x[0]); PLANET.hits.push({ lat: lat / deg, q });
+  const X = ((((lon + Math.PI) / TAU) % 1) + 1) % 1 * 1024, Y = (Math.PI / 2 - lat) / Math.PI * 512, g = HITC.getContext("2d"), col = q < 0 ? "110,255,150" : "255,105,135", sx = 1 / Math.max(0.12, Math.cos(lat));
+  for (const dx of [0, -1024, 1024]) { g.save(); g.translate(X + dx, Y); g.scale(sx, 1); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 16); gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(0.35, `rgba(${col},.55)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 16, 0, TAU); g.fill(); g.restore(); }
+  HITT.needsUpdate = true; }
+function setPlanet(on) { const was = PLANET.on; PLANET.on = planetOn = on; GLOBE.visible = on; if (!on) PLANET.wind = PLANET.belt = false; for (const c of PARTS) c.P.Rin = on ? RG : 0; if (on) ORIENT = "flat"; if (on !== was || on) placeLoop(); }
+// the belt preset's predictions, in the loop's real field: where the field line from (4 a, equator) meets the ground, and the loss cone there
+let BELT = null;
+function beltFoot(req = 4) { if (BELT) return BELT; let r = req, z = 0; const b = [0, 0, 0]; for (let i = 0; i < 200000; i++) { LOOP.field(r, 0, z, b); const m = Math.hypot(b[0], b[2]), h = 0.002 * Math.max(1, Math.hypot(r, z)); r -= h * b[0] / m; z -= h * b[2] / m; if (Math.hypot(r, z) < RG) break; }
+  const bf = Math.hypot(...LOOP.field(r, 0, z, [0, 0, 0])), be = Math.abs(LOOP.field(req, 0, 0, [0, 0, 0])[2]); return BELT = { lat: Math.atan2(z, r) / deg, dip: Math.acos(Math.sqrt(RG / req)) / deg, lc: Math.asin(Math.sqrt(be / bf)) / deg }; }
+// Stormer's bound for a dipole of moment m: a charge from far away reaches radius r at latitude L only if p/q > (mu0 m/4pi) cos^4 L / (r^2 (1 + sqrt(1 - cos^3 L sin(th) sin(ph)))^2);
+// for this loop mu0 m/4pi = B0 a^3 / 2, so in kappa: kc = cos^4 L / (2 r^2 D^2), D = 2 straight down, 1 + sqrt(1 + cos^3 L) from the most favoured side
+function stLat(k, fav) { for (let Lt = 0; Lt <= 90; Lt += 0.1) { const c = Math.cos(Lt * deg), D = fav ? 1 + Math.sqrt(1 + c ** 3) : 2; if (k >= c ** 4 / (2 * RG * RG * D * D)) return Lt; } return 90; }
+// the belt: charges put on the shell through (4 a, equator) at a random longitude, pitch 3-45 degrees, gyration phase and direction (up or down)
+let brng = 11; const brnd = () => ((brng = (brng * 16807) % 2147483647) / 2147483647);
+function beltCharge(inj) { const ph = brnd() * TAU, a = (3 + 42 * brnd()) * deg, dn = brnd() < 0.5 ? 1 : -1, ps = brnd() * TAU, q = brnd() < 0.5 ? 1 : -1, er = [Math.cos(ph), Math.sin(ph), 0], ef = [-Math.sin(ph), Math.cos(ph), 0];
+  const dir = [0, 1, 2].map(j => Math.sin(a) * (Math.cos(ps) * ef[j] + Math.sin(ps) * er[j]) + (j === 2 ? dn * Math.cos(a) : 0)); return addCharge({ ...gcStart([4 * Math.cos(ph), 4 * Math.sin(ph), 0], dir, 0.0008, q), ntr: 6000, keepSel: true, wind: inj }); }
+function beltStep(dt) { if (!PLANET.belt || !PLANET.on) return; PLANET.bacc = (PLANET.bacc || 0) + dt * 4; while (PLANET.bacc >= 1) { PLANET.bacc--; if (PARTS.filter(c => c.wind && !c.P.dead).length < 80) beltCharge(true); } }
+// rays from afar: charges of both signs from every direction, 14 a out, aimed within 2.5 a of the centre; 30 a second, at most 110 in flight
+let wrng = 5; const wrnd = () => ((wrng = (wrng * 16807) % 2147483647) / 2147483647);
+function windStep(dt) { beltStep(dt); if (!PLANET.wind || !PLANET.on) return; PLANET.acc += dt * 30; let alive = PARTS.filter(c => c.wind && !c.P.dead).length;
+  while (PLANET.acc >= 1) { PLANET.acc--; if (alive >= 110) continue; const u = 2 * wrnd() - 1, ph = TAU * wrnd(), sq = Math.sqrt(1 - u * u), x = [14 * sq * Math.cos(ph), 14 * sq * Math.sin(ph), 14 * u]; let t; do { t = [wrnd() * 5 - 2.5, wrnd() * 5 - 2.5, wrnd() * 5 - 2.5]; } while (Math.hypot(...t) > 2.5);
+    const d = t.map((v, j) => v - x[j]), m = Math.hypot(...d), q = wrnd() < 0.5 ? 1 : -1; addCharge({ x, v: d.map(v => v / m * PLANET.windK), q, col: q > 0 ? 0xff8aa0 : 0x7cf0a0, ntr: 1500, wind: true, keepSel: true }); alive++; } }
+function windSweep(dt) { for (let i = PARTS.length - 1; i >= 0; i--) { const c = PARTS[i]; if (c.wind && c.P.dead) { c.deadT += dt; if (c.deadT > 2.5) removeCharge(c); } } }
+function planetLines(L) { if (!PLANET.on) return; const H = PLANET.hits;
+  if (H.length) { const a = H.map(h => Math.abs(h.lat)).sort((x, y) => x - y), n = H.filter(h => h.lat > 0).length; L.push(["h", `Planet: ${H.length} landed (${n} north, ${H.length - n} south) at latitudes ${a[0].toFixed(0)}° to ${a[a.length - 1].toFixed(0)}°, median ${a[a.length >> 1].toFixed(0)}°`]); }
+  else L.push(["", "Planet: nothing has reached the ground yet."]);
+  if (PLANET.belt) { const f = beltFoot(); L.push(["p", `The belt's field line (4 a out at the equator) meets the ground at ${f.lat.toFixed(1)}° (traced in the loop's field; a pure dipole would say ${f.dip.toFixed(1)}°). Loss cone: pitch under ${f.lc.toFixed(1)}° at the equator reaches the ground.`]); }
+  if (PLANET.wind) L.push(["p", `Rays from afar at κ = ${fx(PLANET.windK)}: Størmer's dipole bound lets none land below ${stLat(PLANET.windK, 1).toFixed(0)}° (${stLat(PLANET.windK, 0).toFixed(0)}° coming straight down).`]); }
+function planetBtn(id) {
+  if (id === "planet") { setPlanet(!PLANET.on); say(PLANET.on ? "A planet round the loop, as in Birkeland's terrella: the loop plays the currents in its molten core (Earth's field is a loop the size of its core carrying some 2 billion amps). Whatever reaches the ground leaves a glow: green for negative charges, red for positive." : "Planet off.", 8); return true; }
+  if (id === "wind") { if (!PLANET.on) setPlanet(true); PLANET.wind = !PLANET.wind; if (PLANET.wind && RATE < 32) RATE = 64; say(PLANET.wind ? "Charges arriving from every direction far away, like cosmic rays. Watch where on the planet they manage to land." : "Rays from afar off.", 6); return true; }
+  if (id === "wkd" || id === "wku") { PLANET.windK = clampN(PLANET.windK * (id === "wku" ? 2 : 0.5), 0.000625, 0.16); say(`Rays from afar now at κ = ${fx(PLANET.windK)}: ${id === "wku" ? "stiffer, they reach lower latitudes" : "softer, only the polar caps"}. (Clear to wipe the old spots.)`, 5); return true; }
+  if (id === "fz") { SHOW_FZ = !SHOW_FZ; FZ.key = ""; if (SHOW_FZ) say("The forbidden zone of the selected charge, on the half-plane through the axis that it is in (the plane turns with it). With energy and P_φ both fixed, it can only be where |P_φ − qρA_φ| ≤ pρ; the red region is where it can never go, whatever it does.", 10); return true; }
+  return false; }
+PRESETS.push(
+  { id: "aurora", name: "Planet: belts and aurorae", planet: true, belt: true, orient: "flat", rate: 256, make() { for (let i = 0; i < 48; i++) beltCharge(false); },
+    text: "Charges trapped on one shell of field lines, 4 a out at the equator, with random pitch angles from 3° to 45°, and more injected onto it all the time (4 a second). Those with pitch under the loss cone (about 15° here) mirror below the ground: they land within one bounce, where their field line meets the planet, in an oval round each pole: the auroral ovals, north and south. The rest stay trapped as a radiation belt, + and − drifting round opposite ways. (Real aurorae need more: the ovals are fed from the magnetotail, with acceleration along field lines; this is the trapping-and-loss part.)" },
+  { id: "cosmic", name: "Planet: rays from deep space", planet: true, wind: true, orient: "flat", rate: 128, make() { PLANET.windK = 0.01; },
+    text: "Charges arriving from every direction far away, at κ = 0.01, like cosmic rays or Birkeland's cathode rays. Far out the field is too weak to bend them much; near the planet it turns them back, unless they come down near the poles, where the field lines run nearly along their path. So they land only in the polar caps. Raise κ (Rays κ ×2) and the caps widen toward the equator: Størmer's cutoff, which is why cosmic rays reach the ground more easily at high latitudes." });
+PRESETS.forEach(p => { PRESET[p.id] = p; });
+// the forbidden zone: the half-plane through the axis that holds the selected charge, red where |P_phi - s rho A_phi| > kappa rho
+let SHOW_FZ = false; const FZ = { key: "", c: document.createElement("canvas") }; FZ.c.width = 300; FZ.c.height = 480; const FZT = new THREE.CanvasTexture(FZ.c); FZT.colorSpace = THREE.SRGBColorSpace;
+const FZG = new THREE.Group(); { const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 8), new THREE.MeshBasicMaterial({ map: FZT, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = Math.PI / 2; m.position.x = 2.5; FZG.add(m); } FZG.visible = false; LOOPG.add(FZG);
+function fzUpdate() { const c = SEL; if (!SHOW_FZ || !c || c.P.rest) { FZG.visible = false; return; } const P = c.P; FZG.visible = true; FZG.rotation.z = Math.atan2(P.x[1], P.x[0]); const key = c.id + ":" + CUR; if (key === FZ.key) return; FZ.key = key;
+  const W = 300, H = 480, pp = LOOP.pphi(P), F = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const rho = (i + 0.5) / W * 5, z = 4 - (j + 0.5) / H * 8; F[j * W + i] = Math.abs(pp - P.s * rho * LOOP.aphi(rho, z)) > P.k * rho ? 1 : 0; }
+  const g = FZ.c.getContext("2d"), img = g.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const f = F[j * W + i], o = (j * W + i) * 4, edge = (i > 0 && F[j * W + i - 1] !== f) || (j > 0 && F[(j - 1) * W + i] !== f);
+    if (edge) { img.data[o] = 255; img.data[o + 1] = 140; img.data[o + 2] = 110; img.data[o + 3] = 230; } else if (f) { img.data[o] = 220; img.data[o + 1] = 60; img.data[o + 2] = 50; img.data[o + 3] = 45; } } g.putImageData(img, 0, 0); FZT.needsUpdate = true; }
+
 // ---------- the frame ----------
 const clock = new THREE.Clock();
-function tick(dt) { if (!paused) for (const c of PARTS) stepCharge(c, dt); arrowsUpdate(dt); flashesUpdate(dt); bmapFace(); for (const c of PARTS) if (c.mesh.visible) c.mesh.children[0].material.opacity = c === SEL ? 1 : 0.6;
+function tick(dt) { if (!paused) { windStep(dt); for (const c of PARTS) stepCharge(c, dt); } windSweep(dt); fzUpdate(); arrowsUpdate(dt); flashesUpdate(dt); bmapFace(); for (const c of PARTS) if (c.mesh.visible) c.mesh.children[0].material.opacity = c === SEL ? 1 : 0.6;
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { MSG.style.display = "none"; boardDirty = true; } }
   boardT -= dt; if (boardT <= 0 || boardDirty) { boardT = 0.25; boardDirty = false; if (renderer.xr.isPresenting) drawBoardVR(); else if (started) drawBoardHTML(); } }
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); walk(dt); handsUpdate(); updatePointer(); if (renderer.xr.isPresenting) boardVRPlace(); tick(dt); renderer.render(scene, camera); });
