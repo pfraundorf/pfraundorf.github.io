@@ -20,7 +20,15 @@
   #hud button:hover{background:#2c4458} #hud button.on{background:#3d5a2c;border-color:#6a9a4a}
   #board{right:10px;top:10px;width:340px;font-size:12.5px} #board .h{font-weight:600;color:#ffe2a0;font-size:13.5px} #board div{margin:2px 0} #board .p{color:#a8f0b8} #board .w{color:#ffb4a0}
   #msg{left:50%;bottom:14px;transform:translateX(-50%);max-width:760px;font-size:13.5px;display:none}
-  .gone2{display:none!important} .pane.min{width:auto!important;padding:6px}
+  .gone2{display:none!important}
+  #lab{right:10px;top:10px;width:410px;max-height:calc(100vh - 20px);overflow:auto;font-size:12.5px} #lab .t{font-weight:600;color:#ffe2a0;font-size:14px;margin-bottom:4px}
+  #lab select,#lab input{font:13px -apple-system,sans-serif;background:#0f1c27;color:#e8eef4;border:1px solid #2f4658;border-radius:5px;padding:3px 5px;max-width:100%}
+  #lab .qq{margin:6px 0;color:#d8e6f0} #lab .grid input,#lab .grid select{width:100%;box-sizing:border-box;min-width:0} #lab .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:6px 0} #lab label{display:flex;flex-direction:column;gap:2px;color:#9fb8c8;font-size:11.5px}
+  #lab .row{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:5px 0} #lab .row label{flex-direction:row;align-items:center;gap:4px}
+  #lab button{padding:5px 9px;font:600 12px -apple-system,sans-serif;color:#eaf2f8;background:#1d2e3c;border:1px solid #2f4658;border-radius:6px;cursor:pointer} #lab button.go2{background:#2e5a7a}
+  #lab .tbl{max-height:190px;overflow:auto;margin:6px 0} #lab table{border-collapse:collapse;font-size:11.5px;width:100%} #lab th,#lab td{border-bottom:1px solid #22364a;padding:2px 4px;text-align:right;white-space:nowrap} #lab th{color:#ffe2a0;position:sticky;top:0;background:#0f1a24}
+  #lab canvas{width:100%;border-radius:6px} #lab .p{color:#a8f0b8} #lab .w{color:#ffb4a0;min-height:0} #lab .law{color:#ffe9b8;background:#24201a;border-radius:6px;padding:6px} #lab .dim2{color:#7f96a6} #lab #instr{color:#c8d8e4;font-size:11.5px}
+  @media (max-width:1000px){#lab{width:330px}} .pane.min{width:auto!important;padding:6px}
   .pane button.mini{float:right;margin:-2px -4px 0 6px;padding:2px 8px;font:600 12px -apple-system,sans-serif;color:#cfe0ec;background:#1d2e3c;border:1px solid #2f4658;border-radius:6px;cursor:pointer}
   @media (max-width:1000px){#hud{width:220px;font-size:12px}#hud button{font-size:11px;padding:4px 3px}#board{width:270px;font-size:11.5px}#msg{font-size:12.5px;max-width:92vw}}
 </style></head><body>
@@ -34,14 +42,15 @@
   Because B does no work, all of this holds at any speed, relativistic ones included, with p = γmv.</p>
   <p><b>On a screen:</b> press anywhere to set a charge down, drag out its velocity arrow (how far it would go in a second), and let go; a dashed line predicts its path.
   <kbd>Shift</kbd> aims the arrow along the loop's axis, <kbd>Ctrl</kbd> along the magnetic field where you start. The wheel moves the launch plane nearer or farther (while dragging, it tilts the arrow in or out).
-  Click a charge to read it on the board. <kbd>space</kbd> pause, <kbd>+</kbd>/<kbd>-</kbd> time, <kbd>X</kbd> sign of the next charge, <kbd>F</kbd> field lines, <kbd>G</kbd> guiding centres, <kbd>P</kbd> planet, <kbd>Z</kbd> forbidden zone, <kbd>H</kbd> hide the panels, <kbd>Del</kbd> clear,
+  Click a charge to read it on the board. <kbd>space</kbd> pause, <kbd>+</kbd>/<kbd>-</kbd> time, <kbd>X</kbd> sign of the next charge, <kbd>F</kbd> field lines, <kbd>G</kbd> guiding centres, <kbd>P</kbd> planet, <kbd>Z</kbd> forbidden zone, <kbd>H</kbd> hide the panels, <kbd>L</kbd> the modeling lab, <kbd>Del</kbd> clear,
   right-drag or arrow keys to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>R</kbd>/<kbd>T</kbd> up/down. The lab presets on the left set up the classic trajectories one at a time.</p>
   <p><b>In VR or mixed reality:</b> pull either trigger to take a charge in your hand (its predicted path follows your swing) and let go mid-swing to throw it. Squeeze a grip with your hand at the wire to
   pick up the whole loop and turn it; the charges and their tracks come with it. The menu on your left wrist sets the charge's sign, the current, time, the views and the lab presets.
   <b>X</b> pause, <b>Y</b> clear, <b>A</b> flips the sign.</p>
   <p><button class="go" id="enter">Enter the laboratory</button></p>
   <p><b>The planet:</b> the Planet button wraps the loop in a globe 1.83 loop radii across, the proportions of the Earth round its core, whose currents the loop stands in for (Earth's field is that of a loop the size of its core carrying about 2 billion amps). What reaches the ground leaves a glow where it lands. Two presets use it: a radiation belt whose loss cone feeds two auroral ovals, and rays from deep space that get down only near the poles (Størmer's cutoff). The Forbidden zone button shows, on the half-plane that carries the selected charge round the axis, the region its energy and angular momentum keep it out of.</p>
-  <p class="dim">Built so far: the field, throwing, field lines, the lab presets, the planet and the forbidden zone. Coming: instruments for finding the laws yourself, and games.
+  <p><b>The modeling lab</b> (on a screen): the theory is hidden. Five investigations (circling near the centre, the lens, the mirror, drifting round the loop, the polar cutoff speed) each pose a question; you choose the settings, predict, run, and every run is measured from the path itself (ruler and stopwatch) into a table you can graph, fit, extend with your own columns, and copy into a spreadsheet. The charges are a "mystery particle": finding its charge-to-mass ratio is one of the tasks.</p>
+  <p class="dim">Built so far: the field, throwing, field lines, the lab presets, the planet, the forbidden zone and the modeling lab. Coming: games.
   The loop is an infinitely thin, steady current; the charges don't radiate and don't feel each other. Changing the current here is instant (the electric field such a change would induce is ignored).</p>
 </div></div>
 <div id="hud" class="pane gone2"></div><div id="board" class="pane gone2"></div><div id="msg" class="pane"></div>
@@ -53125,7 +53134,7 @@ const LOOP = (() => {
       const px = v[0] + (v[1] * tz - v[2] * ty), py = v[1] + (v[2] * tx - v[0] * tz), pz = v[2] + (v[0] * ty - v[1] * tx);
       v[0] += (py * tz - pz * ty) * f; v[1] += (pz * tx - px * tz) * f; v[2] += (px * ty - py * tx) * f;
       x[0] += v[0] * h / 2; x[1] += v[1] * h / 2; x[2] += v[2] * h / 2; left -= h; P.tau += h;
-      const rr = Math.hypot(x[0], x[1]); if (P.Rin && rr * rr + x[2] * x[2] < P.Rin * P.Rin) { P.dead = "ground"; break; } if (Math.hypot(rr - 1, x[2]) < WIRE) { P.dead = "wire"; break; } if (Math.hypot(rr, x[2]) > RMAX && x[0] * v[0] + x[1] * v[1] + x[2] * v[2] > 0) { P.dead = "away"; break; } }
+      const rr = Math.hypot(x[0], x[1]); if (P.Rin && rr * rr + x[2] * x[2] < P.Rin * P.Rin) { P.dead = "ground"; break; } if (Math.hypot(rr - 1, x[2]) < WIRE) { P.dead = "wire"; break; } if (Math.hypot(rr, x[2]) > (P.Rout || RMAX) && x[0] * v[0] + x[1] * v[1] + x[2] * v[2] > 0) { P.dead = "away"; break; } }
     return n; }
   // the two exact constants: the speed (energy) and the canonical angular momentum about the axis, P_phi = rho v_phi + s rho A_phi (in m v0 a)
   function pphi(P) { const [x, y, z] = P.x, rho = Math.hypot(x, y); return (x * P.v[1] - y * P.v[0]) + P.s * rho * aphi(rho, z); }
@@ -53314,7 +53323,7 @@ function boardLines() { const L = []; const c = SEL;
   return L; }
 const BOARD = document.getElementById("board"); let boardDirty = true, boardT = 0;
 BOARD.innerHTML = `<button class="mini" data-id="miniboard"></button><div id="bc"></div>`; const BC = document.getElementById("bc"), BMINI = BOARD.firstElementChild;
-function drawBoardHTML() { BOARD.classList.toggle("min", MINI.board); BMINI.textContent = MINI.board ? "Board ▸" : "◂"; BC.style.display = MINI.board ? "none" : ""; if (MINI.board) return; BC.innerHTML = boardLines().map(([k, t]) => `<div class="${k}">${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join(""); }
+function drawBoardHTML() { if (MODEL_ON) { modelInstr(); return; } BOARD.classList.toggle("min", MINI.board); BMINI.textContent = MINI.board ? "Board ▸" : "◂"; BC.style.display = MINI.board ? "none" : ""; if (MINI.board) return; BC.innerHTML = boardLines().map(([k, t]) => `<div class="${k}">${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join(""); }
 BOARD.addEventListener("click", e => { const b = e.target.closest("button"); if (b) pressBtn(b.dataset.id); });
 let PAGE = "main";
 function model() { const R = [];
@@ -53324,6 +53333,7 @@ function model() { const R = [];
   R.push([{ id: "lines", label: "Field lines", on: SHOW_LINES }, { id: "map", label: "|B| map", on: BMAP.visible }, { id: "gc", label: "Guiding ctrs", on: SHOW_GC }]);
   R.push([{ id: "orient", label: ORIENT === "hoop" ? "Lay it flat" : "Stand it up" }, { id: "fz", label: "Forbidden zone", on: SHOW_FZ }, { id: "clear", label: "Clear" }]);
   R.push([{ id: "planet", label: "Planet", on: PLANET.on }, { id: "wind", label: "Rays from afar", on: PLANET.wind }, { id: "wkd", label: "Rays κ ÷2" }, { id: "wku", label: "Rays κ ×2" }]);
+  R.push([{ id: "modeling", label: "Modeling lab: find the laws yourself", on: MODEL_ON }]);
   return R; }
 function presetRows() { const R = []; for (let i = 0; i < PRESETS.length; i += 2) R.push(PRESETS.slice(i, i + 2).map(p => ({ id: "p_" + p.id, label: (p.key ? p.key + " " : "") + p.name, on: CURP === p.id }))); return R; }
 const HUD = document.getElementById("hud");
@@ -53347,6 +53357,7 @@ function pressBtn(id) {
   else if (id === "orient") { ORIENT = ORIENT === "hoop" ? "flat" : "hoop"; placeLoop(); say(ORIENT === "hoop" ? "Standing up, axis toward you: throw through the hoop." : "Lying flat, axis up, like the diagrams in the notes (and like the Earth's field).", 4); }
   else if (id === "clear") { clearAll(); CURP = null; say("Cleared.", 2); }
   else if (planetBtn(id)) {}
+  else if (modelBtn(id)) {}
   else if (id === "lab" || id === "main") PAGE = id;
   else if (id.startsWith("p_")) { runPreset(id.slice(2)); }
   refreshUI(); }
@@ -53389,8 +53400,8 @@ renderer.domElement.addEventListener("pointerdown", e => { if (!started) return;
 addEventListener("pointermove", e => { if (LOOK) { yaw -= (e.clientX - LOOK.x) * 0.004; pitch = clampN(pitch - (e.clientY - LOOK.y) * 0.004, -1.5, 1.4); LOOK.x = e.clientX; LOOK.y = e.clientY; return; } if (!DRAG.on) return; const p = rayAt(e).intersectPlane(launchPlane(), V3()); if (p) { DRAG.end = p; dragShow(); } });
 addEventListener("pointerup", () => { LOOK = null; if (!DRAG.on) return; DRAG.on = false; const v = dragVel(); throwCharge(DRAG.start, v); ARROW.visible = START.visible = PLANEV.visible = false; ghostOff(); });
 renderer.domElement.addEventListener("wheel", e => { e.preventDefault(); if (DRAG.on) { DRAG.tilt = clampN(DRAG.tilt - e.deltaY * 0.001, -2, 2); dragShow(); } else { DRAG.depth = clampN(DRAG.depth - e.deltaY * 0.001, -3, 2); say(`Launch plane ${DRAG.depth === 0 ? "through the loop's centre" : cmStr(Math.abs(DRAG.depth)) + (DRAG.depth < 0 ? " nearer you than" : " beyond") + " the loop's centre"}.`, 2); } }, { passive: false });
-addEventListener("keydown", e => { keys[e.code] = true; if (!started) return; if (DRAG.on && (e.code.startsWith("Shift") || e.code.startsWith("Control"))) dragShow();
-  const k = { Space: "pause", Equal: "faster", NumpadAdd: "faster", Minus: "slower", NumpadSubtract: "slower", KeyX: "flip", KeyF: "lines", KeyG: "gc", KeyM: "map", KeyH: "hideall", KeyZ: "fz", KeyP: "planet", Delete: "clear", Backspace: "clear" }[e.code]; if (k) { e.preventDefault(); pressBtn(k); }
+addEventListener("keydown", e => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; keys[e.code] = true; if (!started) return; if (DRAG.on && (e.code.startsWith("Shift") || e.code.startsWith("Control"))) dragShow();
+  const k = { Space: "pause", Equal: "faster", NumpadAdd: "faster", Minus: "slower", NumpadSubtract: "slower", KeyX: "flip", KeyF: "lines", KeyG: "gc", KeyM: "map", KeyH: "hideall", KeyZ: "fz", KeyP: "planet", KeyL: "modeling", Delete: "clear", Backspace: "clear" }[e.code]; if (k) { e.preventDefault(); pressBtn(k); }
   const pr = PRESETS.find(p => p.key && e.code === "Digit" + p.key); if (pr) pressBtn("p_" + pr.id); });
 addEventListener("keyup", e => { keys[e.code] = false; if (DRAG.on && (e.code.startsWith("Shift") || e.code.startsWith("Control"))) dragShow(); });
 function walk(dt) { if (renderer.xr.isPresenting) return; const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.5; pitch = clampN(pitch + ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * dt * 1.2, -1.5, 1.4); rig.position.y += ((keys.KeyR ? 1 : 0) - (keys.KeyT ? 1 : 0)) * dt; if (f || s) { const fw = V3(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V3(Math.cos(yaw), 0, -Math.sin(yaw)); rig.position.addScaledVector(fw, f * 1.3 * dt).addScaledVector(rt, s * 1.3 * dt); } camera.rotation.set(pitch, yaw, 0, "YXZ"); }
@@ -53427,7 +53438,7 @@ document.getElementById("enter").addEventListener("click", begin);
 // ---------- stage 2: a planet round the loop, as Birkeland's terrella. The loop stands in for the currents in a planet's molten core: Earth's
 // field is that of a loop the size of its core (0.55 of its radius) carrying about 2 billion amps. So the planet here has radius RG = 1.83 a, and
 // whatever reaches its surface leaves a glowing spot where it lands (green for negative charges, red for positive). ----------
-const RG = 1.83;
+let RG = 1.83;
 const PLANET = { on: false, hits: [], wind: false, windK: 0.005, acc: 0 };
 const HITC = document.createElement("canvas"); HITC.width = 1024; HITC.height = 512; const HITT = new THREE.CanvasTexture(HITC); HITT.colorSpace = THREE.SRGBColorSpace;
 function hitBase() { const g = HITC.getContext("2d"); g.clearRect(0, 0, 1024, 512); g.strokeStyle = "rgba(160,200,240,.22)"; g.lineWidth = 2;
@@ -53441,6 +53452,7 @@ function paintHit(x, q) { const r = Math.hypot(...x), lat = Math.asin(x[2] / r),
   const X = ((((lon + Math.PI) / TAU) % 1) + 1) % 1 * 1024, Y = (Math.PI / 2 - lat) / Math.PI * 512, g = HITC.getContext("2d"), col = q < 0 ? "110,255,150" : "255,105,135", sx = 1 / Math.max(0.12, Math.cos(lat));
   for (const dx of [0, -1024, 1024]) { g.save(); g.translate(X + dx, Y); g.scale(sx, 1); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 16); gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(0.35, `rgba(${col},.55)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 16, 0, TAU); g.fill(); g.restore(); }
   HITT.needsUpdate = true; }
+function setRG(r) { RG = r; GLOBE.scale.setScalar(r / 1.83); for (const c of PARTS) if (c.P.Rin) c.P.Rin = r; }
 function setPlanet(on) { const was = PLANET.on; PLANET.on = planetOn = on; GLOBE.visible = on; if (!on) PLANET.wind = PLANET.belt = false; for (const c of PARTS) c.P.Rin = on ? RG : 0; if (on) ORIENT = "flat"; if (on !== was || on) placeLoop(); }
 // the belt preset's predictions, in the loop's real field: where the field line from (4 a, equator) meets the ground, and the loss cone there
 let BELT = null;
@@ -53493,4 +53505,175 @@ function tick(dt) { if (!paused) { windStep(dt); for (const c of PARTS) stepChar
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); walk(dt); handsUpdate(); updatePointer(); if (renderer.xr.isPresenting) boardVRPlace(); tick(dt); renderer.render(scene, camera); });
 drawPanel();
 window.__LL = { LOOP, tick, PARTS, PRESETS, runPreset, pressBtn, throwCharge, ghostFrom, LOOPG, get SEL() { return SEL; }, boardLines, camera, V3 };
+// model.js -- stage 3: the modeling laboratory. In the spirit of Modeling Instruction: the theory is hidden, and students get a question, a launcher
+// with settings they choose, measurements taken from the simulated path itself (a ruler and a stopwatch, never a formula), a data table, a graph
+// with fits, and columns they define themselves. They make a prediction before a run and see how it held up; the textbook law is shown only when asked.
+// Real units here: the loop is 1 m across, its current is in kA, and the charges are a "mystery particle" whose q/m = W0 / B0(1 kA) = 7,960 C/kg,
+// so a charge at 1 m/s near the centre of a 1 kA loop circles 10 cm out, and every relation the students find holds in SI units.
+var MODEL_ON = false;
+const B1_mT = 4e-7 * Math.PI * 1000 / (2 * A) * 1000;   // field at the centre for 1 kA, in mT (1.2566)
+const QM = W0 / (B1_mT * 1e-3);                            // the mystery particle's q/m, C/kg
+const tSec = (tau, I) => tau / (W0 * I);                    // physics time to seconds of real time, for a current of I kA
+const bmT = (x, I) => Math.hypot(...LOOP.field(x[0], x[1], x[2], [0, 0, 0])) * B1_mT * I;
+function integrate(P, tauMax, chunk, stop) { while (!P.dead && P.tau < tauMax) { LOOP.advance(P, chunk, 200000); if (stop(P)) return true; } return false; }
+const r3 = v => +v.toPrecision(3);
+let srng = 3; const srnd = () => ((srng = (srng * 16807) % 2147483647) / 2147483647);
+
+// each investigation: its question, the settings (key, label, default, min, max), what is measured (key, label), how a run is set up, measured
+// (offline, from the integrated path) and shown (the same start, flown in the room), and the textbook law, hidden until asked for
+const LABS = [
+  { id: "gyro", name: "1 · Circling near the centre", orient: "hoop", rate: 1,
+    q: "Launch a charge from the centre of the loop, square to the axis (through the hoop's plane). It goes round in a circle. How do the circle's radius r and the time per turn T depend on the speed v, on the current I, and on the sign of the charge? Can you find the particle's charge-to-mass ratio?",
+    inputs: [["v", "Speed v (m/s)", 0.5, 0.02, 4], ["I", "Current I (kA)", 1, 0.1, 10], ["q", "Sign of charge (+1 or −1)", 1, -1, 1]],
+    cols: [["B", "B at the launch point (mT)"], ["r", "Radius r (cm)"], ["T", "Time per turn T (s)"], ["sense", "Turns +1 with the current, −1 against"]],
+    run(V) { const k = V.v / (A * W0 * V.I), s = V.q < 0 ? -1 : 1, P = { x: [0, 0, 0], v: [k, 0, 0], k, s, tau: 0 }; let dmax = 0, prev = 0, Tr = null, ang = 0, lp = 0;
+      integrate(P, 400, 0.004, P => { const d = Math.hypot(...P.x); if (d > dmax) dmax = d; const ph = Math.atan2(P.v[1], P.v[0]); let dp = ph - lp; if (dp > Math.PI) dp -= TAU; if (dp < -Math.PI) dp += TAU; ang += dp; lp = ph; if (P.tau > 1 && d < 0.3 * dmax && d > prev) { Tr = P.tau; return true; } prev = d; return false; });
+      addCharge({ x: [0, 0, 0], v: [k, 0, 0], q: s });
+      return P.dead === "wire" ? { note: "It hit the wire: too fast for a circle inside the loop." } : { B: r3(B1_mT * V.I), r: r3(dmax / 2 * A * 100), T: Tr ? r3(tSec(Tr, V.I)) : NaN, sense: ang > 0 ? 1 : -1 }; },
+    law: "r = v / ((q/m) B) and T = 2π / ((q/m) B). The radius grows in proportion to the speed, but the time per turn does not depend on the speed at all: a faster charge goes round a bigger circle in the same time. Both shrink as 1/B, and B ∝ I (1.257 mT per kA at the centre). From r = v/((q/m)B): q/m = v/(rB) ≈ 7,960 C/kg for this particle. Positive charges turn against the current, negative with it. (The field is not quite uniform, so big circles come out a little off.)" },
+  { id: "lens", name: "2 · The loop as a lens", orient: "hoop", rate: 0.25,
+    q: "Send a beam of charges along the axis direction, in a ring of radius r₀ around it, from 4 m away. After passing through the loop they cross the axis at some distance f beyond it. How does f depend on the speed, the current, the ring's radius and the sign of the charge?",
+    inputs: [["v", "Speed v (m/s)", 4, 0.5, 10], ["I", "Current I (kA)", 1, 0.1, 10], ["r0", "Ring radius r₀ (cm)", 7.5, 1, 40], ["q", "Sign of charge (+1 or −1)", 1, -1, 1]],
+    cols: [["f", "Crosses the axis at f (cm beyond the loop)"]],
+    run(V) { const k = V.v / (A * W0 * V.I), s = V.q < 0 ? -1 : 1, r0 = V.r0 / (A * 100), P = { x: [r0, 0, -8], v: [0, 0, k], k, s, tau: 0 }; let pv = -1, f = null;
+      integrate(P, 1e5, 0.01 / k, P => { const rho = Math.hypot(P.x[0], P.x[1]), vr = (P.x[0] * P.v[0] + P.x[1] * P.v[1]) / (rho + 1e-12); if (P.x[2] > -3 && pv < 0 && vr >= 0) { f = P.x[2]; return true; } pv = vr; return false; });
+      for (let i = 0; i < 6; i++) { const p = i * TAU / 6; addCharge({ x: [r0 * Math.cos(p), r0 * Math.sin(p), -8], v: [0, 0, k], q: s, col: PAL[i] }); }
+      return f === null ? { f: NaN, note: "The beam had not crossed the axis by 8 m beyond the loop." } : { f: r3(f * A * 100) }; },
+    law: "For a weak lens f = 32 p² / (3π q² B₀² a), so f ∝ v²/I² (with B₀ ∝ I), the same for either sign. Faster charges focus farther (chromatic aberration); rays farther from the axis cross a little sooner (spherical aberration). For slow charges the lens is 'thick' and focuses inside the field, and the formula fails. Reversing the sign (or the current) rotates the beam the other way as it passes, but focuses it the same." },
+  { id: "mirror", name: "3 · Turning back: the mirror", orient: "hoop", rate: 4,
+    q: "Launch a slow charge spiralling along the axis toward the loop from a distance z₀, its motion at an angle α to the axis. Where the field is strong enough, it turns back. Measure the field B where it starts and B where it turns. How do they depend on α? On the speed? Find a rule that predicts where it turns.",
+    inputs: [["alpha", "Angle α to the axis (°)", 40, 2, 88], ["v", "Speed v (m/s)", 0.1, 0.02, 1], ["z0", "Start z₀ (cm from the loop's plane)", 110, 30, 250], ["I", "Current I (kA)", 1, 0.1, 10]],
+    cols: [["Bs", "B at the start (mT)"], ["zt", "Turns at z (cm)"], ["Bt", "B where it turns (mT)"]],
+    run(V) { const k = V.v / (A * W0 * V.I), z0 = V.z0 / (A * 100), al = V.alpha * deg, g = [0, 0, 0];
+      const S = gcStart([0, 0, z0], [Math.sin(al), 0, -Math.cos(al)], k, 1), P = { x: S.x, v: S.v, k, s: sgnI(), tau: 0 }, Bs = bmT(P.x, V.I); let gmin = 1e9, zt = null, Bt = null;
+      integrate(P, 4e5, 0.05, P => { LOOP.gc(P, g); if (g[2] < gmin) gmin = g[2]; if (g[2] > gmin + 2e-4 * Math.max(1, k * 50)) { zt = gmin; Bt = bmT(P.x, V.I); return true; } return P.x[2] < -z0; });
+      addCharge({ x: S.x, v: S.v, q: 1 });
+      return zt === null ? { Bs: r3(Bs), zt: NaN, Bt: NaN, note: "It went straight through the loop without turning back." } : { Bs: r3(Bs), zt: r3(zt * A * 100), Bt: r3(Bt) }; },
+    law: "B_turn = B_start / sin²α. As the charge moves into stronger field, v⊥²/B stays (nearly) constant, the magnetic moment of its little circle, so its sideways speed grows at the expense of its forward speed, until the forward speed is gone: sin²α = B_start/B_turn. Charges with small α would need more field than the loop has (a peak of 1.257 mT per kA at the centre), and pass through: that's a loss cone. It works best for slow charges (small circles); fast ones break the rule." },
+  { id: "drift", name: "4 · Drifting round the loop", orient: "flat", rate: 256,
+    q: "A charge launched outside the wire, in the loop's plane, sideways at an angle α to the field (a negative charge starts off the other way sideways), gets trapped: it spirals, bounces above and below the plane, and slowly drifts round the axis. Time one full circuit round the axis (T_drift) and one bounce (T_bounce). How do they depend on the speed, the current, the start radius and the sign of the charge?",
+    inputs: [["v", "Speed v (m/s)", 0.04, 0.005, 0.1], ["I", "Current I (kA)", 1, 0.25, 8], ["rho0", "Start radius ρ₀ (cm from the axis)", 90, 70, 150], ["alpha", "Angle α to the field (°)", 30, 15, 80], ["q", "Sign of charge (+1 or −1)", 1, -1, 1]],
+    cols: [["Tb", "Bounce period T_bounce (s)"], ["Td", "Drift period T_drift (s)"], ["dir", "Drifts +1 with the current, −1 against"]],
+    run(V) { const k = V.v / (A * W0 * V.I), s = V.q < 0 ? -1 : 1, al = V.alpha * deg, r0 = V.rho0 / (A * 100); const S = { x: [r0, 0, 0], v: [0, s * Math.sin(al) * k, -Math.cos(al) * k] }, P = { x: S.x.slice(), v: S.v.slice(), k, s: s * sgnI(), tau: 0 };   // the opposite sign starts as the mirror image, so the two orbits are exact reflections
+      let lp = 0, ph = 0, pz = P.x[2], ups = [];
+      const done = integrate(P, 3e6, 2, P => { const a = Math.atan2(P.x[1], P.x[0]); let d = a - lp; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; ph += d; lp = a; if (pz < 0 && P.x[2] >= 0) ups.push(P.tau); pz = P.x[2]; return Math.abs(ph) >= TAU; });
+      addCharge({ x: S.x, v: S.v, q: s }); SHOW_GC = true; for (const c of PARTS) c.gtr.l.visible = true;
+      const Tb = ups.length > 2 ? (ups[ups.length - 1] - ups[1]) / (ups.length - 2) : NaN;
+      return { Tb: r3(tSec(Tb, V.I)), Td: done ? r3(tSec(P.tau, V.I)) : NaN, dir: ph > 0 ? 1 : -1, note: P.dead ? "It escaped the trap (" + P.dead + ")." : done ? "" : "It had not gone round within the time limit." }; },
+    law: "Bounce: T_bounce ∝ 1/v, nearly (the same path, travelled faster; the faster charges' wider circles shift their turning points a little). Drift: the gradient and curvature of the field push the guiding centre sideways at a speed ∝ m v²/(qBL), so T_drift ∝ I/v² (with B ∝ I): twice the speed, a quarter of the time. Positive and negative charges drift opposite ways, a current in its own right (around the Earth, the ring current). Gyration ≪ bounce ≪ drift: three clocks, each much slower than the last." },
+  { id: "stormer", name: "5 · Polar lights: the cutoff speed", orient: "flat", rate: 64, planet: true,
+    q: "Charges rain in on a planet from every direction far away (its core currents are the loop). A detector on the ground at latitude λ, looking straight up, counts only charges faster than some cutoff speed v_c: slower ones are turned away by the field. How does v_c depend on the latitude, on the current, and on the planet's size? Near the poles anything gets in: that's why aurorae and polar radiation are polar. Try a column cosd(lat)^4. (The Earth's proportions, core currents to surface, make R = 0.92 m here; on a bigger planet the loop looks more like a point magnet.)",
+    inputs: [["lat", "Detector latitude λ (°)", 30, 0, 65], ["I", "Current I (kA)", 1, 0.25, 8], ["R", "Planet radius R (m)", 2, 0.92, 3], ["q", "Sign of charge (+1 or −1)", 1, -1, 1]],
+    cols: [["vc", "Cutoff speed v_c (m/s)"]],
+    // the instrument: a charge arriving straight down at the detector, run backward in time, is a charge of the other sign leaving straight up.
+    // If it gets away to far off, the real charge can arrive from there. Scan speeds upward; the cutoff is the speed above which every one gets away.
+    run(V) { setRG(V.R / A); const la = V.lat * deg, s = V.q < 0 ? -1 : 1, n = [Math.cos(la), 0, Math.sin(la)], x0 = n.map(w => w * RG * 1.0005);
+      const away = k => { const P = { x: x0.slice(), v: n.map(w => w * k), k, s: -s * sgnI(), tau: 0, Rin: RG, Rout: 100 }; integrate(P, 400 / k, 25 / k, () => false); return P.dead === "away"; };
+      const ks = Array.from({ length: 40 }, (_, i) => 1e-5 * 4e4 ** (i / 39)); let last = -1; for (let i = ks.length - 1; i >= 0; i--) if (!away(ks[i])) { last = i; break; }   // from fast to slow: the first that is turned back marks the cutoff
+      if (last === ks.length - 1) return { vc: NaN, note: "Even the fastest charges tried could not get in here." };
+      let lo = last < 0 ? ks[0] / 2 : ks[last], hi = ks[last + 1]; if (last >= 0) for (let j = 0; j < 9; j++) { const m = Math.sqrt(lo * hi); if (away(m)) hi = m; else lo = m; }
+      const kc = hi; PLANET.wind = false; addCharge({ x: x0.slice(), v: n.map(w => w * kc * 1.15), q: -s, ntr: 8000 });
+      return { vc: r3(kc * A * W0 * V.I), note: "The path shown is traced backward from the detector, at a little above the cutoff: real charges come in along it, the other way." }; },
+    law: "Størmer (1907): straight down at latitude λ, the cutoff is p_c/q = (μ₀M/4π) cos⁴λ / (4 r²), with M the planet's magnetic moment (∝ I) and r its radius. So v_c ∝ I cos⁴λ / R²: plot v_c against cos⁴λ and you get a straight line through the origin. At the equator only the stiffest charges get in; above about 60° nearly everything does, and charges guided down the field lines there make the aurorae. For cosmic rays at the Earth the vertical cutoff is about 15 GV × cos⁴λ: the latitude effect Compton's 1930s survey found. That is the law for a point magnet (a dipole). A thin loop seen from close by is not one: from 1.83 loop radii (the Earth's proportions, R = 0.92 m) its field is half again stronger at the equator and a quarter weaker over the poles than a dipole's, and the cutoffs bend away from cos⁴λ; on a planet 6 loop radii across (R = 3 m) it holds within about ten per cent. (The Earth's own core currents are spread out, not a thin ring, so its field is closer to a dipole's than this.)" },
+];
+const LAB = {}; LABS.forEach(l => { LAB[l.id] = l; l.rows = []; l.derived = []; });
+var MLAB = LABS[0];
+// ---------- a small expression parser, for the students' own columns (no eval): + - * / ^, parentheses, numbers, pi, column keys, and
+// sin cos tan (radians), sind cosd tand (degrees), sqrt, ln, log (base 10), exp, abs ----------
+const FUN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, sind: x => Math.sin(x * deg), cosd: x => Math.cos(x * deg), tand: x => Math.tan(x * deg), sqrt: Math.sqrt, ln: Math.log, log: Math.log10, exp: Math.exp, abs: Math.abs };
+function compile(src, keys) { const toks = src.match(/\d*\.?\d+(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|[-+*/^(),]/g) || []; if (toks.join("") !== src.replace(/\s+/g, "")) throw new Error("I can't read that.");
+  let i = 0; const peek = () => toks[i], eat = t => { if (toks[i] !== t) throw new Error(`Expected "${t}".`); i++; };
+  const expr = () => { let f = term(); while (peek() === "+" || peek() === "-") { const o = toks[i++], a = f, b = term(); f = o === "+" ? r => a(r) + b(r) : r => a(r) - b(r); } return f; };
+  const term = () => { let f = unary(); while (peek() === "*" || peek() === "/") { const o = toks[i++], a = f, b = unary(); f = o === "*" ? r => a(r) * b(r) : r => a(r) / b(r); } return f; };
+  const unary = () => { if (peek() === "-") { i++; const a = unary(); return r => -a(r); } if (peek() === "+") { i++; return unary(); } return power(); };
+  const power = () => { const a = prim(); if (peek() === "^") { i++; const b = unary(); return r => Math.pow(a(r), b(r)); } return a; };
+  const prim = () => { const t = toks[i++]; if (t === undefined) throw new Error("It ends too soon."); if (t === "(") { const f = expr(); eat(")"); return f; } if (/^[\d.]/.test(t)) { const v = +t; return () => v; }
+    if (/^[A-Za-z_]/.test(t)) { if (FUN[t]) { eat("("); const a = expr(); eat(")"); const fn = FUN[t]; return r => fn(a(r)); } if (t === "pi") return () => Math.PI; if (keys.includes(t)) return r => r[t]; throw new Error(`No column or function called "${t}". Columns: ${keys.join(", ")}.`); }
+    throw new Error(`Unexpected "${t}".`); };
+  const f = expr(); if (i < toks.length) throw new Error(`Unexpected "${toks[i]}".`); return f; }
+const allKeys = l => l.inputs.map(x => x[0]).concat(l.cols.map(x => x[0]), l.derived.map(d => d.key));
+const labelOf = (l, k) => (l.inputs.find(x => x[0] === k) || l.cols.find(x => x[0] === k) || [k, l.derived.find(d => d.key === k)?.expr || k])[1];
+function rowVal(l, r, k) { const d = l.derived.find(d => d.key === k); if (!d) return r[k]; try { return d.fn(r); } catch { return NaN; } }
+
+// ---------- the panel ----------
+const LABEL = document.createElement("div"); LABEL.id = "lab"; LABEL.className = "pane gone2"; document.body.appendChild(LABEL);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+let GX = null, GY = null, GLOG = false, FIT = null, REVEAL = false, PROBE = false, PROBEP = null;
+function labHTML() { const l = MLAB, keys = allKeys(l), meas = l.cols.map(c => c[0]);
+  return `<button class="mini" data-act="close">Close ✕</button><div class="t">Modeling lab</div>
+  <select id="mlab">${LABS.map(x => `<option value="${x.id}"${x === l ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+  <p class="qq">${esc(l.q)}</p>
+  <div class="grid">${l.inputs.map(([k, lab, d]) => `<label>${esc(lab)}<input type="number" step="any" data-in="${k}" value="${l.val?.[k] ?? d}"></label>`).join("")}</div>
+  <div class="grid"><label>Predict <select id="pk">${meas.map(k => `<option value="${k}">${esc(labelOf(l, k))}</option>`).join("")}</select></label><label>as<input type="number" step="any" id="pv" placeholder="(optional)"></label></div>
+  <div class="row"><button data-act="run" class="go2">Run</button><button data-act="sweep">Sweep…</button><button data-act="clearrows">Clear data</button><button data-act="csv">Copy CSV</button></div>
+  <div id="sweepbox" class="gone2 grid"><label>Vary <select id="sk">${l.inputs.filter(x => x[0] !== "q").map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join("")}</select></label><label>from<input type="number" step="any" id="sf"></label><label>to<input type="number" step="any" id="st"></label><label>runs<input type="number" id="sn" value="5"></label><button data-act="dosweep" class="go2">Run the sweep</button></div>
+  <div id="mnote" class="w"></div>
+  <div class="tbl">${tableHTML(l)}</div>
+  <div class="row"><input id="dk" placeholder="new column, e.g. r/v" style="flex:2"><button data-act="addcol">Add column</button></div><div id="derr" class="w"></div>
+  <div class="row"><label>x <select id="gx">${keys.map(k => `<option${k === GX ? " selected" : ""}>${k}</option>`).join("")}</select></label><label>y <select id="gy">${keys.map(k => `<option${k === GY ? " selected" : ""}>${k}</option>`).join("")}</select></label><label><input type="checkbox" id="glog"${GLOG ? " checked" : ""}> log–log</label></div>
+  <canvas id="gc" width="380" height="210"></canvas>
+  <div class="row"><button data-act="fitp">Fit y = A xⁿ</button><button data-act="fitl">Fit y = m x + c</button><button data-act="reveal">${REVEAL ? "Hide" : "Show"} the textbook law</button></div>
+  <div id="fit" class="p"></div>${REVEAL ? `<p class="law">${esc(l.law)}</p>` : ""}
+  <div class="row"><label><input type="checkbox" id="probe"${PROBE ? " checked" : ""}> Hall probe: point anywhere to read B</label></div><div id="instr"></div>`; }
+function tableHTML(l) { const ins = l.inputs.map(x => x[0]), ms = l.cols.map(x => x[0]), ds = l.derived.map(d => d.key);
+  if (!l.rows.length) return `<p class="dim2">No runs yet. Set the values above and press Run.</p>`;
+  const head = ["#", ...ins, ...ms, ...ds, "predicted", "off by"], fmt = v => (typeof v === "number" ? (isFinite(v) ? +v.toPrecision(4) : "—") : v ?? "");
+  return `<table><tr>${head.map((h, i) => `<th title="${esc(i && i <= ins.length + ms.length + ds.length ? labelOf(l, h) : "")}">${esc(h)}</th>`).join("")}</tr>${l.rows.map((r, n) => `<tr>${[n + 1, ...ins.map(k => r[k]), ...ms.map(k => r[k]), ...ds.map(k => rowVal(l, r, k)), r.pred ? `${r.pred.k} = ${r.pred.v}` : "", r.pred && isFinite(r[r.pred.k]) ? `${(100 * (r.pred.v - r[r.pred.k]) / r[r.pred.k]).toFixed(1)}%` : ""].map(v => `<td>${esc(fmt(v))}</td>`).join("")}</tr>`).join("")}</table>`; }
+function labDraw() { if (!MODEL_ON) return; const l = MLAB, keys = allKeys(l); if (!keys.includes(GX)) GX = l.inputs[0][0]; if (!keys.includes(GY)) GY = l.cols[l.cols.length > 1 ? 1 : 0][0]; LABEL.innerHTML = labHTML(); graph(); modelInstr(); }
+LABEL.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act, l = MLAB; const note = t => { document.getElementById("mnote").textContent = t; };
+  if (a === "close") return modelBtn("modeling");
+  if (a === "run") { readVals(); const pk = document.getElementById("pk").value, pv = document.getElementById("pv").value; labRun(l, { ...l.val }, pv !== "" ? { k: pk, v: +pv } : null); return; }
+  if (a === "sweep") { const sb = document.getElementById("sweepbox"); sb.classList.toggle("gone2"); const k = document.getElementById("sk").value, x = l.inputs.find(i => i[0] === k); document.getElementById("sf").value = x[3]; document.getElementById("st").value = x[4]; return; }
+  if (a === "dosweep") { readVals(); const k = document.getElementById("sk").value, f = +document.getElementById("sf").value, t = +document.getElementById("st").value, n = clampN(Math.round(+document.getElementById("sn").value), 2, 12); if (!(f > 0 && t > 0)) return note("Give a positive from and to.");
+    clearAll(); for (let i = 0; i < n; i++) labRun(l, { ...l.val, [k]: f * (t / f) ** (i / (n - 1)) }, null, true); GX = k; labDraw(); return; }
+  if (a === "clearrows") { l.rows = []; FIT = null; clearAll(); labDraw(); return; }
+  if (a === "csv") { const ks = allKeys(l), csv = [ks.map(k => `"${labelOf(l, k).replace(/"/g, "'")}"`).join(",")].concat(l.rows.map(r => ks.map(k => rowVal(l, r, k)).join(","))).join("\n");
+    const done = () => note("Copied: paste it into a spreadsheet."); if (navigator.clipboard) navigator.clipboard.writeText(csv).then(done, () => showCsv(csv)); else showCsv(csv); return; }
+  if (a === "addcol") { const src = document.getElementById("dk").value.trim(); if (!src) return; try { const fn = compile(src, allKeys(l)); l.derived.push({ key: "c" + (l.derived.length + 1), expr: src, fn }); GY = "c" + l.derived.length; labDraw(); } catch (err) { document.getElementById("derr").textContent = err.message; } return; }
+  if (a === "fitp" || a === "fitl") { FIT = a; graph(); return; }
+  if (a === "reveal") { REVEAL = !REVEAL; labDraw(); return; } });
+LABEL.addEventListener("change", e => { const id = e.target.id; if (id === "mlab") { readVals(); setLab(e.target.value); } else if (id === "gx" || id === "gy") { GX = document.getElementById("gx").value; GY = document.getElementById("gy").value; FIT = null; graph(); } else if (id === "glog") { GLOG = e.target.checked; graph(); } else if (id === "probe") { PROBE = e.target.checked; if (!PROBE) PROBEM.visible = false; } else if (e.target.dataset.in) readVals(); });
+function showCsv(csv) { const n = document.getElementById("mnote"); n.innerHTML = `<textarea rows="5" style="width:100%">${esc(csv)}</textarea>`; const ta = n.firstChild; ta.focus(); ta.select(); }
+function readVals() { const l = MLAB; l.val = l.val || {}; LABEL.querySelectorAll("[data-in]").forEach(el => { const x = l.inputs.find(i => i[0] === el.dataset.in); let v = +el.value; if (!isFinite(v) || el.value === "") v = x[2]; if (x[0] === "q") v = v < 0 ? -1 : 1; else v = clampN(v, x[3], x[4]); l.val[x[0]] = v; }); }
+function setLab(id) { setRG(1.83); MLAB = LAB[id]; MLAB.val = MLAB.val || Object.fromEntries(MLAB.inputs.map(x => [x[0], x[2]])); FIT = null; GX = GY = null; clearAll(); setPlanet(!!MLAB.planet); if (MLAB.orient && ORIENT !== MLAB.orient) { ORIENT = MLAB.orient; placeLoop(); } RATE = MLAB.rate; SHOW_GC = false; CURP = null; labDraw(); refreshUI(); say(MLAB.q, 15); }
+// one run: the current is set to I (the charges in flight keep their speeds), the path is measured offline, and the same start is flown in the room
+function labRun(l, V, pred, quiet) { if (Math.abs(V.I - CUR) > 1e-9) setCurrent(V.I); RATE = l.rate; if (!quiet && l.id !== "gyro") clearAll(); const out = l.run(V); const row = { ...V }; for (const [k] of l.cols) row[k] = out[k];
+  if (pred) row.pred = pred; l.rows.push(row); if (!quiet) { labDraw(); const n = document.getElementById("mnote"); if (n) n.textContent = (out.note || "") + (pred && isFinite(row[pred.k]) ? ` You predicted ${pred.k} = ${pred.v}; measured ${row[pred.k]} (${(100 * (pred.v - row[pred.k]) / row[pred.k]).toFixed(1)}% off).` : ""); } refreshUI(); }
+
+// ---------- the graph: points, log or linear axes, and a least-squares fit (power law on logs, or a straight line) ----------
+function graph() { const cv = document.getElementById("gc"); if (!cv) return; const l = MLAB, g = cv.getContext("2d"), W = cv.width, H = cv.height, padL = 52, padB = 30, padT = 10, padR = 12;
+  g.clearRect(0, 0, W, H); g.fillStyle = "#0b141c"; g.fillRect(0, 0, W, H); const pts = l.rows.map(r => [rowVal(l, r, GX), rowVal(l, r, GY)]).filter(([x, y]) => isFinite(x) && isFinite(y) && (!GLOG || (x > 0 && y > 0)));
+  const fitEl = document.getElementById("fit"); g.fillStyle = "#9fb8c8"; g.font = "12px -apple-system, sans-serif";
+  if (pts.length < 1) { g.fillText("Run some experiments to see points here.", 60, H / 2); if (fitEl) fitEl.textContent = ""; return; }
+  const tx = v => GLOG ? Math.log10(v) : v; let xs = pts.map(p => tx(p[0])), ys = pts.map(p => tx(p[1])); let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (!GLOG) { x0 = Math.min(x0, 0); y0 = Math.min(y0, 0); } if (x1 - x0 < 1e-12) { x0 -= 1; x1 += 1; } if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; } const mx = (x1 - x0) * 0.08, my = (y1 - y0) * 0.1; x0 -= GLOG ? mx : 0; x1 += mx; y0 -= GLOG ? my : 0; y1 += my;
+  const X = v => padL + (v - x0) / (x1 - x0) * (W - padL - padR), Y = v => H - padB - (v - y0) / (y1 - y0) * (H - padB - padT);
+  g.strokeStyle = "#3a5068"; g.beginPath(); g.moveTo(padL, padT); g.lineTo(padL, H - padB); g.lineTo(W - padR, H - padB); g.stroke();
+  const lab = v => { const u = GLOG ? 10 ** v : v; return Math.abs(u) >= 1e4 || (Math.abs(u) < 1e-2 && u !== 0) ? u.toExponential(1) : +u.toPrecision(3); };
+  g.fillStyle = "#9fb8c8"; for (const v of [x0 + mx * (GLOG ? 1 : 0), (x0 + x1) / 2, x1 - mx]) { g.fillText(lab(v), X(v) - 12, H - padB + 14); }
+  for (const v of [y0 + my * (GLOG ? 1 : 0), (y0 + y1) / 2, y1 - my]) { g.fillText(lab(v), 4, Y(v) + 4); }
+  g.fillText(`${GX}${GLOG ? " (log)" : ""} →`, W - 120, H - 4); g.save(); g.translate(12, padT + 70); g.rotate(-Math.PI / 2); g.restore(); g.fillText(`↑ ${GY}`, padL + 6, padT + 10);
+  g.fillStyle = "#ffd25a"; pts.forEach(([x, y]) => { g.beginPath(); g.arc(X(tx(x)), Y(tx(y)), 3.5, 0, TAU); g.fill(); });
+  if (!fitEl) return; fitEl.textContent = ""; if (!FIT) return; if (pts.length < 2) { fitEl.textContent = "Need at least two points to fit."; return; }
+  const lin = (U, Vv) => { const n = U.length, mu = U.reduce((a, b) => a + b) / n, mv = Vv.reduce((a, b) => a + b) / n; let sxx = 0, sxy = 0, syy = 0; for (let i = 0; i < n; i++) { sxx += (U[i] - mu) ** 2; sxy += (U[i] - mu) * (Vv[i] - mv); syy += (Vv[i] - mv) ** 2; } const m = sxx ? sxy / sxx : 0; return { m, c: mv - m * mu, r2: sxx && syy ? sxy * sxy / (sxx * syy) : 1 }; };
+  g.strokeStyle = "#7cf0a0"; g.lineWidth = 1.5; g.beginPath();
+  if (FIT === "fitp") { const P = pts.filter(([x, y]) => x > 0 && y > 0); if (P.length < 2) { fitEl.textContent = "A power law needs positive x and y."; return; } const f = lin(P.map(p => Math.log(p[0])), P.map(p => Math.log(p[1]))), Af = Math.exp(f.c);
+    for (let i = 0; i <= 60; i++) { const xv = (GLOG ? 10 ** (x0 + (x1 - x0) * i / 60) : x0 + (x1 - x0) * i / 60); if (xv <= 0) continue; const yv = Af * xv ** f.m; const py = Y(tx(yv)); if (!isFinite(py)) continue; i ? g.lineTo(X(tx(xv)), py) : g.moveTo(X(tx(xv)), py); } g.stroke();
+    fitEl.textContent = `y = ${+Af.toPrecision(4)} · x^${+f.m.toPrecision(3)}   (n = ${f.m.toFixed(3)}, R² = ${f.r2.toFixed(4)}, ${P.length} points)`; }
+  else { const f = lin(pts.map(p => p[0]), pts.map(p => p[1])); for (let i = 0; i <= 60; i++) { const xv = GLOG ? 10 ** (x0 + (x1 - x0) * i / 60) : x0 + (x1 - x0) * i / 60, yv = f.m * xv + f.c; if (GLOG && yv <= 0) continue; const py = Y(tx(yv)); i ? g.lineTo(X(tx(xv)), py) : g.moveTo(X(tx(xv)), py); } g.stroke();
+    fitEl.textContent = `y = ${+f.m.toPrecision(4)} x ${f.c < 0 ? "−" : "+"} ${+Math.abs(f.c).toPrecision(3)}   (R² = ${f.r2.toFixed(4)}, ${pts.length} points)`; } g.lineWidth = 1; }
+
+// ---------- the instruments line (in place of the board): raw readings only, no theory ----------
+const PROBEM = new THREE.Mesh(new THREE.OctahedronGeometry(0.025), new THREE.MeshBasicMaterial({ color: 0x7cf0a0 })); PROBEM.visible = false; scene.add(PROBEM);
+addEventListener("pointermove", e => { if (!MODEL_ON || !PROBE || DRAG.on || LOOK || e.target !== renderer.domElement) return; const p = rayAt(e).intersectPlane(launchPlane(), V3()); if (!p) return; PROBEP = p; PROBEM.position.copy(p); PROBEM.visible = true; });
+function modelInstr() { const el = document.getElementById("instr"); if (!el) return; const I = Math.abs(CUR), out = [];
+  if (PROBE && PROBEP) { const x = LOOPG.worldToLocal(PROBEP.clone()), b = LOOP.field(x.x, x.y, x.z, [0, 0, 0]), m = Math.hypot(...b); out.push(`Probe at (${(x.x * 50).toFixed(0)}, ${(x.y * 50).toFixed(0)}, ${(x.z * 50).toFixed(0)}) cm: |B| = ${(m * B1_mT * I).toPrecision(3)} mT, at ${(Math.acos(clampN(b[2] * sgnI() / (m || 1), -1, 1)) / deg).toFixed(0)}° to the axis`); }
+  const c = SEL; if (c && !c.P.rest) { const P = c.P, x = P.x, u = P.k * A * wc(), b = LOOP.field(x[0], x[1], x[2], [0, 0, 0]), m = Math.hypot(...b), ang = Math.acos(clampN((P.v[0] * b[0] + P.v[1] * b[1] + P.v[2] * b[2]) / (m * P.k || 1), -1, 1)) / deg;
+    out.push(`Charge ${c.id} (${c.q > 0 ? "+" : "−"})${P.dead ? ", stopped: " + P.dead : ""}: speed ${u.toPrecision(3)} m/s, ${tSec(P.tau, I).toPrecision(4)} s since launch, at (${(x[0] * 50).toFixed(1)}, ${(x[1] * 50).toFixed(1)}, ${(x[2] * 50).toFixed(1)}) cm; |B| there ${(m * B1_mT * I).toPrecision(3)} mT, motion at ${ang.toFixed(0)}° to B`); }
+  out.push(`Current ${I} kA · time shown ${RATE}× · loop 1 m across (radius 50 cm), axis = z`); el.innerHTML = out.map(t => `<div>${esc(t)}</div>`).join(""); }
+function modelBtn(id) { if (id !== "modeling") return false; if (renderer.xr.isPresenting) { say("The modeling lab works on a screen for now: take off the headset to use it.", 5); return true; }
+  MODEL_ON = !MODEL_ON; LABEL.classList.toggle("gone2", !MODEL_ON); BOARD.classList.toggle("gone2", MODEL_ON); PROBEM.visible = false;
+  if (MODEL_ON) { MINI.hudWas = MINI.hud; MINI.hud = true; SHOW_LINES = FLG.visible = false; BMAP.visible = false; SHOW_FZ = false; setLab(MLAB.id); say("Modeling lab: the theory is hidden. Pick an investigation, choose your settings, predict, run, and look for the law in your data. Copy the table into a spreadsheet, or fit it here.", 10); }
+  else { MINI.hud = !!MINI.hudWas; setRG(1.83); setPlanet(false); refreshUI(); say("Back to the free laboratory.", 3); } return true; }
+Object.assign(window.__LL, { gcStart, LABS, LAB, labRun, setLab, modelBtn, compile, get MLAB() { return MLAB; } });
 </script></body></html>
