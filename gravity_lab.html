@@ -25,9 +25,11 @@
   eccentricity, periapsis and apoapsis, and period, in the room's metres and in the real kilometres they stand for. Time is sped up so that a circular orbit 1 m out
   takes about 12 seconds; challenges ask for a circle, an ellipse with given turning points, an escape, a close fly-by or a given period.</p>
   <p>In VR or mixed reality: right trigger makes a probe in your hand, let go mid-swing to throw it; a grip grabs a probe, or the central mass to move it
-  (it stays fixed where you leave it). The wrist menu (left hand) picks the central mass and the challenge. <b>X</b> pauses, <b>Y</b> reads out the probe's orbit.<br>
+  (it stays fixed where you leave it). Squeeze a trigger with your hand near a probe in flight to fire its thruster the way you point: the path
+  reshapes as you push, the old orbit stays faintly behind for comparison, the trail glows orange where you burned, and the board counts the Δv. The wrist menu (left hand) picks the central mass and the challenge. <b>X</b> pauses, <b>Y</b> reads out the probe's orbit.<br>
   On a screen: press on the floor of the orbit plane to set a probe down, drag out its velocity arrow (the arrow is how far it would coast in one second
-  without gravity; hold <kbd>Shift</kbd> to aim it square to the line from the centre), let go to launch. <kbd>V</kbd> top view, <kbd>space</kbd> pause,
+  without gravity; hold <kbd>Shift</kbd> to aim it square to the line from the centre), let go to launch. Drag on a probe in flight to fire its thruster in the
+  drag's direction (<kbd>Shift</kbd> snaps to prograde, retrograde, outward, inward); <kbd>Alt</kbd>-drag re-throws it. <kbd>V</kbd> top view, <kbd>space</kbd> pause,
   <kbd>+</kbd>/<kbd>-</kbd> time, right-drag or arrows to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>R</kbd>/<kbd>F</kbd> up/down.</p>
   <p><button class="go" data-mode="lab">Enter the orbit laboratory</button> <button class="go alt" data-mode="play">Or play: throw planets (the original)</button></p>
   <details><summary class="dim">About the original "Throw planets" sandbox</summary>
@@ -53389,12 +53391,17 @@ const shapeOf = el => el.H < 1e-12 ? "a straight fall" : el.e < 0.02 ? "a circle
 // ---------- probes ----------
 const PROBES = [], PCOL = [0x7ee0ff, 0xffd166, 0xff7aa8, 0x9dff8a, 0xc59bff, 0xff9f5a, 0x6af0c8, 0xf0f0f0], P_TRAIL = 1500, CON_N = 257, RMAX = 15; let pNext = 1, SEL = null;
 function addProbe(p) { if (PROBES.length >= 8) removeProbe(PROBES.find(q => q !== SEL && !q.held) || PROBES[0]);
-  const col = PCOL[(pNext - 1) % PCOL.length], q = { n: pNext++, col, p: p.clone(), v: V3(), vPred: V3(), held: null, state: "aim", el: null, tn: 0 };
+  const col = PCOL[(pNext - 1) % PCOL.length], q = { n: pNext++, col, p: p.clone(), v: V3(), vPred: V3(), held: null, state: "aim", el: null, tn: 0, thr: V3(), dv: 0, burn: null };
   q.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.012, 20, 14), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.4 })); LABG.add(q.mesh);
-  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P_TRAIL * 3), 3)); tg.setDrawRange(0, 0); q.trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.85 })); q.trail.frustumCulled = false; LABG.add(q.trail);
+  // the trail carries a colour per point, so the stretches flown under thrust show orange
+  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P_TRAIL * 3), 3)); tg.setAttribute("color", new THREE.BufferAttribute(new Float32Array(P_TRAIL * 3), 3)); tg.setDrawRange(0, 0); q.trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 })); q.trail.frustumCulled = false; LABG.add(q.trail); q.tcol = new THREE.Color(col);
   const cg = new THREE.BufferGeometry(); cg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(CON_N * 3), 3)); q.con = new THREE.Line(cg, new THREE.LineDashedMaterial({ color: col, dashSize: 0.025, gapSize: 0.018, transparent: true, opacity: 0.55 })); q.con.frustumCulled = false; q.con.visible = false; LABG.add(q.con);
+  // the orbit as it was before the latest burn, kept faint for comparison
+  const og = new THREE.BufferGeometry(); og.setAttribute("position", new THREE.BufferAttribute(new Float32Array(CON_N * 3), 3)); q.old = new THREE.Line(og, new THREE.LineDashedMaterial({ color: 0xb8c4cc, dashSize: 0.012, gapSize: 0.02, transparent: true, opacity: 0.4 })); q.old.frustumCulled = false; q.old.visible = false; LABG.add(q.old);
+  // the thruster's plume: a glowing cone pointing away from the push
+  q.plume = new THREE.Mesh(new THREE.ConeGeometry(0.013, 1, 12, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); q.plume.visible = false; LABG.add(q.plume);
   PROBES.push(q); SEL = q; return q; }
-function removeProbe(q) { const i = PROBES.indexOf(q); if (i < 0) return; PROBES.splice(i, 1); for (const o of [q.mesh, q.trail, q.con]) { LABG.remove(o); o.geometry.dispose(); o.material.dispose(); } for (const g of GRIPS) if (g.userData.held === q) g.userData.held = null; if (PTR.aim === q) PTR.aim = null; if (SEL === q) SEL = PROBES[PROBES.length - 1] || null; }
+function removeProbe(q) { const i = PROBES.indexOf(q); if (i < 0) return; PROBES.splice(i, 1); for (const o of [q.mesh, q.trail, q.con, q.old, q.plume]) { LABG.remove(o); o.geometry.dispose(); o.material.dispose(); } for (const g of GRIPS) if (g.userData.held === q) g.userData.held = null; if (PTR.aim === q) PTR.aim = null; if (PTR.thr?.q === q) PTR.thr = null; for (const g of GRIPS) if (g.userData.thr === q) g.userData.thr = null; if (SEL === q) SEL = PROBES[PROBES.length - 1] || null; }
 function clearProbes() { while (PROBES.length) removeProbe(PROBES[0]); }
 // the conic through a probe's state: r(θ) = p / (1 + e cos θ), θ from periapsis, cut off RMAX from the centre
 function drawConic(q, el) { if (!el || el.H < 1e-12 || !LAB.predict) { q.con.visible = false; return; } q.con.visible = true; const arr = q.con.geometry.attributes.position.array, { P, Q, e, pl } = el, c = LAB.c;
@@ -53404,6 +53411,7 @@ function drawConic(q, el) { if (!el || el.H < 1e-12 || !LAB.predict) { q.con.vis
 // markers at the selected probe's periapsis and apoapsis, and its velocity and acceleration arrows
 const MK = ["peri", "apo"].map(k => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.007, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); const sp = label(""); sp.userData.k = 0.85; LBLS.add(sp); LABG.add(m); LABG.add(sp); return { k, m, sp }; });
 const ARV = new THREE.ArrowHelper(V3(1, 0, 0), V3(), 0.3, 0x8affa0, 0.03, 0.018), ARA = new THREE.ArrowHelper(V3(1, 0, 0), V3(), 0.3, 0xff7a6a, 0.03, 0.018), ARM = new THREE.ArrowHelper(V3(1, 0, 0), V3(), 0.3, 0xffe066, 0.035, 0.022); LABG.add(ARV); LABG.add(ARA); LABG.add(ARM); ARM.visible = false;
+const ART = new THREE.ArrowHelper(V3(1, 0, 0), V3(), 0.3, 0xffa040, 0.03, 0.018); LABG.add(ART); ART.visible = false; // the thruster's push, on the same scale as the red pull
 function setArrow(A, from, vec, show) { const L = vec.length(); A.visible = show && L > 0.004; if (!A.visible) return; A.position.copy(from); A.setDirection(vec.clone().divideScalar(L)); A.setLength(L, Math.min(0.03, L * 0.4), Math.min(0.018, L * 0.25)); }
 
 // ---------- the central mass ----------
@@ -53428,8 +53436,8 @@ function setMode(m) { if (m === MODE) return; MODE = m; clearProbes(); while (BO
 function fitVel(H) { const n = H.length; if (n < 2) return V3(); let tm = 0; const pm = V3(); for (const s of H) { tm += s.t; pm.add(s.p); } tm /= n; pm.divideScalar(n); let st = 0; const sp = V3(); for (const s of H) { const d = s.t - tm; st += d * d; sp.addScaledVector(s.p.clone().sub(pm), d); } return st > 1e-8 ? sp.divideScalar(st) : V3(); }
 const releaseLab = v => v.multiplyScalar(sstep(v.length(), 0.012, 0.035));
 function launch(q, vSim) { q.v.copy(vSim); q.held = null; q.state = "free"; q.tn = 0; SEL = q; ARM.visible = false; const el = orbitEl(q.p, q.v); q.el = el; grade(q, el); }
-function grade(q, el) { if (el.V === 0) return say(`Probe ${q.n} let go at rest ${roomStr(el.R)} out: it falls straight in, taking ${(TAU * Math.sqrt((el.R / 2) ** 3 / LAB.mu) / 2 / RATE).toFixed(1)} s here. (Not counted as a try.)`, 6); const C = LAB.ch, hit = willHit(el), sh = shapeOf(el), rv = el.V / el.vc, re = el.V / el.ve;
-  let s = `Probe ${q.n}: ${vHere(el.V)} here (${vReal(el.V)} real) at ${roomStr(el.R)}: ${rv.toFixed(2)} × v_circ, ${re.toFixed(2)} × v_esc, ${Math.abs(el.gam * DEG).toFixed(0)}° off square. ${cap(sh)}, e = ${el.e.toFixed(3)}.`;
+function grade(q, el, pre = "") { if (el.V === 0) return say(`Probe ${q.n} let go at rest ${roomStr(el.R)} out: it falls straight in, taking ${(TAU * Math.sqrt((el.R / 2) ** 3 / LAB.mu) / 2 / RATE).toFixed(1)} s here. (Not counted as a try.)`, 6); const C = LAB.ch, hit = willHit(el), sh = shapeOf(el), rv = el.V / el.vc, re = el.V / el.ve;
+  let s = pre ? `Probe ${q.n}. ${pre}Now ${vHere(el.V)} here (${vReal(el.V)} real) at ${roomStr(el.R)}: ${cap(sh)}, e = ${el.e.toFixed(3)}, periapsis ${roomStr(el.rp)}${el.eps < 0 ? `, apoapsis ${roomStr(el.ra)}` : ""}.` : `Probe ${q.n}: ${vHere(el.V)} here (${vReal(el.V)} real) at ${roomStr(el.R)}: ${rv.toFixed(2)} × v_circ, ${re.toFixed(2)} × v_esc, ${Math.abs(el.gam * DEG).toFixed(0)}° off square. ${cap(sh)}, e = ${el.e.toFixed(3)}.`;
   if (hit) s += ` It will hit ${LAB.cen.name} (periapsis ${roomStr(el.rp)} is inside its ${roomStr(LAB.R)} radius).`;
   let ok = null, tip = "";
   if (C.id === "circle") { ok = !hit && el.e < 0.05; tip = ok ? (el.e < 0.02 ? "Excellent: a near-perfect circle." : "Good: nearly circular.") : `For a circle you need v = v_circ = ${vHere(el.vc)} here at this distance, square to the radius.`; }
@@ -53445,17 +53453,37 @@ function grade(q, el) { if (el.V === 0) return say(`Probe ${q.n} let go at rest 
 const _a = V3();
 function labAcc(p) { _a.copy(p).sub(LAB.c); const d2 = _a.lengthSq(), d = Math.sqrt(d2); return _a.multiplyScalar(-LAB.mu / (d2 * d)); }
 function labStep(T) { for (const q of [...PROBES]) { if (q.held || q.state !== "free") continue; let left = T, n = 0;
-  while (left > 0 && n < 4000) { const d = q.p.distanceTo(LAB.c), h = Math.min(left, 0.003 * Math.sqrt(d * d * d / LAB.mu)); q.v.addScaledVector(labAcc(q.p), h / 2); q.p.addScaledVector(q.v, h); q.v.addScaledVector(labAcc(q.p), h / 2); left -= h; n++;
+  const tA = q.thr.length();
+  while (left > 0 && n < 4000) { const d = q.p.distanceTo(LAB.c), h = Math.min(left, 0.003 * Math.sqrt(d * d * d / LAB.mu)); q.v.addScaledVector(labAcc(q.p), h / 2).addScaledVector(q.thr, h / 2); q.p.addScaledVector(q.v, h); q.v.addScaledVector(labAcc(q.p), h / 2).addScaledVector(q.thr, h / 2); left -= h; n++;
+    if (tA) { q.dv += tA * h; if (q.burn) q.burn.dv += tA * h; }
     if (q.p.distanceTo(LAB.c) < LAB.R) { crash(q); break; } }
   if (q.state === "free" && q.p.distanceTo(LAB.c) > 200) { say(`Probe ${q.n} is 200 m away (${kmStr(200)}): gone for good.`, 4); removeProbe(q); } } }
 function crash(q) { const sp = vReal(q.v.length()); if (LAB.cen.bh) { q.state = "gone"; q.mesh.visible = false; say(`Probe ${q.n} crossed the event horizon. (Newton's law can't follow it there.)`, 6); return; }
   q.state = "crashed"; q.p.sub(LAB.c).setLength(LAB.R + 0.012).add(LAB.c); q.v.set(0, 0, 0); say(`Probe ${q.n} hit ${LAB.cen.name} at ${sp} (real).`, 5); }
+
+// ---------- thrusters, by hand: a probe already flying can be pushed while you squeeze, in the direction you point (VR) or drag (screen).
+// Full thrust is a set fraction of gravity's pull at the reference radius r0, so it means the same for every central mass and time rate.
+// The push is integrated with gravity in every step; the delta-v spent (∫|a| dt) is totalled per burn and per probe. ----------
+const THRUSTS = [{ k: 0.1, name: "gentle" }, { k: 0.3, name: "medium" }, { k: 1, name: "strong" }]; LAB.thrI = 1;
+const thrMax = () => THRUSTS[LAB.thrI].k * LAB.mu / LAB.r0 ** 2; // sim units: room m per real s²
+const aHere = a => `${(a * RATE * RATE).toFixed(3)} m/s²`;
+// thrust split into the probe's own directions: prograde (along v), outward (in the orbit plane, square to v, away from the centre side), across the plane
+function thrustParts(q) { const v = q.v.clone().normalize(), r = q.p.clone().sub(LAB.c), hh = r.clone().cross(q.v).normalize(), out = v.clone().cross(hh), L = q.thr.length() || 1;
+  return { pro: q.thr.dot(v) / L, out: q.thr.dot(out) / L, nor: q.thr.dot(hh) / L }; }
+function burnStart(q) { if (q.burn) return; q.burn = { dv: 0 }; SEL = q; const a = q.con.geometry.attributes.position.array, b = q.old.geometry.attributes.position.array; b.set(a); q.old.geometry.attributes.position.needsUpdate = true; q.old.visible = q.con.visible; if (q.old.visible) q.old.computeLineDistances(); }
+function burnEnd(q) { const B = q.burn; q.thr.set(0, 0, 0); q.burn = null; if (!B || q.state !== "free") return; if (B.dv * RATE < 1e-4) { q.old.visible = false; return; }
+  grade(q, orbitEl(q.p, q.v), `Burn: Δv ${vHere(B.dv)} here (${vReal(B.dv)} real); ${vHere(q.dv)} spent in all. `); }
+function setThrust(q, dir, frac) { q.thr.copy(dir).setLength(clampN(frac, 0, 1) * thrMax()); }
 
 // ---------- VR hands in the lab: right trigger makes a probe in your hand, let go of it mid-swing to throw; a grip grabs a probe, or the
 // central mass to move it (it stays fixed where you leave it) ----------
 function labHands(dt) { const now = performance.now() / 1000;
   for (const g of GRIPS) { const src = g.userData.src, gp = src && src.gamepad; if (!gp) continue; const hp = g.getWorldPosition(V3()), U = g.userData; U.hist.push({ t: now, p: hp.clone() }); while (U.hist.length > 2 && now - U.hist[0].t > 0.08) U.hist.shift();
     const trig = gp.buttons[0]?.pressed, sq = gp.buttons[1]?.pressed, right = U.hand === "right";
+    // thrust: either trigger, pressed with the hand within 15 cm of a flying probe, locks a thruster onto it until you let go; it pushes the
+    // way the controller points, harder the further you squeeze
+    if (trig && !U.trig && !U.held && !HOVER) { let best = null, bd = 0.15; for (const q of PROBES) { if (q.held || q.state !== "free" || q.burn) continue; const d = q.p.distanceTo(hp); if (d < bd) { bd = d; best = q; } } if (best) { U.thr = best; burnStart(best); } }
+    if (U.thr) { const q = U.thr; if (!trig || !PROBES.includes(q) || q.state !== "free") { burnEnd(q); U.thr = null; } else { const c = CTRL.find(c => c.userData.hand === U.hand), dir = V3(0, 0, -1).applyQuaternion((c || g).getWorldQuaternion(new THREE.Quaternion())); setThrust(q, dir, sstep(gp.buttons[0].value ?? 1, 0.1, 1)); } U.trig = trig; U.sq = sq; continue; }
     if (sq && !U.sq && !U.held) { let best = null, bd = 0.08; for (const q of PROBES) { if (q.held) continue; const d = q.p.distanceTo(hp) - 0.012; if (d < bd) { bd = d; best = q; } }
       if (best) { U.held = best; best.held = g; best.state = "aim"; U.how = "grip"; U.off = V3(); SEL = best; } else if (LAB.c.distanceTo(hp) - LAB.visR < 0.1) { U.held = "centre"; U.how = "grip"; U.off = LAB.c.clone().sub(hp); clearProbes(); say(`You hold ${LAB.cen.name}. Let go and it stays fixed there.`, 3); } }
     if (right && trig && !U.trig && !U.held && !HOVER) { const q = addProbe(hp.clone().add(V3(0, 0, -0.045).applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())))); q.held = g; U.held = q; U.how = "trig"; U.off = q.p.clone().sub(hp); }
@@ -53469,17 +53497,22 @@ const _pl = new THREE.Plane();
 const planeAt = e => { _pl.set(V3(0, 1, 0), -LAB.c.y); const ray = rayAt(e), out = V3(); return ray.intersectPlane(_pl, out) && out.distanceTo(ray.origin) < 40 ? out : null; };
 function labDown(e) { const ray = rayAt(e); PTR.hist = [];
   let hit = null, bt = 1e9; for (const q of PROBES) { const t = q.p.clone().sub(ray.origin).dot(ray.direction); if (t > 0 && ray.at(t, V3()).distanceTo(q.p) < 0.03 && t < bt) { bt = t; hit = q; } }
-  if (hit) { PTR.aim = hit; hit.held = "mouse"; hit.state = "aim"; hit.vPred.set(0, 0, 0); SEL = hit; return; }
+  // a flying probe: drag on it to fire its thruster (direction and strength from the drag, on the orbit plane); Alt-drag stops it to re-throw
+  if (hit && hit.state === "free" && !e.altKey) { const p0 = planeAt(e) || hit.p.clone(); PTR.thr = { q: hit, p0, dir: V3(), frac: 0 }; burnStart(hit); return; }
+  if (hit) { PTR.aim = hit; hit.held = "mouse"; hit.state = "aim"; hit.vPred.set(0, 0, 0); hit.old.visible = false; SEL = hit; return; }
   const tc = LAB.c.clone().sub(ray.origin).dot(ray.direction); if (tc > 0 && ray.at(tc, V3()).distanceTo(LAB.c) < Math.max(LAB.visR, 0.03)) { PTR.moveC = tc; clearProbes(); return; }
   const p = planeAt(e); if (!p) return say("Press on the orbit plane: the ringed level through the centre.", 3); if (p.distanceTo(LAB.c) < LAB.R * 1.1) return;
   const q = addProbe(p); q.held = "mouse"; PTR.aim = q; }
-function labMove(e) { if (PTR.moveC != null) { LAB.c.copy(rayAt(e).at(PTR.moveC, V3())); return; } const q = PTR.aim; if (!q) return; const p = planeAt(e); if (!p) return;
+const THR_DRAG = 0.25; // a drag this long on the plane (m) is full thrust
+function labMove(e) { if (PTR.moveC != null) { LAB.c.copy(rayAt(e).at(PTR.moveC, V3())); return; }
+  if (PTR.thr) { const T = PTR.thr, p = planeAt(e); if (!p) return; const d = p.sub(T.p0).setY(0); T.frac = Math.min(d.length() / THR_DRAG, 1); if (d.lengthSq() > 1e-8) T.dir.copy(d).normalize(); return; } const q = PTR.aim; if (!q) return; const p = planeAt(e); if (!p) return;
   const vh = p.sub(q.p).setY(0); if (e.shiftKey) { const rr = q.p.clone().sub(LAB.c).setY(0).normalize(), L = vh.length(); vh.addScaledVector(rr, -vh.dot(rr)); if (vh.lengthSq() > 1e-10) vh.setLength(L); }
   q.vPred.copy(vh).divideScalar(RATE); }
-function labUp(e) { if (PTR.moveC != null) { PTR.moveC = null; say(`${cap(LAB.cen.name)} is fixed here.`, 2); return; } const q = PTR.aim; if (!q) return; PTR.aim = null; launch(q, q.vPred.clone()); }
+function labUp(e) { if (PTR.thr) { const q = PTR.thr.q; PTR.thr = null; if (PROBES.includes(q)) burnEnd(q); return; } if (PTR.moveC != null) { PTR.moveC = null; say(`${cap(LAB.cen.name)} is fixed here.`, 2); return; } const q = PTR.aim; if (!q) return; PTR.aim = null; launch(q, q.vPred.clone()); }
 
 // ---------- buttons (screen list and wrist panel share these ids) ----------
 const NOTES = {
+  burn: () => `Burns. A thruster changes the velocity where the probe is; the orbit then changes everywhere else. Prograde (along the motion) adds energy and raises the far side: burn at periapsis and the apoapsis climbs, while the burn point stays where it was, now the new periapsis. Retrograde lowers the far side. A push outward or inward mostly swings the ellipse round instead of resizing it. A push across the orbit plane tilts the plane. To go from one circle to a bigger one, burn prograde once to stretch the circle into an ellipse that reaches the new radius, then again at the top to round it out: the Hohmann transfer, the cheapest two-burn route. Δv, the total speed change the thrusters give, is the currency of spaceflight; the board counts it. Full thrust here is ${Math.round(THRUSTS[LAB.thrI].k * 100)}% of gravity's pull ${roomStr(LAB.r0)} out, ${aHere(thrMax())} here.`,
   escape: () => { const r0 = LAB.r0, vc = Math.sqrt(LAB.mu / r0), vs = Math.sqrt(2 * LAB.mu / LAB.R); return `Escape speed. Per kilogram a probe has kinetic energy ½v² and potential energy −GM/r. While the sum ε = ½v² − GM/r is negative it is bound: an ellipse (a circle if v = v_circ = √(GM/r), aimed square to the radius). At ε = 0 it has just enough to coast away for ever, arriving with no speed left: a parabola. That speed is v_esc = √(2GM/r) = √2 × v_circ, the same whichever way you throw, as long as you miss. Faster still (ε > 0): a hyperbola, leaving at v∞ = √(v² − v_esc²). ${roomStr(r0)} from ${LAB.cen.name} (${kmStr(r0)}): v_circ = ${vHere(vc)} here (${vReal(vc)} real), v_esc = ${vHere(vc * Math.SQRT2)} (${vReal(vc * Math.SQRT2)}). From its surface: v_esc = ${vReal(vs)}.`; },
   conic: () => "Orbit shapes. Under an inverse-square pull every free path is a conic section with the central mass at one focus, set by the energy and the angular momentum. Eccentricity e: 0 a circle, 0 to 1 an ellipse, 1 a parabola, above 1 a hyperbola. The nearest point is the periapsis, r_p = a(1 − e); the farthest the apoapsis, r_a = a(1 + e), where a is the semi-major axis. At both, the velocity is square to the radius, and r_p·v_p = r_a·v_a (angular momentum is conserved). The vis-viva equation ties speed to place: v² = GM(2/r − 1/a).",
   kepler: () => `Kepler's laws. 1: bound orbits are ellipses with the mass at one focus. 2: the line from the mass sweeps equal areas in equal times, so a probe is fastest at periapsis. 3: T² = 4π²a³/GM: the period depends only on the semi-major axis, not the shape. Here a circle ${roomStr(LAB.r0)} out takes ${(T0() / RATE).toFixed(1)} s (${durStr(T0())} real); double a and the period grows 2^1.5 = 2.83 times. The board shows T²/a³ for each orbit: it is the same, 4π²/GM, for every one.`,
@@ -53494,6 +53527,7 @@ function labBtn(id) {
   else if (id === "rings") { LAB.rings = !LAB.rings; RINGG.visible = LAB.rings; }
   else if (id === "vectors") { LAB.vectors = !LAB.vectors; say(LAB.vectors ? "Arrows on: green is velocity (how far it would coast in 1 s here), red is the pull of gravity (its acceleration, 1 m per m/s² here)." : "Arrows off.", 6); }
   else if (id === "top") { if (renderer.xr.isPresenting) return; if (LAB.top) { rig.position.copy(LAB.top.p); yaw = LAB.top.yaw; pitch = LAB.top.pitch; LAB.top = null; } else { LAB.top = { p: rig.position.clone(), yaw, pitch }; rig.position.set(LAB.c.x, LAB.c.y + LAB.r0 * 3.4 - 1.6, LAB.c.z); yaw = 0; pitch = -1.5705; } }
+  else if (id === "thrust") { LAB.thrI = (LAB.thrI + 1) % THRUSTS.length; say(`Thrust ${THRUSTS[LAB.thrI].name}: full thrust is ${Math.round(THRUSTS[LAB.thrI].k * 100)}% of gravity's pull ${roomStr(LAB.r0)} out (${aHere(thrMax())} here).`, 5); }
   else if (id === "clear") { clearProbes(); say("Probes cleared.", 2); }
   else if (id === "start") labStart();
   else if (id === "what") say(SEL && SEL.el ? boardLines().slice(4).map(l => l[0]).filter(Boolean).join(" · ") : "Throw a probe first.", 12); }
@@ -53513,28 +53547,30 @@ function boardLines() { const C = LAB.cen, L = [], r0 = LAB.r0, vc0 = Math.sqrt(
     L.push([`e = ${el.e.toFixed(3)}: ${shapeOf(el)}${willHit(el) ? " · WILL HIT" : ""}`, willHit(el) ? "#ff8a6a" : "#ffe9a8"]);
     L.push([`periapsis ${roomStr(el.rp)} (${kmStr(el.rp)})${el.eps < 0 ? ` · apoapsis ${roomStr(el.ra)} (${kmStr(el.ra)})` : ""}`, "#e6f3f9"]);
     if (el.eps < 0) L.push([`a = ${roomStr(el.a)} · period ${(el.T / RATE).toFixed(2)} s here = ${durStr(el.T)} real · T²/a³ = ${((el.T / RATE) ** 2 / el.a ** 3).toFixed(1)} s²/m³`, "#e6f3f9"]);
-    else L.push([`leaves at v∞ = ${vHere(el.vinf)} here (${vReal(el.vinf)}) · turned through ${(el.turn * DEG).toFixed(1)}°`, "#e6f3f9"]); }
+    else L.push([`leaves at v∞ = ${vHere(el.vinf)} here (${vReal(el.vinf)}) · turned through ${(el.turn * DEG).toFixed(1)}°`, "#e6f3f9"]);
+    if (q.burn) { const P = thrustParts(q), pc = x => `${Math.round(Math.abs(x) * 100)}%`; L.push([`THRUSTING ${aHere(q.thr.length())} here (${(q.thr.length() / (LAB.mu / el.R ** 2) * 100).toFixed(0)}% of gravity's pull here): ${pc(P.pro)} ${P.pro >= 0 ? "prograde" : "retrograde"}, ${pc(P.out)} ${P.out >= 0 ? "outward" : "inward"}, ${pc(P.nor)} across the plane · this burn Δv ${vHere(q.burn.dv)}`, "#ffa040"]); }
+    if (q.dv > 0) L.push([`Δv spent by thrusters: ${vHere(q.dv)} here = ${vReal(q.dv)} real`, "#ffc890"]); }
   L.push(["", ""]); const ch = LAB.ch, sc = LAB.score[ch.id]; L.push([`Challenge: ${CHS.find(c => c.id === ch.id).name}${sc ? ` · ${sc.ok} of ${sc.n}` : ""}`, "#9dff8a"]);
   if (ch.id !== "free") L.push([chBrief(), "#cfe8d0"]); if (LAB.last) L.push([LAB.last, LAB.last[0] === "✓" ? "#9dff8a" : "#ffb0a0"]);
   return L; }
-function labHUD() { HUD.style.maxWidth = "620px"; HUD.innerHTML = boardLines().map(([t, c]) => t ? `<div style="color:${c}">${t}</div>` : "<div style='height:6px'></div>").join("") + `<div class="dim" style="margin-top:6px">Press on the ringed plane, drag the velocity arrow, let go · Shift: aim square to the radius · drag a probe to re-throw it · drag the centre to move it · V top view · P paths · space pause · right-drag look · WASD R F move</div>`;
-  const key = "L" + LAB.cen.id + RATE + paused + LAB.predict + LAB.rings + LAB.vectors + LAB.ch.id + JSON.stringify(LAB.score) + !!LAB.top; if (GUIDE.dataset.k === key) return; GUIDE.dataset.k = key;
+function labHUD() { HUD.style.maxWidth = "620px"; HUD.innerHTML = boardLines().map(([t, c]) => t ? `<div style="color:${c}">${t}</div>` : "<div style='height:6px'></div>").join("") + `<div class="dim" style="margin-top:6px">Press on the ringed plane, drag the velocity arrow, let go · Shift: aim square to the radius · drag a flying probe to fire its thruster that way (longer drag, more thrust; Shift snaps to prograde/retrograde/out/in) · Alt-drag a probe to re-throw it · drag the centre to move it · V top view · P paths · space pause · right-drag look · WASD R F move</div>`;
+  const key = "L" + LAB.thrI + LAB.cen.id + RATE + paused + LAB.predict + LAB.rings + LAB.vectors + LAB.ch.id + JSON.stringify(LAB.score) + !!LAB.top; if (GUIDE.dataset.k === key) return; GUIDE.dataset.k = key;
   const b = (id, lab, col, extra = "", on = false) => `<button data-b="${id}" class="${on ? "on" : ""}"><i style="background:${col}"></i>${lab}${extra ? `<span>${extra}</span>` : ""}</button>`;
   GUIDE.innerHTML = "<b>Central mass (fixed)</b>" + CENTRALS.map(c => b("c_" + c.id, c.short, c.bh ? "#000" : c.glow ? hex(c.glow) : "#6a8ab0", roomStr(KM(c.Rkm) * 2), c === LAB.cen)).join("")
     + "<b>Challenge</b>" + CHS.map(c => { const s = LAB.score[c.id]; return b("ch_" + c.id, c.short, "#9dff8a", s ? `${s.ok}/${s.n}` : "", c.id === LAB.ch.id); }).join("")
     + "<b>Time</b>" + b("pause", paused ? "Play" : "Pause", "#9ad0f0") + b("slower", "Slower", "#9ad0f0", RATE.toLocaleString("en-US") + "×") + b("faster", "Faster", "#9ad0f0")
-    + "<b>Show</b>" + b("predict", `Predicted paths: ${LAB.predict ? "on" : "off"}`, "#a9c6d4") + b("rings", `Distance rings: ${LAB.rings ? "on" : "off"}`, "#a9c6d4") + b("vectors", `v and g arrows: ${LAB.vectors ? "on" : "off"}`, "#a9c6d4") + b("top", LAB.top ? "Back from top view" : "Top view (V)", "#a9c6d4")
-    + "<b>Notes</b>" + b("n_escape", "Escape speed", "#ffd27a") + b("n_conic", "Orbit shapes", "#ffd27a") + b("n_kepler", "Kepler's laws", "#ffd27a") + b("n_scale", "Scale and time", "#ffd27a")
+    + "<b>Show</b>" + b("predict", `Predicted paths: ${LAB.predict ? "on" : "off"}`, "#a9c6d4") + b("rings", `Distance rings: ${LAB.rings ? "on" : "off"}`, "#a9c6d4") + b("vectors", `v and g arrows: ${LAB.vectors ? "on" : "off"}`, "#a9c6d4") + b("top", LAB.top ? "Back from top view" : "Top view (V)", "#a9c6d4") + "<b>Thruster</b>" + b("thrust", `Strength: ${THRUSTS[LAB.thrI].name}`, "#ffa040", `${Math.round(THRUSTS[LAB.thrI].k * 100)}% g`)
+    + "<b>Notes</b>" + b("n_escape", "Escape speed", "#ffd27a") + b("n_conic", "Orbit shapes", "#ffd27a") + b("n_kepler", "Kepler's laws", "#ffd27a") + b("n_scale", "Scale and time", "#ffd27a") + b("n_burn", "Burns and Δv", "#ffd27a")
     + "<b>Lab</b>" + b("clear", "Clear probes", "#e07a6a") + b("start", "Start again", "#ffd27a") + b("play", "Throw planets (sandbox)", "#d8b48c");
   GUIDE.querySelectorAll("[data-b]").forEach(el => { el.onpointerdown = e => e.stopPropagation(); el.onclick = e => { e.stopPropagation(); pressBtn(el.dataset.b); }; }); }
-function drawLabPanel(g) { g.fillStyle = "#ffe9a8"; g.font = "700 26px -apple-system, Helvetica, sans-serif"; g.fillText("Trigger: make a probe, throw it · Grip: grab a probe or the centre", 18, 36); g.fillStyle = "#a9c6d4"; g.font = "500 21px -apple-system, Helvetica, sans-serif"; g.fillText(`Time ${RATE.toLocaleString("en-US")}× (1 s = ${durStr(RATE)})${paused ? " · paused" : ""} · X pause · Y read out`, 18, 66);
+function drawLabPanel(g) { g.fillStyle = "#ffe9a8"; g.font = "700 26px -apple-system, Helvetica, sans-serif"; g.fillText("Trigger: throw a probe; near one in flight, thrust where you point", 18, 36); g.fillStyle = "#a9c6d4"; g.font = "500 21px -apple-system, Helvetica, sans-serif"; g.fillText(`Time ${RATE.toLocaleString("en-US")}× (1 s = ${durStr(RATE)})${paused ? " · paused" : ""} · X pause · Y read out`, 18, 66);
   const btn = (id, lab, x, y, w, h, col, on) => { BTN.push({ id, x, y, w, h }); g.fillStyle = HOVER === id ? "#2e4656" : on ? "#3a4a2e" : "#1e2e3a"; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); if (col) { g.fillStyle = col; g.beginPath(); g.arc(x + 22, y + h / 2, 10, 0, 6.283); g.fill(); } g.fillStyle = "#fff"; g.font = "600 22px -apple-system, Helvetica, sans-serif"; g.fillText(lab, x + (col ? 40 : 14), y + h / 2 + 8, w - (col ? 48 : 22)); };
   CENTRALS.forEach((c, i) => btn("c_" + c.id, c.short, 12 + (i % 4) * 236, 84 + Math.floor(i / 4) * 68, 226, 60, c.bh ? "#000" : c.glow ? hex(c.glow) : "#6a8ab0", c === LAB.cen));
   CHS.forEach((c, i) => { const s = LAB.score[c.id]; btn("ch_" + c.id, c.short + (s ? `  ${s.ok}/${s.n}` : ""), 12 + (i % 3) * 314, 226 + Math.floor(i / 3) * 68, 304, 60, "#9dff8a", c.id === LAB.ch.id); });
   [["pause", paused ? "Play" : "Pause"], ["slower", "Slower"], ["faster", "Faster"], ["predict", LAB.predict ? "Paths on" : "Paths off"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 372, 226, 60, null));
   [["rings", LAB.rings ? "Rings on" : "Rings off"], ["vectors", LAB.vectors ? "Arrows on" : "Arrows off"], ["clear", "Clear probes"], ["start", "Start again"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 440, 226, 60, null));
   [["n_escape", "Escape speed"], ["n_conic", "Orbit shapes"], ["n_kepler", "Kepler's laws"], ["n_scale", "Scale, time"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 508, 226, 60, "#ffd27a"));
-  btn("what", "Read out the probe", 12, 576, 462, 60, null); btn("play", "Throw planets (sandbox)", 484, 576, 462, 60, "#d8b48c");
+  btn("what", "Read out", 12, 576, 226, 60, null); btn("thrust", `Thrust: ${THRUSTS[LAB.thrI].name}`, 248, 576, 226, 60, "#ffa040"); btn("n_burn", "Burns, Δv", 484, 576, 226, 60, "#ffd27a"); btn("play", "Sandbox", 720, 576, 226, 60, "#d8b48c");
   PANEL.t.needsUpdate = true; }
 // the VR board: a slate beside the central mass, turned to face you
 const BOARD = (() => { const c = document.createElement("canvas"); c.width = 1100; c.height = 860; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.516), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false })); m.visible = false; LABG.add(m); return { c, t, m }; })();
@@ -53544,16 +53580,24 @@ function drawBoard() { const g = BOARD.c.getContext("2d"); g.clearRect(0, 0, 110
   else for (const [t, c] of boardLines()) { if (!t) { y += 12; continue; } wrap(t, c, "500 27px -apple-system, Helvetica, sans-serif", 35); if (y > 850) break; }
   BOARD.t.needsUpdate = true; }
 
-function labUpdate(dt) { if (!LAB.mesh || !LABG.visible) return; if (!paused) { labStep(dt * RATE); simT += dt * RATE; }
+const BURN_COL = new THREE.Color(1, 0.22, 0.08), _up = V3(0, 1, 0);
+function labUpdate(dt) { if (!LAB.mesh || !LABG.visible) return;
+  // the screen thruster: the drag's direction and length, held fixed on the orbit plane; Shift snaps it to prograde, retrograde, outward or inward
+  if (PTR.thr) { const T = PTR.thr, q = T.q, d = T.dir.clone(); if ((keys.ShiftLeft || keys.ShiftRight) && d.lengthSq() > 0) { const v = q.v.clone().setY(0).normalize(), o = q.p.clone().sub(LAB.c).setY(0).normalize(); let best = v, bd = -2; for (const u of [v, v.clone().negate(), o, o.clone().negate()]) { const k = u.dot(d); if (k > bd) { bd = k; best = u; } } d.copy(best); } setThrust(q, d, T.frac); }
+  if (!paused) { labStep(dt * RATE); simT += dt * RATE; }
   const c = LAB.c; LAB.mesh.position.copy(c); LAB.ball.rotation.y += dt * 0.15; LAMP.position.copy(c).add(V3(3, 2.5, 2)); LAMP.target.position.copy(c); RINGG.position.copy(c); TARGG.position.copy(c);
   for (const q of PROBES) { q.mesh.position.copy(q.p); const aiming = !!q.held;
-    if (q.state === "free" && !aiming) { const a = q.trail.geometry.attributes.position, arr = a.array; if (!q.tn || Math.hypot(arr[0] - q.p.x, arr[1] - q.p.y, arr[2] - q.p.z) > 0.003) { if (q.tn < P_TRAIL) q.tn++; arr.copyWithin(3, 0, (P_TRAIL - 1) * 3); arr[0] = q.p.x; arr[1] = q.p.y; arr[2] = q.p.z; a.needsUpdate = true; q.trail.geometry.setDrawRange(0, q.tn); } }
+    if (q.burn && q.state !== "free") burnEnd(q);
+    if (q.state === "free" && !aiming) { const a = q.trail.geometry.attributes.position, arr = a.array, ca = q.trail.geometry.attributes.color, carr = ca.array; if (!q.tn || Math.hypot(arr[0] - q.p.x, arr[1] - q.p.y, arr[2] - q.p.z) > 0.003) { if (q.tn < P_TRAIL) q.tn++; arr.copyWithin(3, 0, (P_TRAIL - 1) * 3); carr.copyWithin(3, 0, (P_TRAIL - 1) * 3); arr[0] = q.p.x; arr[1] = q.p.y; arr[2] = q.p.z; const k = q.thr.lengthSq() > 0 ? BURN_COL : q.tcol; carr[0] = k.r; carr[1] = k.g; carr[2] = k.b; a.needsUpdate = true; ca.needsUpdate = true; q.trail.geometry.setDrawRange(0, q.tn); } }
     if (aiming) q.trail.geometry.setDrawRange(0, 0);
+    // the plume: out the back of the push, its length with the thrust, flickering
+    const tf = q.thr.length() / (THRUSTS[2].k * LAB.mu / LAB.r0 ** 2); q.plume.visible = tf > 0 && q.state === "free"; if (q.plume.visible) { const L = (0.05 + 0.18 * Math.sqrt(tf)) * (0.85 + 0.3 * Math.random()); q.plume.position.copy(q.p).addScaledVector(q.thr.clone().normalize(), -0.012); q.plume.quaternion.setFromUnitVectors(_up, q.thr.clone().normalize().negate()); q.plume.scale.set(1, L, 1); }
     const v = aiming ? q.vPred : q.v; q.el = q.state === "free" || aiming ? (v.lengthSq() > 0 ? orbitEl(q.p, v) : null) : q.el; drawConic(q, q.state === "crashed" || q.state === "gone" ? null : q.el); }
   const q = SEL, el = q && q.el, live = q && el && q.state !== "crashed" && q.state !== "gone";
   MK.forEach(({ k, m, sp }) => { let show = live && LAB.predict && (k === "peri" || el.eps < 0) && el.H > 1e-12; if (show) { const r = k === "peri" ? el.rp : el.ra; show = r < RMAX; if (show) { const d = k === "peri" ? el.P : el.P.clone().negate(); m.position.copy(c).addScaledVector(d, r); sp.position.copy(m.position).add(V3(0, 0.035, 0)); setLabel(sp, `${k === "peri" ? "periapsis" : "apoapsis"} ${roomStr(r)} · ${kmStr(r)}`); } } m.visible = sp.visible = !!show; });
   setArrow(ARV, live ? q.p : c, live ? (q.held ? q.vPred : q.v).clone().multiplyScalar(RATE) : V3(), live && LAB.vectors && (!q.held || q.held !== "mouse"));
   setArrow(ARA, live ? q.p : c, live ? labAcc(q.p).clone().multiplyScalar(RATE * RATE) : V3(), live && LAB.vectors);
+  setArrow(ART, live ? q.p : c, live ? q.thr.clone().multiplyScalar(RATE * RATE) : V3(), live && q.thr.lengthSq() > 0);
   setArrow(ARM, live ? q.p : c, live && q.held === "mouse" ? q.vPred.clone().multiplyScalar(RATE) : V3(), live && q.held === "mouse");
   const cp = camera.getWorldPosition(_cp); for (const sp of LBLS) { if (!sp.parent) { LBLS.delete(sp); continue; } const wp = sp.getWorldPosition(V3()), s = Math.max(0.5, wp.distanceTo(cp) / 1.5) * (sp.userData.k || 1); sp.scale.set(0.36 * s, 0.045 * s, 1); }
   BOARD.m.visible = renderer.xr.isPresenting; if (BOARD.m.visible) { const f = LAB.fwd || V3(0, 0, -1), side = V3(-f.z, 0, f.x); BOARD.m.position.copy(c).addScaledVector(side, Math.max(0.75, LAB.r0 * 0.8)).add(V3(0, 0.3, 0)); BOARD.m.lookAt(cp.x, BOARD.m.position.y, cp.z); if (frame % 8 === 0) drawBoard(); } }
