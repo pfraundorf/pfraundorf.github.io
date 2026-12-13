@@ -50,7 +50,8 @@
   <p><button class="go" id="enter">Enter the laboratory</button></p>
   <p><b>The planet:</b> the Planet button wraps the loop in a globe 1.83 loop radii across, the proportions of the Earth round its core, whose currents the loop stands in for (Earth's field is that of a loop the size of its core carrying about 2 billion amps). What reaches the ground leaves a glow where it lands. Two presets use it: a radiation belt whose loss cone feeds two auroral ovals, and rays from deep space that get down only near the poles (Størmer's cutoff). The Forbidden zone button shows, on the half-plane that carries the selected charge round the axis, the region its energy and angular momentum keep it out of.</p>
   <p><b>The modeling lab</b> (on a screen): the theory is hidden. Five investigations (circling near the centre, the lens, the mirror, drifting round the loop, the polar cutoff speed) each pose a question; you choose the settings, predict, run, and every run is measured from the path itself (ruler and stopwatch) into a table you can graph, fit, extend with your own columns, and copy into a spreadsheet. The charges are a "mystery particle": finding its charge-to-mass ratio is one of the tasks.</p>
-  <p class="dim">Built so far: the field, throwing, field lines, the lab presets, the planet, the forbidden zone and the modeling lab. Coming: games.
+  <p><b>Games</b> (in the menu, and on the wrist in VR): Bank shot (through the hoop and into the gold ball), Thread the loop (one charge through the opening 3, 10, then 30 times), Trap it (keep a charge inside the glass sphere) and Light the aurora (land a charge in the ring on the planet). Fewest throws wins; the predicted path shows only in the first round.</p>
+  <p class="dim">Built so far: the field, throwing, field lines, the lab presets, the planet, the forbidden zone, the modeling lab and the games.
   The loop is an infinitely thin, steady current; the charges don't radiate and don't feel each other. Changing the current here is instant (the electric field such a change would induce is ignored).</p>
 </div></div>
 <div id="hud" class="pane gone2"></div><div id="board" class="pane gone2"></div><div id="msg" class="pane"></div>
@@ -53236,7 +53237,7 @@ function removeCharge(c) { const i = PARTS.indexOf(c); if (i >= 0) PARTS.splice(
 function clearAll() { while (PARTS.length) removeCharge(PARTS[0]); PLANET.hits.length = 0; hitBase(); for (const m of MARKS) LOOPG.remove(m); MARKS.length = 0; }
 // a charge's own clock: its path is split into pieces of 1/100 a so the trail follows it, and its turning points and axis crossings are noted
 function stepCharge(c, dt) { const P = c.P; if (P.dead || P.rest) return; let dtau = dt * RATE * wc(); const piece = 0.01 / P.k; let n = Math.ceil(dtau / piece), h = dtau / n; if (n > 400) { n = 400; h = dtau / n; }
-  for (let i = 0; i < n && !P.dead; i++) { LOOP.advance(P, h, 4000); const x = P.x;
+  for (let i = 0; i < n && !P.dead; i++) { LOOP.advance(P, h, 4000); const x = P.x; if (c.gm) gameStep(c);
     if (Math.hypot(x[0] - c.last[0], x[1] - c.last[1], x[2] - c.last[2]) > 0.006) { trailPush(c.tr, ...x); c.last = x.slice(); }
     LOOP.gc(P, _g); if (!c.lastG || Math.hypot(_g[0] - c.lastG[0], _g[1] - c.lastG[1], _g[2] - c.lastG[2]) > 0.006) { trailPush(c.gtr, ..._g); c.lastG = _g.slice(); }
     const ph = Math.atan2(x[1], x[0]); let d = ph - c.lastPhi; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; c.turns += d / TAU; c.lastPhi = ph;
@@ -53291,10 +53292,10 @@ function runPreset(id) { const p = PRESET[id]; clearAll(); if (CUR !== 1) setCur
 const _q = new THREE.Quaternion();
 function localThrow(posW, velW) { const x = LOOPG.worldToLocal(posW.clone()), u = velW.length(), d = velW.clone().applyQuaternion(LOOPG.getWorldQuaternion(_q).invert()); if (u > 1e-9) d.normalize(); const k = u / (A * wc()); return { x: [x.x, x.y, x.z], v: [d.x * k, d.y * k, d.z * k], u, k }; }
 function throwCharge(posW, velW) { const t = localThrow(posW, velW); CURP = null; if (PLANET.on && Math.hypot(...t.x) < RG) { say("That is inside the planet: throw from outside it (turn the planet off to throw at the loop itself).", 4); return null; } if (t.u < 0.03) { const c = addCharge({ x: t.x, v: [0, 0, 0], q: SIGN }); say(`Charge ${c.id} set down at rest. A charge at rest feels no magnetic force at all (F = qv × B), so it just stays there.`, 6); return c; }
-  const c = addCharge({ x: t.x, v: t.v, q: SIGN }); say(`Charge ${c.id} (${SIGN > 0 ? "+" : "−"}) thrown at ${t.u.toFixed(2)} m/s: κ = ${fx(t.k)}, its circle at the centre ${cmStr(t.k * A)} in radius.`, 5); refreshUI(); return c; }
+  const c = addCharge({ x: t.x, v: t.v, q: SIGN }); say(`Charge ${c.id} (${SIGN > 0 ? "+" : "−"}) thrown at ${t.u.toFixed(2)} m/s: κ = ${fx(t.k)}, its circle at the centre ${cmStr(t.k * A)} in radius.`, 5); if (GAME) gameThrow(c); refreshUI(); return c; }
 // the predicted path: the same integrator run ahead from the release point, up to 30 a of path or 9000 steps
 const GHOST = makeTrail(0xfff2b0, 0.75, true); GHOST.l.renderOrder = 2;
-function ghostFrom(posW, velW, q) { const t = localThrow(posW, velW); GHOST.n = 0; GHOST.full = true; if (t.u < 0.03) { GHOST.l.visible = false; return; } GHOST.l.visible = true;
+function ghostFrom(posW, velW, q) { if (GAME && !GAME.done && GAME.round > 1) { GHOST.l.visible = false; return; } const t = localThrow(posW, velW); GHOST.n = 0; GHOST.full = true; if (t.u < 0.03) { GHOST.l.visible = false; return; } GHOST.l.visible = true;
   const P = { x: t.x, v: t.v, k: t.k, s: q * sgnI(), tau: 0, Rin: PLANET.on ? RG : 0 }; trailPush(GHOST, ...P.x); let steps = 0, path = 0; const piece = 0.03 / P.k;
   while (!P.dead && steps < 9000 && path < 30) { steps += LOOP.advance(P, piece, 300); path += 0.03; trailPush(GHOST, ...P.x); } trailFlush(GHOST); GHOST.l.computeLineDistances(); }
 function ghostOff() { GHOST.l.visible = false; }
@@ -53304,7 +53305,7 @@ const MSG = document.getElementById("msg"); let msgT = 0, MSGTXT = "";
 function say(t, s = 5) { MSGTXT = t; MSG.textContent = t; MSG.style.display = started && !renderer.xr.isPresenting ? "block" : "none"; msgT = s; boardDirty = true; }
 function boardLines() { const L = []; const c = SEL;
   L.push(["h", `Time ${RATE}×${paused ? " (paused)" : ""} · current ${CUR < 0 ? "reversed, " : ""}×${Math.abs(CUR)} · next charge ${SIGN > 0 ? "+" : "−"}`]);
-  planetLines(L);
+  gameLines(L); planetLines(L);
   if (!c) { L.push(["", "Throw a charge, or pick a lab preset."]); return L; }
   const P = c.P, x = P.x, rho = Math.hypot(x[0], x[1]), dw = Math.hypot(rho - 1, x[2]), pt = LOOP.pitch(P), u = P.k * A * wc();
   L.push(["h", `Charge ${c.id} (${c.q > 0 ? "+" : "−"})${P.dead === "wire" ? ": hit the wire" : P.dead === "away" ? ": gone off" : P.rest ? ": at rest" : ""}`]);
@@ -53339,7 +53340,7 @@ function presetRows() { const R = []; for (let i = 0; i < PRESETS.length; i += 2
 const HUD = document.getElementById("hud");
 let MINI = { hud: false, board: false };
 function drawHUD() { const row = r => `<div class="row">${r.map(b => `<button data-id="${b.id}" class="${b.on ? "on" : ""}">${b.label}</button>`).join("")}</div>`;
-  HUD.classList.toggle("min", MINI.hud); HUD.innerHTML = `<button class="mini" data-id="minihud">${MINI.hud ? "Menu ▸" : "◂"}</button>` + (MINI.hud ? "" : `<div class="t">Throw the charge</div><div class="s">Drag to throw · Shift: along the axis · Ctrl: along B</div>` + model().map(row).join("") + `<div class="t">Lab presets</div>` + presetRows().map(row).join("")); }
+  HUD.classList.toggle("min", MINI.hud); HUD.innerHTML = `<button class="mini" data-id="minihud">${MINI.hud ? "Menu ▸" : "◂"}</button>` + (MINI.hud ? "" : `<div class="t">Throw the charge</div><div class="s">Drag to throw · Shift: along the axis · Ctrl: along B</div>` + model().map(row).join("") + `<div class="t">Games</div>` + gameRows().map(row).join("") + `<div class="t">Lab presets</div>` + presetRows().map(row).join("")); }
 HUD.addEventListener("click", e => { const b = e.target.closest("button"); if (b) pressBtn(b.dataset.id); });
 function refreshUI() { if (started) { drawHUD(); drawBoardHTML(); } drawPanel(); boardDirty = true; }
 function pressBtn(id) {
@@ -53358,16 +53359,17 @@ function pressBtn(id) {
   else if (id === "clear") { clearAll(); CURP = null; say("Cleared.", 2); }
   else if (planetBtn(id)) {}
   else if (modelBtn(id)) {}
+  else if (gameBtn(id)) {}
   else if (id === "lab" || id === "main") PAGE = id;
-  else if (id.startsWith("p_")) { runPreset(id.slice(2)); }
+  else if (id.startsWith("p_")) { gameStop(true); runPreset(id.slice(2)); }
   refreshUI(); }
 
 // ---------- the wrist panel (VR) and the board beside the loop ----------
 const PANEL = (() => { const c = document.createElement("canvas"); c.width = 960; c.height = 760; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const me = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.19), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthTest: false })); me.renderOrder = 50; return { c, t, me }; })();
 let BTN = [], HOVER = null;
 function drawPanel() { const g = PANEL.c.getContext("2d"); g.clearRect(0, 0, 960, 760); g.fillStyle = "rgba(10,22,34,.93)"; g.beginPath(); g.roundRect(0, 0, 960, 760, 18); g.fill(); BTN = [];
-  g.fillStyle = "#ffe2a0"; g.font = "700 28px -apple-system, Helvetica, sans-serif"; g.fillText(PAGE === "lab" ? "Lab presets: the classic paths" : "Trigger: take a charge, swing, let go · Grip at the wire: move the loop", 18, 40, 924);
-  const rows = PAGE === "lab" ? presetRows().concat([[{ id: "main", label: "◂ Back" }, { id: "clear", label: "Clear" }]]) : model(true).concat([[{ id: "lab", label: "Lab presets ▸" }]]);
+  g.fillStyle = "#ffe2a0"; g.font = "700 28px -apple-system, Helvetica, sans-serif"; g.fillText(PAGE === "lab" ? "Lab presets: the classic paths" : PAGE === "games" ? "Games: fewest throws wins" : "Trigger: take a charge, swing, let go · Grip at the wire: move the loop", 18, 40, 924);
+  const rows = PAGE === "lab" ? presetRows().concat([[{ id: "main", label: "◂ Back" }, { id: "clear", label: "Clear" }]]) : PAGE === "games" ? gameRows().concat([[{ id: "main", label: "◂ Back" }, { id: "clear", label: "Clear" }]]) : model(true).concat([[{ id: "lab", label: "Lab presets ▸" }, { id: "games", label: "Games ▸" }]]);
   const top = 62, H = (760 - top - 10) / rows.length;
   rows.forEach((r, j) => r.forEach((b, i) => { const w = (936 - (r.length - 1) * 10) / r.length, x = 12 + i * (w + 10), y = top + j * H; BTN.push({ id: b.id, x, y, w, h: H - 10 });
     g.fillStyle = HOVER === b.id ? "#36536a" : b.on ? "#3d5a2c" : "#1d2e3c"; g.beginPath(); g.roundRect(x, y, w, H - 10, 10); g.fill(); g.fillStyle = "#fff"; g.font = `600 ${rows.length > 6 ? 24 : 27}px -apple-system, Helvetica, sans-serif`; g.fillText(b.label, x + 14, y + (H - 10) / 2 + 9, w - 24); }));
@@ -53424,7 +53426,7 @@ function handsUpdate() { if (!renderer.xr.isPresenting) return; const now = perf
     if (!sq && U.loop) U.loop = null;
     if (U.loop) { const m = g.matrixWorld.clone().multiply(U.loop), s = V3(); m.decompose(LOOPG.position, LOOPG.quaternion, s); LOOPG.scale.setScalar(A); }
     if (U.hand === "left") { const x = gp.buttons[4]?.pressed, y = gp.buttons[5]?.pressed; if (x && !U.x) pressBtn("pause"); if (y && !U.y) pressBtn("clear"); U.x = x; U.y = y; }
-    else { const a = gp.buttons[4]?.pressed, b = gp.buttons[5]?.pressed; if (a && !U.a) pressBtn("flip"); if (b && !U.b) pressBtn(PAGE === "lab" ? "main" : "lab"); U.a = a; U.b = b; }
+    else { const a = gp.buttons[4]?.pressed, b = gp.buttons[5]?.pressed; if (a && !U.a) pressBtn("flip"); if (b && !U.b) pressBtn(PAGE === "main" ? "lab" : PAGE === "lab" ? "games" : "main"); U.a = a; U.b = b; }
     U.trig = trig; U.sq = sq; }
   if (!ghosting && !DRAG.on) ghostOff(); }
 const VRB = document.getElementById("vr"), ARB = document.createElement("button"); ARB.style.cssText = "display:none;position:fixed;right:18px;bottom:70px;z-index:6;padding:12px 20px;font:600 15px -apple-system,sans-serif;border:0;border-radius:10px;background:#2e5a7a;color:#fff;cursor:pointer"; document.body.appendChild(ARB);
@@ -53499,7 +53501,7 @@ function fzUpdate() { const c = SEL; if (!SHOW_FZ || !c || c.P.rest) { FZG.visib
 
 // ---------- the frame ----------
 const clock = new THREE.Clock();
-function tick(dt) { if (!paused) { windStep(dt); for (const c of PARTS) stepCharge(c, dt); } windSweep(dt); fzUpdate(); arrowsUpdate(dt); flashesUpdate(dt); bmapFace(); for (const c of PARTS) if (c.mesh.visible) c.mesh.children[0].material.opacity = c === SEL ? 1 : 0.6;
+function tick(dt) { if (!paused) { windStep(dt); for (const c of PARTS) stepCharge(c, dt); } windSweep(dt); fzUpdate(); gameUpdate(dt); arrowsUpdate(dt); flashesUpdate(dt); bmapFace(); for (const c of PARTS) if (c.mesh.visible) c.mesh.children[0].material.opacity = c === SEL ? 1 : 0.6;
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { MSG.style.display = "none"; boardDirty = true; } }
   boardT -= dt; if (boardT <= 0 || boardDirty) { boardT = 0.25; boardDirty = false; if (renderer.xr.isPresenting) drawBoardVR(); else if (started) drawBoardHTML(); } }
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); walk(dt); handsUpdate(); updatePointer(); if (renderer.xr.isPresenting) boardVRPlace(); tick(dt); renderer.render(scene, camera); });
@@ -53672,8 +53674,84 @@ function modelInstr() { const el = document.getElementById("instr"); if (!el) re
     out.push(`Charge ${c.id} (${c.q > 0 ? "+" : "−"})${P.dead ? ", stopped: " + P.dead : ""}: speed ${u.toPrecision(3)} m/s, ${tSec(P.tau, I).toPrecision(4)} s since launch, at (${(x[0] * 50).toFixed(1)}, ${(x[1] * 50).toFixed(1)}, ${(x[2] * 50).toFixed(1)}) cm; |B| there ${(m * B1_mT * I).toPrecision(3)} mT, motion at ${ang.toFixed(0)}° to B`); }
   out.push(`Current ${I} kA · time shown ${RATE}× · loop 1 m across (radius 50 cm), axis = z`); el.innerHTML = out.map(t => `<div>${esc(t)}</div>`).join(""); }
 function modelBtn(id) { if (id !== "modeling") return false; if (renderer.xr.isPresenting) { say("The modeling lab works on a screen for now: take off the headset to use it.", 5); return true; }
-  MODEL_ON = !MODEL_ON; LABEL.classList.toggle("gone2", !MODEL_ON); BOARD.classList.toggle("gone2", MODEL_ON); PROBEM.visible = false;
+  if (!MODEL_ON && GAME) gameStop(true); MODEL_ON = !MODEL_ON; LABEL.classList.toggle("gone2", !MODEL_ON); BOARD.classList.toggle("gone2", MODEL_ON); PROBEM.visible = false;
   if (MODEL_ON) { MINI.hudWas = MINI.hud; MINI.hud = true; SHOW_LINES = FLG.visible = false; BMAP.visible = false; SHOW_FZ = false; setLab(MLAB.id); say("Modeling lab: the theory is hidden. Pick an investigation, choose your settings, predict, run, and look for the law in your data. Copy the table into a spreadsheet, or fit it here.", 10); }
   else { MINI.hud = !!MINI.hudWas; setRG(1.83); setPlanet(false); refreshUI(); say("Back to the free laboratory.", 3); } return true; }
 Object.assign(window.__LL, { gcStart, LABS, LAB, labRun, setLab, modelBtn, compile, get MLAB() { return MLAB; } });
+// game.js -- stage 4: games. Four challenges in rounds, scored by throws (fewest wins). Every target is made by simulating a throw from where the
+// player can actually stand (a screen's launch plane, or a hand in VR), so each round can be done; the predicted path shows only in round 1.
+var GAME = null;
+const GAMEG = new THREE.Group(); LOOPG.add(GAMEG);
+let gseed = (Date.now() % 2147483646) + 1; const grnd = () => ((gseed = (gseed * 16807) % 2147483647) / 2147483647);
+const RT = 0.22, CAGE = 2.5, TRAP_TAU = 400, AUR_TOL = 8;   // target radius (a), the trap's sphere (a), 40 s at current x1, aurora ring (degrees)
+const TRAP_K = [0.03, 0.1, 0.2], THREAD_N = [3, 10, 30];
+let AC = null;
+function chime(f = 660, n = 1) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); for (let i = 0; i < n; i++) { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + i * 0.13; o.type = "sine"; o.frequency.value = f * Math.pow(1.26, i); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + 0.65); } } catch { } }
+const loadBest = id => { try { return +localStorage.getItem("looplab.best." + id) || null; } catch { return null; } };
+const saveBest = (id, n) => { try { localStorage.setItem("looplab.best." + id, n); } catch { } };
+function clearG() { while (GAMEG.children.length) { const o = GAMEG.children[0]; GAMEG.remove(o); o.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); } }
+function glowBall(x, r, col) { const g = new THREE.Group(); g.position.set(...x); const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_T, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(r * 5); g.add(m, s); GAMEG.add(g); return g; }
+// the frame the player throws in: a screen's launch plane (DRAG.depth from the loop's centre, facing the camera), or just in front of the headset
+function startPoint(rMin, rMax) { LOOPG.updateMatrixWorld(true); const cam = camera.getWorldPosition(V3()), f = camFwd(), right = V3().crossVectors(f, V3(0, 1, 0)).normalize(), up = V3().crossVectors(right, f).normalize();
+  if (renderer.xr.isPresenting) return cam.addScaledVector(f, 0.45).addScaledVector(right, (grnd() - 0.5) * 0.5).addScaledVector(up, (grnd() - 0.5) * 0.4 - 0.2);
+  const r = rMin + (rMax - rMin) * grnd(), a = grnd() * TAU; return LOOPG.position.clone().addScaledVector(f, DRAG.depth).addScaledVector(right, r * Math.cos(a)).addScaledVector(up, r * Math.sin(a)); }
+function aimed(sw, spread, uMin, uMax) { const aim = LOOPG.position.clone().add(V3(grnd() - 0.5, grnd() - 0.5, grnd() - 0.5).multiplyScalar(spread)); const vw = aim.sub(sw).normalize().multiplyScalar(uMin + (uMax - uMin) * grnd()); return { ...localThrow(sw, vw), sw: sw.clone(), vw }; }
+let SOL = null;   // the throw a target was made from (world start and velocity, and the sign), for replaying a winning shot
+// a bank shot: thrown from in front, through the hoop, and some way on; the straight line would miss the target by more than 0.9 a
+function genBank() { for (let t = 0; t < 800; t++) { const th = aimed(startPoint(0.15, 0.9), 0.6, 0.4, 2.4); if (th.k < 0.06) continue; const P = { x: th.x, v: th.v, k: th.k, s: SIGN * sgnI(), tau: 0 }, x0 = th.x.slice(), d0 = th.v.map(v => v / th.k);
+    let prev = P.x.slice(), crossed = false, path = 0, after = 0, T = null; const want = 1.2 + 2.3 * grnd();
+    while (!P.dead && path < 25) { LOOP.advance(P, 0.02 / P.k, 400); path += 0.02; const x = P.x; if (!crossed) { if (prev[2] * x[2] < 0) { const u = prev[2] / (prev[2] - x[2]); if (Math.hypot(prev[0] + (x[0] - prev[0]) * u, prev[1] + (x[1] - prev[1]) * u) < 0.9) crossed = true; } } else if ((after += 0.02) >= want) { T = x.slice(); break; } prev = x.slice(); }
+    if (!T || Math.hypot(...T) > 3.2 || Math.hypot(Math.hypot(T[0], T[1]) - 1, T[2]) < 0.4 || Math.abs(T[2]) < 0.4) continue;
+    const w = T.map((v, i) => v - x0[i]), al = w[0] * d0[0] + w[1] * d0[1] + w[2] * d0[2]; if (Math.hypot(...w.map((v, i) => v - al * d0[i])) < 0.9) continue; SOL = { sw: th.sw, vw: th.vw, q: SIGN }; return T; }
+  return [0.9, 0.6, -1.4]; }
+// an aurora spot: where a throw from the player's frame lands, at least 20 degrees from where the straight line would have hit (or the line misses)
+function genAurora() { for (let t = 0; t < 800; t++) { const th = aimed(startPoint(1.05, 1.6), 1.2, 0.12, 1.4); if (th.k < 0.004 || Math.hypot(...th.x) < RG * 1.1) continue; const P = { x: th.x, v: th.v, k: th.k, s: SIGN * sgnI(), tau: 0, Rin: RG }, x0 = th.x.slice(), d0 = th.v.map(v => v / th.k);
+    let path = 0; while (!P.dead && path < 40) { LOOP.advance(P, 0.03 / P.k, 1000); path += 0.03; } if (P.dead !== "ground") continue; const n = P.x.map(v => v / RG), lat = Math.asin(n[2]) / deg; if (Math.abs(lat) < 12) continue;
+    const b = x0[0] * d0[0] + x0[1] * d0[1] + x0[2] * d0[2], c = x0[0] ** 2 + x0[1] ** 2 + x0[2] ** 2 - RG * RG, D = b * b - c;
+    if (D > 0) { const s = -b - Math.sqrt(D), h = x0.map((v, i) => (v + s * d0[i]) / RG); if (Math.acos(clampN(h[0] * n[0] + h[1] * n[1] + h[2] * n[2], -1, 1)) / deg < 20) continue; } SOL = { sw: th.sw, vw: th.vw, q: SIGN }; return n; }
+  return [0.5, 0, Math.sqrt(0.75)]; }
+
+const GDEF = {
+  bank: { name: "Bank shot", rounds: 4, orient: "hoop", rate: 0.5, depth: -0.9,
+    setup(G) { G.T = genBank(); G.ball = glowBall(G.T, RT, 0xffc840); const d = new THREE.Mesh(new THREE.CircleGeometry(0.96, 64), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })); GAMEG.add(d); },
+    rule: G => "Send a charge through the hoop, then into the gold ball.", hint: "The field bends a slow charge more than a fast one, and a + charge one way, a − the other (A or X flips the sign). Aim for the near side of the ball and let the field carry it round." },
+  thread: { name: "Thread the loop", rounds: 3, orient: "hoop", rate: 4, depth: 0,
+    setup(G) { G.N = THREAD_N[G.round - 1]; const d = new THREE.Mesh(new THREE.CircleGeometry(0.96, 64), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false })); GAMEG.add(d); },
+    rule: G => `Get one charge through the loop's opening ${G.N} times.`, hint: "Straight through counts once. To come back again and again a charge must wind round the wire itself, along the field lines there: start it close to the wire, slowly, moving along the field (Ctrl on a screen throws along B)." },
+  trap: { name: "Trap it", rounds: 3, orient: "flat", rate: 4, depth: 0,
+    setup(G) { G.kmin = TRAP_K[G.round - 1]; GAMEG.add(new THREE.Mesh(new THREE.SphereGeometry(CAGE, 32, 20), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, wireframe: true, transparent: true, opacity: 0.1, depthWrite: false }))); },
+    rule: G => `Keep a charge inside the glass sphere for 40 s (shown time ×4, so 10 s of waiting), without it touching the wire. Throw it at least ${cmStr(G.kmin * A * wc())}/s.`, hint: "A charge thrown in from outside always gets out again: its motion runs just as well backwards. So start it inside, near the wire. Turn on the Forbidden zone (Z) right after a throw: if the clear region is a closed pocket, it's caged for ever." },
+  aurora: { name: "Light the aurora", rounds: 3, orient: "flat", rate: 8, planet: true, depth: 0,
+    setup(G) { G.n = genAurora(); const n = V3(...G.n), r = new THREE.Mesh(new THREE.TorusGeometry(RG * Math.sin(AUR_TOL * deg), 0.018, 8, 48), new THREE.MeshBasicMaterial({ color: 0x7cffa8 })); r.position.copy(n.clone().multiplyScalar(RG * Math.cos(AUR_TOL * deg) * 1.01)); r.quaternion.setFromUnitVectors(V3(0, 0, 1), n); GAMEG.add(r); glowBall(n.clone().multiplyScalar(RG * 1.01).toArray(), 0.05, 0x7cffa8); },
+    rule: G => `Make a charge land inside the green ring on the planet, at latitude ${Math.abs(Math.asin(G.n[2]) / deg).toFixed(0)}° ${G.n[2] > 0 ? "north" : "south"}.`, hint: "Fast charges fly nearly straight; slow ones are steered along the field lines toward the poles. If you can't hit it head on, go slower and let the field take it there." },
+};
+function gameRows() { return [[{ id: "g_bank", label: "Bank shot", on: GAME?.id === "bank" }, { id: "g_thread", label: "Thread the loop", on: GAME?.id === "thread" }], [{ id: "g_trap", label: "Trap it", on: GAME?.id === "trap" }, { id: "g_aurora", label: "Light the aurora", on: GAME?.id === "aurora" }]].concat(GAME ? [[{ id: "g_stop", label: "Stop the game" }]] : []); }
+function gameBtn(id) { if (id === "games") { PAGE = "games"; return true; } if (!id.startsWith("g_")) return false; if (id === "g_stop") { gameStop(); say("Game stopped.", 2); } else gameStart(id.slice(2)); return true; }
+function gameStart(id) { if (MODEL_ON) modelBtn("modeling"); gameStop(true); const d = GDEF[id]; GAME = { id, round: 1, rounds: d.rounds, total: 0, throws: 0, best: loadBest(id) }; setupRound(); }
+function setupRound() { const G = GAME, d = GDEF[G.id]; clearAll(); clearG(); if (CUR !== 1) setCurrent(1); PLANET.wind = PLANET.belt = false; if (!d.planet) setPlanet(false); ORIENT = d.orient; setPlanet(!!d.planet); placeLoop(); RATE = d.rate; SHOW_GC = false; DRAG.depth = d.depth; CURP = null; G.won = false; G.throws = 0; G.bestN = 0; G.bestT = 0; d.setup(G);
+  say(`${d.name}, round ${G.round} of ${G.rounds}: ${d.rule(G)}${G.round === 1 ? " The dotted line shows where a charge will go; after this round you're on your own." : ""}`, 14); refreshUI(); }
+function gameStop(quiet) { if (!GAME) return; GAME = null; clearG(); DRAG.depth = 0; if (!quiet) refreshUI(); }
+function gameThrow(c) { const G = GAME; if (!G || G.done || G.won || !c || c.P.rest) return; G.throws++; G.total++;
+  if (G.id === "trap" && c.P.k < G.kmin * 0.999) { say(`Too slow for this round: throw it at least ${cmStr(G.kmin * A * wc())}/s.`, 4); return; }
+  c.gm = { p: c.P.x.slice(), n: 0, thr: false, done: false }; if (G.throws === 6) say(`Hint: ${GDEF[G.id].hint}`, 14); boardDirty = true; }
+const segDist = (p, q, t) => { const d = q.map((v, i) => v - p[i]), w = t.map((v, i) => v - p[i]), L = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], u = L > 0 ? clampN((w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / L, 0, 1) : 0; return Math.hypot(...w.map((v, i) => v - u * d[i])); };
+// called for each short piece of a game charge's path (from stepCharge), so nothing is missed at high time rates
+function gameStep(c) { const g = c.gm, G = GAME, P = c.P, x = P.x, p = g.p; if (!G || G.done || G.won || g.done) { g.p = x.slice(); return; }
+  const through = () => { if (p[2] * x[2] >= 0) return false; const u = p[2] / (p[2] - x[2]); return Math.hypot(p[0] + (x[0] - p[0]) * u, p[1] + (x[1] - p[1]) * u) < 1; };
+  if (G.id === "bank") { if (!g.thr && through()) g.thr = true; if (g.thr && segDist(p, x, G.T) < RT) gameWin(c, `Charge ${c.id} went through the hoop and hit the target!`); }
+  else if (G.id === "thread") { if (through()) { g.n++; G.bestN = Math.max(G.bestN, g.n); boardDirty = true; if (g.n >= G.N) gameWin(c, `Charge ${c.id} went through the loop ${g.n} times!`); } }
+  else if (G.id === "trap") { if (P.dead) { g.done = true; say(`Charge ${c.id} hit the wire after ${(P.tau / W0).toFixed(1)} s.`, 4); } else if (Math.hypot(...x) > CAGE) { g.done = true; say(`Charge ${c.id} got out after ${(P.tau / W0).toFixed(1)} s.`, 4); } else { G.bestT = Math.max(G.bestT, P.tau); if (P.tau >= TRAP_TAU) gameWin(c, `Charge ${c.id} stayed in for 40 s: trapped!`); } }
+  else if (G.id === "aurora" && P.dead === "ground") { g.done = true; const n = x.map(v => v / Math.hypot(...x)), ang = Math.acos(clampN(n[0] * G.n[0] + n[1] * G.n[1] + n[2] * G.n[2], -1, 1)) / deg; if (ang < AUR_TOL) gameWin(c, `Charge ${c.id} landed in the ring!`); else say(`Charge ${c.id} landed ${ang.toFixed(0)}° from the ring's centre (it has to be within ${AUR_TOL}°).`, 4); }
+  if (P.dead === "wire" && !g.done) g.done = true; g.p = x.slice(); }
+function gameWin(c, text) { const G = GAME; G.won = true; G.next = 2.5; chime(660, 3); flash(c.P.x); say(`${text} Round ${G.round} took ${G.throws} throw${G.throws === 1 ? "" : "s"}.`, 4); boardDirty = true; }
+function gameUpdate(dt) { const G = GAME; if (!G) return; const ball = G.ball; if (ball) ball.children[1].scale.setScalar(RT * (5 + Math.sin(performance.now() / 300))); if (!G.won || G.done) return; G.next -= dt; if (G.next > 0) return;
+  if (G.round < G.rounds) { G.round++; setupRound(); return; }
+  G.done = true; const rec = !G.best || G.total < G.best; if (rec) { G.best = G.total; saveBest(G.id, G.total); } chime(523, 5); say(`${GDEF[G.id].name}: all ${G.rounds} rounds in ${G.total} throws.${rec ? " That's your best yet!" : ` Your best is ${G.best}.`} Pick it again to play once more.`, 20); refreshUI(); }
+function gameLines(L) { const G = GAME; if (!G) return; const d = GDEF[G.id];
+  if (G.done) { L.push(["h", `${d.name}: done in ${G.total} throws (best ${G.best})`]); return; }
+  L.push(["h", `${d.name} · round ${G.round} of ${G.rounds} · throws ${G.throws} this round, ${G.total} in all${G.best ? ` · best ${G.best}` : ""}`]); L.push(["", d.rule(G)]);
+  if (G.id === "thread" && G.bestN) L.push(["p", `Most passes by one charge so far: ${G.bestN} of ${G.N}`]);
+  if (G.id === "trap") { const alive = PARTS.filter(c => c.gm && !c.gm.done && !c.P.dead); if (alive.length) L.push(["p", `Still inside: ${alive.map(c => `charge ${c.id} ${(c.P.tau / W0).toFixed(0)} s`).join(", ")} (of 40 s)`]); }
+  if (G.throws >= 6) L.push(["w", `Hint: ${d.hint}`]); }
+Object.assign(window.__LL, { SOL_: () => SOL, GAME_: () => GAME, gameStart, gameStop, GDEF, setSeed: s => { gseed = s; } });
 </script></body></html>
