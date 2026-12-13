@@ -26,10 +26,13 @@
   takes about 12 seconds; challenges ask for a circle, an ellipse with given turning points, an escape, a close fly-by or a given period.</p>
   <p>In VR or mixed reality: right trigger makes a probe in your hand, let go mid-swing to throw it; a grip grabs a probe, or the central mass to move it
   (it stays fixed where you leave it). Squeeze a trigger with your hand near a probe in flight to fire its thruster the way you point: the path
-  reshapes as you push, the old orbit stays faintly behind for comparison, the trail glows orange where you burned, and the board counts the Δv. The wrist menu (left hand) picks the central mass and the challenge. <b>X</b> pauses, <b>Y</b> reads out the probe's orbit.<br>
+  reshapes as you push, the old orbit stays faintly behind for comparison, the trail glows orange where you burned, and the board counts the Δv. The wrist menu's Maneuvers page has hold-to-burn buttons in the orbit's own directions (prograde, retrograde, outward,
+  inward, normal, anti-normal) and a planned burn that fires itself at the next periapsis, apoapsis or node, with its resulting orbit previewed in violet.
+  Thruster challenges start a probe already in orbit (circularize, Hohmann transfer, plane change, cheapest escape) and score your Δv against the textbook. The wrist menu (left hand) picks the central mass and the challenge. <b>X</b> pauses, <b>Y</b> reads out the probe's orbit.<br>
   On a screen: press on the floor of the orbit plane to set a probe down, drag out its velocity arrow (the arrow is how far it would coast in one second
   without gravity; hold <kbd>Shift</kbd> to aim it square to the line from the centre), let go to launch. Drag on a probe in flight to fire its thruster in the
-  drag's direction (<kbd>Shift</kbd> snaps to prograde, retrograde, outward, inward); <kbd>Alt</kbd>-drag re-throws it. <kbd>V</kbd> top view, <kbd>space</kbd> pause,
+  drag's direction (<kbd>Shift</kbd> snaps to prograde, retrograde, outward, inward); <kbd>Alt</kbd>-drag re-throws it. Hold <kbd>I</kbd>/<kbd>K</kbd> prograde/retrograde, <kbd>L</kbd>/<kbd>J</kbd> out/in,
+  <kbd>U</kbd>/<kbd>O</kbd> normal/anti-normal to burn; the menu also plans burns and sets thruster challenges. <kbd>V</kbd> top view, <kbd>space</kbd> pause,
   <kbd>+</kbd>/<kbd>-</kbd> time, right-drag or arrows to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>R</kbd>/<kbd>F</kbd> up/down.</p>
   <p><button class="go" data-mode="lab">Enter the orbit laboratory</button> <button class="go alt" data-mode="play">Or play: throw planets (the original)</button></p>
   <details><summary class="dim">About the original "Throw planets" sandbox</summary>
@@ -53298,6 +53301,7 @@ function resize(b, k) { const t = b.t, m = b.m * k, mc = clampN(m, t.min, t.max)
 const _gr = new THREE.Raycaster(), _gm = new THREE.Matrix4();
 function updatePointer() { if (!renderer.xr.isPresenting || !PANEL.me.parent) return; const c = CTRL.find(c => c.userData.hand === "right"); if (!c) return; _gm.identity().extractRotation(c.matrixWorld); _gr.ray.origin.setFromMatrixPosition(c.matrixWorld); _gr.ray.direction.set(0, 0, -1).applyMatrix4(_gm); const h = _gr.intersectObject(PANEL.me, false)[0]; c.userData.line.visible = !!h; let id = null; if (h && h.uv) { const x = h.uv.x * 960, y = (1 - h.uv.y) * 720, B = BTN.find(B => x >= B.x && x <= B.x + B.w && y >= B.y && y <= B.y + B.h); id = B ? B.id : null; c.userData.line.scale.z = h.distance / c.matrixWorld.getMaxScaleOnAxis(); } if (id !== HOVER) { HOVER = id; drawPanel(); } }
 CTRL.forEach(c => c.addEventListener("selectstart", () => { if (c.userData.hand === "right" && HOVER) pressBtn(HOVER); }));
+CTRL.forEach(c => c.addEventListener("selectend", () => { if (c.userData.hand === "right" && MODE === "lab" && LAB.hold) LAB.hold = null; }));
 // the left controller's buttons: X pauses, Y shows what you are looking at
 function buttons() { if (!renderer.xr.isPresenting) return; for (const g of GRIPS) { const gp = g.userData.src?.gamepad; if (!gp || g.userData.hand !== "left") continue; const x = gp.buttons[4]?.pressed, y = gp.buttons[5]?.pressed; if (x && !g.userData.x) pressBtn("pause"); if (y && !g.userData.y) pressBtn("what"); g.userData.x = x; g.userData.y = y; } }
 
@@ -53311,7 +53315,7 @@ renderer.domElement.addEventListener("pointerdown", e => { begin(); if (e.button
 addEventListener("pointermove", e => { if (PTR.look) { yaw -= (e.clientX - PTR.look.x) * 0.004; pitch = clampN(pitch - (e.clientY - PTR.look.y) * 0.004, -1.5705, 1.4); PTR.look.x = e.clientX; PTR.look.y = e.clientY; return; } if (MODE === "lab") return labMove(e); if (!PTR.held) return; PTR.held.p.copy(rayAt(e).at(PTR.depth, V3())); PTR.hist.push({ t: performance.now() / 1000, p: PTR.held.p.clone() }); while (PTR.hist.length > 2 && performance.now() / 1000 - PTR.hist[0].t > 0.09) PTR.hist.shift(); });
 addEventListener("pointerup", e => { PTR.look = null; if (MODE === "lab") return labUp(e); const b = PTR.held; if (!b) return; PTR.held = null; b.held = null; const H = PTR.hist, now = performance.now() / 1000; let v = V3(); if (H.length >= 2 && now - H[H.length - 1].t < 0.06) { const dt = H[H.length - 1].t - H[0].t; if (dt > 0.005) v = H[H.length - 1].p.clone().sub(H[0].p).divideScalar(dt); } b.v.copy(releaseV(v)).divideScalar(RATE); });
 renderer.domElement.addEventListener("wheel", e => { if (MODE === "lab") return; const b = PTR.held || bodyAt(rayAt(e))?.[0]; if (b) { e.preventDefault(); resize(b, Math.exp(-e.deltaY * 0.004)); } }, { passive: false });
-addEventListener("keydown", e => { keys[e.code] = true; if (!started) return; if (e.code === "Space") pressBtn("pause"); if (e.code === "KeyL") pressBtn("labels"); if (e.code === "KeyT") pressBtn("trails"); if (e.code === "Equal") pressBtn("faster"); if (e.code === "Minus") pressBtn("slower"); if (e.code === "KeyV" && MODE === "lab") pressBtn("top"); if (e.code === "KeyP" && MODE === "lab") pressBtn("predict"); });
+addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; keys[e.code] = true; if (!started) return; if (e.code === "Space") pressBtn("pause"); if (e.code === "KeyL") pressBtn("labels"); if (e.code === "KeyT") pressBtn("trails"); if (e.code === "Equal") pressBtn("faster"); if (e.code === "Minus") pressBtn("slower"); if (e.code === "KeyV" && MODE === "lab") pressBtn("top"); if (e.code === "KeyP" && MODE === "lab") pressBtn("predict"); });
 addEventListener("keyup", e => keys[e.code] = false);
 function walk(dt) { if (renderer.xr.isPresenting) return; let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.5; pitch = clampN(pitch + ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * dt * 1.2, -1.5705, 1.4); rig.position.y += ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 1.0 * dt; if (!f && !s) return; const fw = V3(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V3(Math.cos(yaw), 0, -Math.sin(yaw)); rig.position.addScaledVector(fw, f * 1.3 * dt).addScaledVector(rt, s * 1.3 * dt); }
 function begin() { if (started) return; started = true; document.getElementById("intro")?.classList.add("gone"); LABG.visible = MODE === "lab"; drawPanel(); startScene(); }
@@ -53360,20 +53364,29 @@ const CHS = [
   { id: "ellipse", name: "An ellipse with given turning points", short: "Ellipse" },
   { id: "escape", name: "Just escape: a parabola", short: "Escape" },
   { id: "flyby", name: "A close fly-by: a hyperbola", short: "Fly-by" },
-  { id: "period", name: "A given period", short: "Period" }];
+  { id: "period", name: "A given period", short: "Period" },
+  // thruster challenges: the probe starts already in orbit
+  { id: "circ", name: "Circularize an ellipse", short: "Circularize", m: true },
+  { id: "hohmann", name: "Hohmann transfer to a bigger circle", short: "Hohmann", m: true },
+  { id: "plane", name: "Plane change: level a tilted orbit", short: "Plane change", m: true },
+  { id: "oberth", name: "Escape for the least Δv", short: "Cheap escape", m: true }];
 const rnd = (a, b) => a + Math.random() * (b - a);
 function setChallenge(id) { const r0 = LAB.r0, C = { id }; clearGroup(TARGG); for (const o of [...LBLS]) if (!o.parent) LBLS.delete(o);
   if (id === "ellipse") { C.rp = Math.max(rnd(0.4, 0.65) * r0, 1.4 * LAB.R); C.ra = rnd(1.3, 1.9) * r0; TARGG.add(circleLine(C.rp, 0xffd27a, 0.9, true)); TARGG.add(circleLine(C.ra, 0xffd27a, 0.9, true)); ringLabel(TARGG, `target periapsis ${roomStr(C.rp)}`, 0, -C.rp, 0.8); ringLabel(TARGG, `target apoapsis ${roomStr(C.ra)}`, 0, -C.ra, 0.8); }
   if (id === "flyby") { C.lo = Math.max(0.18 * r0, 1.25 * LAB.R); C.hi = C.lo + rnd(0.1, 0.16) * r0; TARGG.add(circleLine(C.lo, 0xff8a6a, 0.9, true)); TARGG.add(circleLine(C.hi, 0xff8a6a, 0.9, true)); ringLabel(TARGG, `pass between ${roomStr(C.lo)} and ${roomStr(C.hi)}`, 0, -C.hi, 0.8); }
   if (id === "circle") { TARGG.add(circleLine(r0, 0x9dff8a, 0.6, true)); ringLabel(TARGG, `try ${roomStr(r0)} out (any radius counts)`, 0, -r0, 0.8); }
   if (id === "period") { C.k = [1.5, 2, 2.5, 3][Math.floor(Math.random() * 4)]; C.T = C.k * T0(); }
-  LAB.ch = C; LAB.last = ""; say(chBrief(), 12); }
+  C.m = !!CHS.find(c => c.id === id)?.m; LAB.ch = C; LAB.last = ""; if (C.m) setupMan(C); say(chBrief(), 14); }
 const T0 = () => TAU * Math.sqrt(LAB.r0 ** 3 / LAB.mu); // real seconds for the reference circle
 function chBrief() { const C = LAB.ch, r0 = roomStr(LAB.r0);
   return C.id === "free" ? "Free throwing: no target. Watch the predicted path while you hold a probe, and read the board." :
     C.id === "circle" ? `Make a circle (e under 0.05): throw square to the line from the centre at the circular speed for that distance, v_circ = √(GM/r). The green ring ${r0} out is a good place to try.` :
     C.id === "ellipse" ? `Make an ellipse that turns at the two gold rings: periapsis ${roomStr(C.rp)} and apoapsis ${roomStr(C.ra)}, each within 10%. Any orientation counts.` :
     C.id === "escape" ? "Throw at exactly the escape speed, v_esc = √(2GM/r), so the probe just gets away: a parabola, e within 0.04 of 1. Any direction that misses the planet works." :
+    C.id === "circ" ? `The probe is on an ellipse, ${roomStr(C.rp)} to ${roomStr(C.ra)}. Make it a circle (e under 0.03) with as little Δv as you can. Where along the orbit is a single burn enough, and which way? Textbook: ${vHere(C.ideal)}.` :
+    C.id === "hohmann" ? `The probe circles at ${roomStr(C.r1)}. Move it to a circle at the gold ring, ${roomStr(C.r2)} (e under 0.03, radius within 3%), for the least Δv. Textbook (two burns, half an orbit apart): ${vHere(C.ideal)}.` :
+    C.id === "plane" ? `The probe circles ${roomStr(LAB.r0)} out on an orbit tilted ${(C.inc * DEG).toFixed(0)}° to the level of the rings. Bring it into the level plane (under 2°), still circular, for the least Δv. Only at a node, where the orbit crosses the level plane, can one burn do it. Textbook: ${vHere(C.ideal)}.` :
+    C.id === "oberth" ? `The probe is at the top of an ellipse, ${roomStr(C.rp)} to ${roomStr(C.ra)}. Get it away for good (ε ≥ 0) for the least Δv. Burn now, or wait? Textbook: ${vHere(C.ideal)}.` :
     C.id === "flyby" ? `Throw faster than escape speed (a hyperbola, e over 1.02) so the probe swings past between the red rings, ${roomStr(C.lo)} to ${roomStr(C.hi)} from the centre, and leaves.` :
     `Make an orbit with a period of ${(C.T / RATE).toFixed(1)} s here (${C.k} times the ${(T0() / RATE).toFixed(1)} s of the circle ${r0} out), within 5%. Kepler's third law: the period depends only on the semi-major axis.`; }
 
@@ -53446,7 +53459,7 @@ function grade(q, el, pre = "") { if (el.V === 0) return say(`Probe ${q.n} let g
   if (C.id === "escape") { ok = !hit && Math.abs(el.e - 1) < 0.04; tip = ok ? `Escaped with nothing to spare: ${re.toFixed(3)} × v_esc.` : `You were at ${re.toFixed(3)} × v_esc; ${re < 1 ? "too slow, so it's bound" : "too fast, a hyperbola"}. Here v_esc = ${vHere(el.ve)}.`; }
   if (C.id === "flyby") { ok = !hit && el.e > 1.02 && el.rp >= C.lo && el.rp <= C.hi; tip = ok ? `A clean fly-by, closest ${roomStr(el.rp)}, turned through ${(el.turn * DEG).toFixed(0)}°.` : el.eps <= 0 ? "That orbit is bound: you need more than escape speed." : `Closest approach ${roomStr(el.rp)}: aim ${el.rp < C.lo ? "wider" : "closer"}.`; }
   if (C.id === "period") { ok = !hit && el.eps < 0 && Math.abs(el.T / C.T - 1) < 0.05; const aT = Math.cbrt(LAB.mu * (C.T / TAU) ** 2); tip = ok ? `Period ${(el.T / RATE).toFixed(2)} s here: on target.` : `Period ${el.eps < 0 ? (el.T / RATE).toFixed(2) + " s" : "infinite (unbound)"}, target ${(C.T / RATE).toFixed(2)} s. That needs a = ${roomStr(aT)}; yours is ${el.eps < 0 ? roomStr(el.a) : "unbounded"}.`; }
-  if (C.id !== "free") { const sc = LAB.score[C.id] ||= { n: 0, ok: 0 }; sc.n++; if (ok) sc.ok++; LAB.last = (ok ? "✓ " : "✗ ") + tip; s += " " + (ok ? "✓ " : "✗ ") + tip; }
+  if (C.id !== "free" && !C.m) { const sc = LAB.score[C.id] ||= { n: 0, ok: 0 }; sc.n++; if (ok) sc.ok++; LAB.last = (ok ? "✓ " : "✗ ") + tip; s += " " + (ok ? "✓ " : "✗ ") + tip; }
   say(s, 10); }
 
 // ---------- the motion: leapfrog steps of 0.3% of the local dynamical time sqrt(r³/GM), so close passes get short steps ----------
@@ -53454,8 +53467,11 @@ const _a = V3();
 function labAcc(p) { _a.copy(p).sub(LAB.c); const d2 = _a.lengthSq(), d = Math.sqrt(d2); return _a.multiplyScalar(-LAB.mu / (d2 * d)); }
 function labStep(T) { for (const q of [...PROBES]) { if (q.held || q.state !== "free") continue; let left = T, n = 0;
   const tA = q.thr.length();
-  while (left > 0 && n < 4000) { const d = q.p.distanceTo(LAB.c), h = Math.min(left, 0.003 * Math.sqrt(d * d * d / LAB.mu)); q.v.addScaledVector(labAcc(q.p), h / 2).addScaledVector(q.thr, h / 2); q.p.addScaledVector(q.v, h); q.v.addScaledVector(labAcc(q.p), h / 2).addScaledVector(q.thr, h / 2); left -= h; n++;
-    if (tA) { q.dv += tA * h; if (q.burn) q.burn.dv += tA * h; }
+  while (left > 0 && n < 4000) { const d = q.p.distanceTo(LAB.c), h = Math.min(left, 0.003 * Math.sqrt(d * d * d / LAB.mu));
+    // a planned burn carries a Δv budget (dvLeft): the last step gets only the thrust that finishes it
+    let tf = 1; if (tA && q.dvLeft != null) { tf = q.dvLeft <= 0 ? 0 : Math.min(1, q.dvLeft / (tA * h)); q.dvLeft -= tA * h * tf; }
+    q.v.addScaledVector(labAcc(q.p), h / 2).addScaledVector(q.thr, tf * h / 2); q.p.addScaledVector(q.v, h); q.v.addScaledVector(labAcc(q.p), h / 2).addScaledVector(q.thr, tf * h / 2); left -= h; n++;
+    if (tA) { q.dv += tA * h * tf; if (q.burn) q.burn.dv += tA * h * tf; }
     if (q.p.distanceTo(LAB.c) < LAB.R) { crash(q); break; } }
   if (q.state === "free" && q.p.distanceTo(LAB.c) > 200) { say(`Probe ${q.n} is 200 m away (${kmStr(200)}): gone for good.`, 4); removeProbe(q); } } }
 function crash(q) { const sp = vReal(q.v.length()); if (LAB.cen.bh) { q.state = "gone"; q.mesh.visible = false; say(`Probe ${q.n} crossed the event horizon. (Newton's law can't follow it there.)`, 6); return; }
@@ -53471,9 +53487,94 @@ const aHere = a => `${(a * RATE * RATE).toFixed(3)} m/s²`;
 function thrustParts(q) { const v = q.v.clone().normalize(), r = q.p.clone().sub(LAB.c), hh = r.clone().cross(q.v).normalize(), out = v.clone().cross(hh), L = q.thr.length() || 1;
   return { pro: q.thr.dot(v) / L, out: q.thr.dot(out) / L, nor: q.thr.dot(hh) / L }; }
 function burnStart(q) { if (q.burn) return; q.burn = { dv: 0 }; SEL = q; const a = q.con.geometry.attributes.position.array, b = q.old.geometry.attributes.position.array; b.set(a); q.old.geometry.attributes.position.needsUpdate = true; q.old.visible = q.con.visible; if (q.old.visible) q.old.computeLineDistances(); }
-function burnEnd(q) { const B = q.burn; q.thr.set(0, 0, 0); q.burn = null; if (!B || q.state !== "free") return; if (B.dv * RATE < 1e-4) { q.old.visible = false; return; }
-  grade(q, orbitEl(q.p, q.v), `Burn: Δv ${vHere(B.dv)} here (${vReal(B.dv)} real); ${vHere(q.dv)} spent in all. `); }
-function setThrust(q, dir, frac) { q.thr.copy(dir).setLength(clampN(frac, 0, 1) * thrMax()); }
+function burnEnd(q) { const B = q.burn; q.thr.set(0, 0, 0); q.burn = null; q.dvLeft = null; q.manual = false; if (!B || q.state !== "free") return; if (B.dv * RATE < 1e-4) { q.old.visible = false; return; }
+  grade(q, orbitEl(q.p, q.v), `Burn: Δv ${vHere(B.dv)} here (${vReal(B.dv)} real); ${vHere(q.dv)} spent in all. `); if (LAB.ch.m && q.chal) checkGoal(q); }
+function setThrust(q, dir, frac, max = thrMax()) { q.thr.copy(dir).setLength(clampN(frac, 0, 1) * max); }
+// planned burns always fire at full ("strong") thrust, so they are short next to an orbit and come close to the instant kick the preview assumes
+const planThr = () => THRUSTS[2].k * LAB.mu / LAB.r0 ** 2;
+
+// ---------- MANEUVERS: burns set in the probe's own frame, which turns with it round the orbit. Prograde = along the velocity; outward = in the
+// orbit plane, square to the velocity, on the side away from the centre; normal = along the angular momentum r × v, square to the orbit plane
+// (anti-normal the other way). Held buttons/keys burn at full thrust; a planned burn holds a set Δv (three components in that frame) until a
+// chosen moment (now, the next periapsis or apoapsis, or the next node where the orbit crosses the level plane of the rings), then fires
+// centred on it and stops when exactly that Δv is spent. ----------
+const UPW = V3(0, 1, 0);
+function frameOf(p, v) { const pro = v.clone().normalize(), nor = p.clone().sub(LAB.c).cross(v).normalize(), out = pro.clone().cross(nor); return { pro, out, nor }; }
+const HOLDS = { pro: ["Prograde", 1, "pro"], retro: ["Retrograde", -1, "pro"], out: ["Outward", 1, "out"], in: ["Inward", -1, "out"], nor: ["Normal", 1, "nor"], anti: ["Anti-normal", -1, "nor"] };
+const HOLD_KEYS = { KeyI: "pro", KeyK: "retro", KeyL: "out", KeyJ: "in", KeyU: "nor", KeyO: "anti" };
+function holdDir(q, k) { const F = frameOf(q.p, q.v), [, s, ax] = HOLDS[k]; return F[ax].multiplyScalar(s); }
+LAB.hold = null; LAB.page = "lab";
+{ const st = document.createElement("style"); st.textContent = `#gguide{max-width:250px} #gguide>span.dim{color:#a9c6d4;font-size:11.5px;margin:0} @media(max-width:1100px){#ghud{font-size:12px;max-width:calc(100vw - 335px) !important}}
+  #gguide .hold{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:2px 0} #gguide .hold button{justify-content:center;background:rgba(255,160,64,.18);padding:6px 4px;user-select:none;touch-action:none} #gguide .hold button:active{background:rgba(255,160,64,.55)}
+  #gguide .plan{display:grid;gap:3px;margin:2px 0} #gguide .plan label{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#d8c8ff} #gguide .plan input{width:86px;font:13px -apple-system,sans-serif;background:#13212c;color:#fff;border:1px solid #4a5f70;border-radius:5px;padding:3px 5px}`; document.head.appendChild(st); }
+LAB.plan = { pro: 0, out: 0, nor: 0, when: "now", armed: false, firing: false, q: null, sel: "pro" };
+const WHENS = { now: "now", peri: "at next periapsis", apo: "at next apoapsis", node: "at next node" };
+const planDv = () => Math.hypot(LAB.plan.pro, LAB.plan.out, LAB.plan.nor);
+// where the probe is on its conic (true anomaly ν from periapsis), the state at any ν, and the time to reach a given ν
+const nuOf = (el, p) => { const r = p.clone().sub(LAB.c); return Math.atan2(r.dot(el.Q), r.dot(el.P)); };
+function stateAt(el, nu) { const r = el.pl / (1 + el.e * Math.cos(nu)), k = Math.sqrt(LAB.mu / el.pl); return { p: LAB.c.clone().addScaledVector(el.P, r * Math.cos(nu)).addScaledVector(el.Q, r * Math.sin(nu)), v: el.P.clone().multiplyScalar(-k * Math.sin(nu)).addScaledVector(el.Q, k * (el.e + Math.cos(nu))) }; }
+function meanAn(el, nu) { const e = el.e; if (e < 1) { const E = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(nu / 2), Math.sqrt(1 + e) * Math.cos(nu / 2)); return E - e * Math.sin(E); } const F = 2 * Math.atanh(Math.sqrt((e - 1) / (e + 1)) * Math.tan(nu / 2)); return e * Math.sinh(F) - F; }
+function timeTo(el, p, nuT) { const M = meanAn(el, nuOf(el, p)), Mt = meanAn(el, nuT); if (el.e < 1) { const n = Math.sqrt(LAB.mu / el.a ** 3); return (((Mt - M) % TAU) + TAU) % TAU / n; } const n = Math.sqrt(LAB.mu / (-el.a) ** 3), dt = (Mt - M) / n; return dt > 0 ? dt : Infinity; }
+// the next moment for a planned burn: { t (real s), nu } or { why } if there is none
+function planEvent(q, el) { const w = LAB.plan.when; if (w === "now") return { t: 0, nu: nuOf(el, q.p), now: true };
+  if (w === "peri" || w === "apo") { if (el.e < 0.005) return { why: "the orbit is circular: no clear periapsis or apoapsis" }; if (w === "apo" && el.e >= 1) return { why: "an open orbit has no apoapsis" }; const nu = w === "peri" ? 0 : Math.PI, t = timeTo(el, q.p, nu); return isFinite(t) ? { t, nu } : { why: "it has already passed periapsis and is leaving" }; }
+  const W = el.P.clone().cross(el.Q), nV = UPW.clone().cross(W); if (nV.length() < 0.02) return { why: "the orbit already lies in the level plane: no nodes" }; nV.normalize();
+  const na = Math.atan2(nV.dot(el.Q), nV.dot(el.P)); let best = null; for (const nu of [na, na + Math.PI]) { const t = timeTo(el, q.p, nu); if (isFinite(t) && (!best || t < best.t)) best = { t, nu, asc: nu === na }; } return best || { why: "no node ahead" }; }
+// the orbit a planned burn would give, treating it as instant at its moment (the preview)
+function planResult(q, el, ev) { const s = ev.now ? { p: q.p.clone(), v: q.v.clone() } : stateAt(el, ev.nu), F = frameOf(s.p, s.v), P = LAB.plan; s.v.addScaledVector(F.pro, P.pro).addScaledVector(F.out, P.out).addScaledVector(F.nor, P.nor); return { s, el: orbitEl(s.p, s.v) }; }
+const PREV = (() => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(CON_N * 3), 3)); const l = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xc59bff, dashSize: 0.03, gapSize: 0.015, transparent: true, opacity: 0.9 })); l.frustumCulled = false; l.visible = false; LABG.add(l); return l; })();
+const PREVMK = new THREE.Mesh(new THREE.SphereGeometry(0.01, 12, 8), new THREE.MeshBasicMaterial({ color: 0xc59bff })); PREVMK.visible = false; LABG.add(PREVMK);
+function fillConic(line, el) { if (!el || el.H < 1e-12) return false; const arr = line.geometry.attributes.position.array, { P, Q, e, pl } = el, c = LAB.c; let lim = Math.PI; if (!(e < 1 && el.ra < RMAX)) lim = Math.acos(clampN((pl / RMAX - 1) / Math.max(e, 1e-9), -1, 1));
+  for (let i = 0; i < CON_N; i++) { const th = -lim + 2 * lim * i / (CON_N - 1), r = pl / (1 + e * Math.cos(th)), cs = Math.cos(th) * r, sn = Math.sin(th) * r; arr[i * 3] = c.x + cs * P.x + sn * Q.x; arr[i * 3 + 1] = c.y + cs * P.y + sn * Q.y; arr[i * 3 + 2] = c.z + cs * P.z + sn * Q.z; }
+  line.geometry.attributes.position.needsUpdate = true; line.computeLineDistances(); return true; }
+const planProbe = () => { const q = LAB.plan.armed ? LAB.plan.q : SEL; return q && PROBES.includes(q) && q.state === "free" && !q.held ? q : null; };
+// each frame: held burns, the planned burn's countdown and firing, and its preview
+function maneuvers() { const P = LAB.plan, k = LAB.hold || Object.keys(HOLD_KEYS).map(c => keys[c] && HOLD_KEYS[c]).find(Boolean) || null, q = SEL && PROBES.includes(SEL) && SEL.state === "free" && !SEL.held ? SEL : null;
+  if (k && q && !P.firing) { if (!q.burn) { burnStart(q); q.manual = true; } if (q.manual) setThrust(q, holdDir(q, k), 1); }
+  for (const p of PROBES) if (p.manual && p.burn && (!k || p !== q)) burnEnd(p);
+  const pq = planProbe(); if (P.armed && !pq) { P.armed = P.firing = false; say("Planned burn cancelled: its probe is gone or held.", 3); }
+  if (pq && P.armed) { const el = orbitEl(pq.p, pq.v);
+    if (!P.firing) { const ev = planEvent(pq, el); if (ev.why) { P.armed = false; say(`Can't burn ${WHENS[P.when]}: ${ev.why}.`, 5); } else { const s0 = ev.now ? { p: pq.p, v: pq.v } : stateAt(el, ev.nu), rE = s0.p.distanceTo(LAB.c);
+        // the autopilot keeps a planned burn within 1% of the local orbital period (stronger than full thrust if it must), so it stays near-instant
+        P.thrv = Math.max(planThr(), planDv() / (0.01 * TAU * Math.sqrt(rE ** 3 / LAB.mu))); const tb = planDv() / P.thrv;
+        P.tLeft = ev.t; if (ev.now || ev.t <= tb / 2) { P.firing = true; burnStart(pq); pq.dvLeft = planDv();
+          // the burn's direction is fixed in space, set from the probe's frame at the planned moment (as real maneuver planning does), so a short
+          // burn centred there comes out close to the instant kick of the preview
+          const F = frameOf(s0.p, s0.v); P.dir = F.pro.multiplyScalar(P.pro).addScaledVector(F.out, P.out).addScaledVector(F.nor, P.nor).normalize(); } } }
+    if (P.firing) { if (!pq.burn || pq.dvLeft <= 1e-14) { P.firing = P.armed = false; P.pro = P.out = P.nor = 0; burnEnd(pq); syncPlan(); } else setThrust(pq, P.dir, 1, P.thrv); } }
+  // preview of the planned burn (not while it fires)
+  const vq = planProbe(); PREV.visible = PREVMK.visible = false; P.res = null; P.ev = null;
+  if (vq && planDv() > 0 && !P.firing && LAB.predict) { const el = orbitEl(vq.p, vq.v), ev = planEvent(vq, el); P.ev = ev; if (!ev.why) { const R = planResult(vq, el, ev); P.res = R.el; PREV.visible = fillConic(PREV, R.el); PREVMK.position.copy(R.s.p); PREVMK.visible = true; } } }
+
+// ---------- thruster challenges: each sets up a probe already in orbit, so the work is all burns; scored by Δv against the textbook answer ----------
+function setupProbe(rp, ra, nu, inc = 0) { clearProbes(); const f = LAB.fwd || V3(0, 0, -1), P = V3(-f.z, 0, f.x).normalize(), W = UPW.clone().applyAxisAngle(P, inc), Q = W.clone().cross(P);
+  const e = (ra - rp) / (ra + rp), a = (ra + rp) / 2, el = { P, Q, e, pl: a * (1 - e * e) }, s = stateAt(el, nu), q = addProbe(s.p); q.v.copy(s.v); q.state = "free"; q.chal = true; q.held = null; q.el = orbitEl(q.p, q.v); return q; }
+const vis = (r, a) => Math.sqrt(LAB.mu * (2 / r - 1 / a));
+function setupMan(C) { const r0 = LAB.r0, R = LAB.R, mu = LAB.mu, sc = LAB.score[C.id] ||= { n: 0, ok: 0 }; sc.n++; C.done = false;
+  if (C.id === "circ") { C.rp = Math.max(0.6 * r0, 1.6 * R); C.ra = rnd(1.3, 1.6) * r0; setupProbe(C.rp, C.ra, 0); const a = (C.rp + C.ra) / 2; C.ideal = Math.sqrt(mu / C.ra) - vis(C.ra, a); }
+  if (C.id === "hohmann") { C.r1 = Math.max(0.8 * r0, 1.8 * R); C.r2 = rnd(1.7, 2.3) * C.r1; setupProbe(C.r1, C.r1, 0); const r1 = C.r1, r2 = C.r2; C.ideal = Math.sqrt(mu / r1) * (Math.sqrt(2 * r2 / (r1 + r2)) - 1) + Math.sqrt(mu / r2) * (1 - Math.sqrt(2 * r1 / (r1 + r2)));
+    TARGG.add(circleLine(r2, 0xffd27a, 0.9, true)); ringLabel(TARGG, `target circle ${roomStr(r2)}`, 0, -r2, 0.8); }
+  if (C.id === "plane") { C.inc = rnd(15, 30) / DEG; setupProbe(r0, r0, Math.PI / 2, C.inc); C.ideal = 2 * Math.sqrt(mu / r0) * Math.sin(C.inc / 2); TARGG.add(circleLine(r0, 0x9dff8a, 0.8, true)); ringLabel(TARGG, `level circle ${roomStr(r0)}: the target`, 0, -r0, 0.8); }
+  if (C.id === "oberth") { C.rp = Math.max(0.45 * r0, 1.8 * R); C.ra = rnd(1.5, 1.8) * r0; setupProbe(C.rp, C.ra, Math.PI); const a = (C.rp + C.ra) / 2; C.ideal = Math.sqrt(2 * mu / C.rp) - vis(C.rp, a); C.atApo = Math.sqrt(2 * mu / C.ra) - vis(C.ra, a); }
+  LAB.plan.armed = LAB.plan.firing = false; }
+const incOf = el => Math.acos(clampN(el.P.clone().cross(el.Q).dot(UPW), -1, 1));
+function checkGoal(q) { const C = LAB.ch, el = orbitEl(q.p, q.v); if (C.done) return; let ok = false, tip = "";
+  if (C.id === "circ") { ok = el.e < 0.03; tip = `e = ${el.e.toFixed(3)} (need under 0.03).`; }
+  if (C.id === "hohmann") { ok = el.e < 0.03 && Math.abs(el.a / C.r2 - 1) < 0.03; tip = el.eps < 0 ? `Now periapsis ${roomStr(el.rp)}, apoapsis ${roomStr(el.ra)}; the target is a circle of ${roomStr(C.r2)}.` : "Now unbound: too much."; }
+  if (C.id === "plane") { const i = incOf(el) * DEG; ok = i < 2 && el.e < 0.05 && Math.abs(el.a / LAB.r0 - 1) < 0.05; tip = `Tilt now ${i.toFixed(1)}° (need under 2°), e = ${el.e.toFixed(3)}, a = ${roomStr(el.a)}.`; }
+  if (C.id === "oberth") { ok = el.eps >= 0 && !willHit(el); tip = `Still bound: ε = ${(el.eps / (S * S)).toExponential(2)} J/kg.`; }
+  if (ok) { C.done = true; const eff = C.ideal / q.dv, sc = LAB.score[C.id]; sc.ok++; sc.best = Math.max(sc.best || 0, eff); LAB.last = `✓ Done for Δv ${vHere(q.dv)} here (${vReal(q.dv)} real). Textbook: ${vHere(C.ideal)}. Efficiency ${Math.min(100, eff * 100).toFixed(0)}%.${C.id === "oberth" ? ` (Escaping from the apoapsis would have cost ${vHere(C.atApo)}: burning deep in the well, where the probe is fast, gains more energy per Δv. That is the Oberth effect.)` : ""}`; say(LAB.last, 14); }
+  else LAB.last = `Not yet: ${tip} Δv so far ${vHere(q.dv)}.`; }
+// the textbook next burn for the current challenge, filled into the plan (not armed)
+function textbook() { const C = LAB.ch, q = PROBES.find(p => p.chal && p.state === "free"), P = LAB.plan; if (!C.m || !q) return say("The textbook burn is for the thruster challenges: choose one, and it sets up its probe.", 5);
+  const el = orbitEl(q.p, q.v), mu = LAB.mu; P.pro = P.out = P.nor = 0; SEL = q;
+  if (C.id === "circ") { P.when = "apo"; P.pro = Math.sqrt(mu / el.ra) - vis(el.ra, el.a); }
+  if (C.id === "hohmann") { if (el.e < 0.03 && el.a < 0.9 * C.r2) { P.when = "now"; P.pro = Math.sqrt(2 * mu * C.r2 / (el.R * (el.R + C.r2))) - el.V; } else { P.when = "apo"; P.pro = Math.sqrt(mu / el.ra) - vis(el.ra, el.a); } }
+  if (C.id === "plane") { P.when = "node"; const ev = planEvent(q, el); if (ev.why) return say(`No node to burn at: ${ev.why}.`, 4); const s = stateAt(el, ev.nu), vn = s.v.clone().setY(0).setLength(s.v.length()), dv = vn.sub(s.v), F = frameOf(s.p, s.v); P.pro = dv.dot(F.pro); P.out = dv.dot(F.out); P.nor = dv.dot(F.nor); }
+  if (C.id === "oberth") { P.when = "peri"; P.pro = 1.005 * (Math.sqrt(2 * mu / el.rp) - vis(el.rp, el.a)); } // a hair over, since a burn that lasts a while gives a little less than an instant kick
+  syncPlan(); say(`Textbook burn filled in: ${planStr()}. Press Arm to fly it.`, 8); }
+const planStr = () => { const P = LAB.plan, c = (x, a, b) => Math.abs(x * RATE) >= 5e-4 ? `${vHere(Math.abs(x))} ${x > 0 ? a : b}` : ""; return `Δv ${vHere(planDv())} (${[c(P.pro, "prograde", "retrograde"), c(P.out, "outward", "inward"), c(P.nor, "normal", "anti-normal")].filter(Boolean).join(", ") || "none"}) ${WHENS[P.when]}`; };
+function syncPlan() { for (const k of ["pro", "out", "nor"]) { const el = document.getElementById("pl_" + k); if (el && document.activeElement !== el) el.value = (LAB.plan[k] * RATE).toFixed(4); } GUIDE.dataset.k = ""; }
 
 // ---------- VR hands in the lab: right trigger makes a probe in your hand, let go of it mid-swing to throw; a grip grabs a probe, or the
 // central mass to move it (it stays fixed where you leave it) ----------
@@ -53527,6 +53628,17 @@ function labBtn(id) {
   else if (id === "rings") { LAB.rings = !LAB.rings; RINGG.visible = LAB.rings; }
   else if (id === "vectors") { LAB.vectors = !LAB.vectors; say(LAB.vectors ? "Arrows on: green is velocity (how far it would coast in 1 s here), red is the pull of gravity (its acceleration, 1 m per m/s² here)." : "Arrows off.", 6); }
   else if (id === "top") { if (renderer.xr.isPresenting) return; if (LAB.top) { rig.position.copy(LAB.top.p); yaw = LAB.top.yaw; pitch = LAB.top.pitch; LAB.top = null; } else { LAB.top = { p: rig.position.clone(), yaw, pitch }; rig.position.set(LAB.c.x, LAB.c.y + LAB.r0 * 3.4 - 1.6, LAB.c.z); yaw = 0; pitch = -1.5705; } }
+  else if (id.startsWith("h_")) { LAB.hold = id.slice(2); if (!SEL || SEL.state !== "free") say("Hold-to-burn works on the selected probe in flight: throw one first.", 3); }
+  else if (id.startsWith("pl_")) { const P = LAB.plan, k = id.slice(3), step = { m10: -0.01, m1: -0.001, p1: 0.001, p10: 0.01 }[k];
+    if (step != null) { P[P.sel] += step / RATE; syncPlan(); }
+    else if (k === "sel") P.sel = { pro: "out", out: "nor", nor: "pro" }[P.sel];
+    else if (k === "when") { const ks = Object.keys(WHENS); P.when = ks[(ks.indexOf(P.when) + 1) % ks.length]; }
+    else if (k === "zero") { P.pro = P.out = P.nor = 0; P.armed = false; syncPlan(); }
+    else if (k === "tb") textbook();
+    else if (k === "arm") { const q = planProbe(); if (!q) say("Select a probe in flight first (the last one thrown or grabbed is selected).", 4); else if (!planDv()) say("Set a Δv first: prograde, outward and normal parts.", 4); else { P.q = q; P.armed = true; say(`Armed: ${planStr()}, for probe ${q.n}.`, 5); } }
+    else if (k === "cancel") { if (P.firing && P.q) burnEnd(P.q); P.armed = P.firing = false; say("Planned burn cancelled.", 2); } }
+  else if (id === "page") LAB.page = LAB.page === "lab" ? "man" : "lab";
+  else if (id === "redo") setChallenge(LAB.ch.id);
   else if (id === "thrust") { LAB.thrI = (LAB.thrI + 1) % THRUSTS.length; say(`Thrust ${THRUSTS[LAB.thrI].name}: full thrust is ${Math.round(THRUSTS[LAB.thrI].k * 100)}% of gravity's pull ${roomStr(LAB.r0)} out (${aHere(thrMax())} here).`, 5); }
   else if (id === "clear") { clearProbes(); say("Probes cleared.", 2); }
   else if (id === "start") labStart();
@@ -53546,31 +53658,53 @@ function boardLines() { const C = LAB.cen, L = [], r0 = LAB.r0, vc0 = Math.sqrt(
     L.push([`energy per kg ε = ½v² − GM/r = ${(el.eps / (S * S)).toExponential(2)} J/kg: ${el.eps < 0 ? "bound" : "unbound"}`, "#a9c6d4"]);
     L.push([`e = ${el.e.toFixed(3)}: ${shapeOf(el)}${willHit(el) ? " · WILL HIT" : ""}`, willHit(el) ? "#ff8a6a" : "#ffe9a8"]);
     L.push([`periapsis ${roomStr(el.rp)} (${kmStr(el.rp)})${el.eps < 0 ? ` · apoapsis ${roomStr(el.ra)} (${kmStr(el.ra)})` : ""}`, "#e6f3f9"]);
-    if (el.eps < 0) L.push([`a = ${roomStr(el.a)} · period ${(el.T / RATE).toFixed(2)} s here = ${durStr(el.T)} real · T²/a³ = ${((el.T / RATE) ** 2 / el.a ** 3).toFixed(1)} s²/m³`, "#e6f3f9"]);
+    if (el.eps < 0) L.push([`a = ${roomStr(el.a)} · period ${(el.T / RATE).toFixed(2)} s here = ${durStr(el.T)} real · T²/a³ = ${sig((el.T / RATE) ** 2 / el.a ** 3, 4)} s²/m³`, "#e6f3f9"]);
     else L.push([`leaves at v∞ = ${vHere(el.vinf)} here (${vReal(el.vinf)}) · turned through ${(el.turn * DEG).toFixed(1)}°`, "#e6f3f9"]);
     if (q.burn) { const P = thrustParts(q), pc = x => `${Math.round(Math.abs(x) * 100)}%`; L.push([`THRUSTING ${aHere(q.thr.length())} here (${(q.thr.length() / (LAB.mu / el.R ** 2) * 100).toFixed(0)}% of gravity's pull here): ${pc(P.pro)} ${P.pro >= 0 ? "prograde" : "retrograde"}, ${pc(P.out)} ${P.out >= 0 ? "outward" : "inward"}, ${pc(P.nor)} across the plane · this burn Δv ${vHere(q.burn.dv)}`, "#ffa040"]); }
-    if (q.dv > 0) L.push([`Δv spent by thrusters: ${vHere(q.dv)} here = ${vReal(q.dv)} real`, "#ffc890"]); }
-  L.push(["", ""]); const ch = LAB.ch, sc = LAB.score[ch.id]; L.push([`Challenge: ${CHS.find(c => c.id === ch.id).name}${sc ? ` · ${sc.ok} of ${sc.n}` : ""}`, "#9dff8a"]);
+    if (q.dv > 0) L.push([`Δv spent by thrusters: ${vHere(q.dv)} here = ${vReal(q.dv)} real`, "#ffc890"]);
+    if (el.H > 1e-12 && incOf(el) * DEG > 0.5) L.push([`orbit tilted ${(incOf(el) * DEG).toFixed(1)}° to the level plane of the rings`, "#a9c6d4"]); }
+  const P = LAB.plan; if (planDv() > 0 || P.armed) { L.push([`Planned burn: ${planStr()}`, "#c59bff"]);
+    const st = P.firing ? "FIRING" : P.armed ? (P.tLeft != null ? `armed: fires in ${(Math.max(0, P.tLeft - planDv() / (P.thrv || planThr()) / 2) / RATE).toFixed(1)} s here, lasting ${(planDv() / (P.thrv || planThr()) / RATE).toFixed(2)} s` : "armed") : "not armed";
+    const R = P.res; L.push([`${st}${P.ev?.why ? ` · can't: ${P.ev.why}` : R ? ` · gives e ${R.e.toFixed(3)}, periapsis ${roomStr(R.rp)}${R.eps < 0 ? `, apoapsis ${roomStr(R.ra)}` : ", unbound"}${incOf(R) * DEG > 0.5 ? `, tilt ${(incOf(R) * DEG).toFixed(1)}°` : ""}` : ""}`, "#c59bff"]); }
+  L.push(["", ""]); const ch = LAB.ch, sc = LAB.score[ch.id]; L.push([`Challenge: ${CHS.find(c => c.id === ch.id).name}${sc ? ` · ${sc.ok} of ${sc.n}` : ""}${sc?.best ? ` · best efficiency ${Math.min(100, sc.best * 100).toFixed(0)}%` : ""}`, "#9dff8a"]);
   if (ch.id !== "free") L.push([chBrief(), "#cfe8d0"]); if (LAB.last) L.push([LAB.last, LAB.last[0] === "✓" ? "#9dff8a" : "#ffb0a0"]);
   return L; }
 function labHUD() { HUD.style.maxWidth = "620px"; HUD.innerHTML = boardLines().map(([t, c]) => t ? `<div style="color:${c}">${t}</div>` : "<div style='height:6px'></div>").join("") + `<div class="dim" style="margin-top:6px">Press on the ringed plane, drag the velocity arrow, let go · Shift: aim square to the radius · drag a flying probe to fire its thruster that way (longer drag, more thrust; Shift snaps to prograde/retrograde/out/in) · Alt-drag a probe to re-throw it · drag the centre to move it · V top view · P paths · space pause · right-drag look · WASD R F move</div>`;
-  const key = "L" + LAB.thrI + LAB.cen.id + RATE + paused + LAB.predict + LAB.rings + LAB.vectors + LAB.ch.id + JSON.stringify(LAB.score) + !!LAB.top; if (GUIDE.dataset.k === key) return; GUIDE.dataset.k = key;
+  const key = "L" + LAB.thrI + LAB.plan.when + LAB.plan.armed + LAB.plan.firing + LAB.cen.id + RATE + paused + LAB.predict + LAB.rings + LAB.vectors + LAB.ch.id + JSON.stringify(LAB.score) + !!LAB.top; if (GUIDE.dataset.k === key) return; GUIDE.dataset.k = key;
   const b = (id, lab, col, extra = "", on = false) => `<button data-b="${id}" class="${on ? "on" : ""}"><i style="background:${col}"></i>${lab}${extra ? `<span>${extra}</span>` : ""}</button>`;
   GUIDE.innerHTML = "<b>Central mass (fixed)</b>" + CENTRALS.map(c => b("c_" + c.id, c.short, c.bh ? "#000" : c.glow ? hex(c.glow) : "#6a8ab0", roomStr(KM(c.Rkm) * 2), c === LAB.cen)).join("")
-    + "<b>Challenge</b>" + CHS.map(c => { const s = LAB.score[c.id]; return b("ch_" + c.id, c.short, "#9dff8a", s ? `${s.ok}/${s.n}` : "", c.id === LAB.ch.id); }).join("")
+    + "<b>Challenge</b>" + CHS.filter(c => !c.m).map(c => { const s = LAB.score[c.id]; return b("ch_" + c.id, c.short, "#9dff8a", s ? `${s.ok}/${s.n}` : "", c.id === LAB.ch.id); }).join("")
+    + "<b>Thruster challenges</b>" + CHS.filter(c => c.m).map(c => { const s = LAB.score[c.id]; return b("ch_" + c.id, c.short, "#ffa040", s ? `${s.ok}/${s.n}` : "", c.id === LAB.ch.id); }).join("") + (LAB.ch.m ? b("redo", "Set it up again", "#ffa040") : "")
+    + "<b>Maneuver: hold to burn</b><div class='hold'>" + Object.entries(HOLDS).map(([k, [n]]) => `<button data-h="${k}">${n}</button>`).join("") + "</div><span class='dim'>keys: I prograde, K retrograde, L out, J in, U normal, O anti-normal</span>"
+    + "<b>Planned burn (m/s here)</b><div class='plan'>" + [["pro", "prograde +"], ["out", "outward +"], ["nor", "normal +"]].map(([k, n]) => `<label>${n}<input id="pl_${k}" type="number" step="0.001" value="${(LAB.plan[k] * RATE).toFixed(4)}"></label>`).join("") + "</div>"
+    + b("pl_when", `When: ${WHENS[LAB.plan.when]}`, "#c59bff") + (LAB.plan.armed ? b("pl_cancel", LAB.plan.firing ? "Firing… cancel" : "Armed: cancel", "#e07a6a") : b("pl_arm", "Arm the burn", "#c59bff")) + b("pl_zero", "Zero the plan", "#c59bff") + (LAB.ch.m ? b("pl_tb", "Fill in the textbook burn", "#c59bff") : "")
     + "<b>Time</b>" + b("pause", paused ? "Play" : "Pause", "#9ad0f0") + b("slower", "Slower", "#9ad0f0", RATE.toLocaleString("en-US") + "×") + b("faster", "Faster", "#9ad0f0")
     + "<b>Show</b>" + b("predict", `Predicted paths: ${LAB.predict ? "on" : "off"}`, "#a9c6d4") + b("rings", `Distance rings: ${LAB.rings ? "on" : "off"}`, "#a9c6d4") + b("vectors", `v and g arrows: ${LAB.vectors ? "on" : "off"}`, "#a9c6d4") + b("top", LAB.top ? "Back from top view" : "Top view (V)", "#a9c6d4") + "<b>Thruster</b>" + b("thrust", `Strength: ${THRUSTS[LAB.thrI].name}`, "#ffa040", `${Math.round(THRUSTS[LAB.thrI].k * 100)}% g`)
     + "<b>Notes</b>" + b("n_escape", "Escape speed", "#ffd27a") + b("n_conic", "Orbit shapes", "#ffd27a") + b("n_kepler", "Kepler's laws", "#ffd27a") + b("n_scale", "Scale and time", "#ffd27a") + b("n_burn", "Burns and Δv", "#ffd27a")
     + "<b>Lab</b>" + b("clear", "Clear probes", "#e07a6a") + b("start", "Start again", "#ffd27a") + b("play", "Throw planets (sandbox)", "#d8b48c");
-  GUIDE.querySelectorAll("[data-b]").forEach(el => { el.onpointerdown = e => e.stopPropagation(); el.onclick = e => { e.stopPropagation(); pressBtn(el.dataset.b); }; }); }
+  GUIDE.querySelectorAll("[data-b]").forEach(el => { el.onpointerdown = e => e.stopPropagation(); el.onclick = e => { e.stopPropagation(); pressBtn(el.dataset.b); }; });
+  GUIDE.querySelectorAll("[data-h]").forEach(el => { el.onpointerdown = e => { e.stopPropagation(); el.setPointerCapture?.(e.pointerId); pressBtn("h_" + el.dataset.h); }; el.onpointerup = el.onpointercancel = e => { e.stopPropagation(); LAB.hold = null; }; });
+  GUIDE.querySelectorAll(".plan input").forEach(el => { el.onpointerdown = e => e.stopPropagation(); el.oninput = () => { const v = parseFloat(el.value); if (isFinite(v)) { LAB.plan[el.id.slice(3)] = v / RATE; LAB.plan.armed = false; } }; }); }
+// the wrist panel's maneuver page: held burns, the planned burn, the thruster challenges
+function drawManPanel(g, btn) { const P = LAB.plan, S3 = { pro: "prograde", out: "outward", nor: "normal" };
+  Object.entries(HOLDS).forEach(([k, [n]], i) => btn("h_" + k, n, 12 + (i % 4) * 236, 84 + Math.floor(i / 4) * 68, 226, 60, "#ffa040", LAB.hold === k));
+  btn("pl_sel", `Set: ${S3[P.sel]}`, 484, 152, 226, 60, "#c59bff"); btn("pl_when", `When: ${P.when === "now" ? "now" : P.when === "node" ? "node" : "next " + P.when}`, 720, 152, 226, 60, "#c59bff");
+  [["pl_m10", "−0.01"], ["pl_m1", "−0.001"], ["pl_p1", "+0.001"], ["pl_p10", "+0.01"]].forEach(([id, l], i) => btn(id, `${l} m/s`, 12 + i * 236, 236, 226, 60, null));
+  btn(P.armed ? "pl_cancel" : "pl_arm", P.armed ? (P.firing ? "Firing: cancel" : "Armed: cancel") : "Arm the burn", 12, 304, 226, 60, "#c59bff", P.armed); btn("pl_zero", "Zero plan", 248, 304, 226, 60, null); btn("pl_tb", "Textbook burn", 484, 304, 226, 60, "#c59bff"); btn("redo", "Set up again", 720, 304, 226, 60, "#ffa040");
+  CHS.filter(c => c.m).forEach((c, i) => { const s = LAB.score[c.id]; btn("ch_" + c.id, c.short + (s ? ` ${s.ok}/${s.n}` : ""), 12 + i * 236, 388, 226, 60, "#ffa040", c.id === LAB.ch.id); });
+  [["pause", paused ? "Play" : "Pause"], ["slower", "Slower"], ["faster", "Faster"], ["page", "◂ Lab page"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 456, 226, 60, null));
+  g.fillStyle = "#d8c8ff"; g.font = "500 22px -apple-system, Helvetica, sans-serif"; let y = 556; const lines = [`Plan: ${planStr()}`]; const bl = boardLines().filter(l => l[1] === "#c59bff").slice(1).map(l => l[0]); lines.push(...bl, LAB.last || "");
+  for (const t of lines) { let line = ""; for (const w of t.split(" ")) { if (g.measureText(line + w).width > 920 && line) { g.fillText(line, 18, y); y += 28; line = ""; } line += w + " "; } if (y < 712) g.fillText(line, 18, y); y += 30; if (y > 712) break; }
+  PANEL.t.needsUpdate = true; }
 function drawLabPanel(g) { g.fillStyle = "#ffe9a8"; g.font = "700 26px -apple-system, Helvetica, sans-serif"; g.fillText("Trigger: throw a probe; near one in flight, thrust where you point", 18, 36); g.fillStyle = "#a9c6d4"; g.font = "500 21px -apple-system, Helvetica, sans-serif"; g.fillText(`Time ${RATE.toLocaleString("en-US")}× (1 s = ${durStr(RATE)})${paused ? " · paused" : ""} · X pause · Y read out`, 18, 66);
   const btn = (id, lab, x, y, w, h, col, on) => { BTN.push({ id, x, y, w, h }); g.fillStyle = HOVER === id ? "#2e4656" : on ? "#3a4a2e" : "#1e2e3a"; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); if (col) { g.fillStyle = col; g.beginPath(); g.arc(x + 22, y + h / 2, 10, 0, 6.283); g.fill(); } g.fillStyle = "#fff"; g.font = "600 22px -apple-system, Helvetica, sans-serif"; g.fillText(lab, x + (col ? 40 : 14), y + h / 2 + 8, w - (col ? 48 : 22)); };
+  if (LAB.page === "man") return drawManPanel(g, btn);
   CENTRALS.forEach((c, i) => btn("c_" + c.id, c.short, 12 + (i % 4) * 236, 84 + Math.floor(i / 4) * 68, 226, 60, c.bh ? "#000" : c.glow ? hex(c.glow) : "#6a8ab0", c === LAB.cen));
-  CHS.forEach((c, i) => { const s = LAB.score[c.id]; btn("ch_" + c.id, c.short + (s ? `  ${s.ok}/${s.n}` : ""), 12 + (i % 3) * 314, 226 + Math.floor(i / 3) * 68, 304, 60, "#9dff8a", c.id === LAB.ch.id); });
+  CHS.filter(c => !c.m).forEach((c, i) => { const s = LAB.score[c.id]; btn("ch_" + c.id, c.short + (s ? `  ${s.ok}/${s.n}` : ""), 12 + (i % 3) * 314, 226 + Math.floor(i / 3) * 68, 304, 60, "#9dff8a", c.id === LAB.ch.id); });
   [["pause", paused ? "Play" : "Pause"], ["slower", "Slower"], ["faster", "Faster"], ["predict", LAB.predict ? "Paths on" : "Paths off"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 372, 226, 60, null));
   [["rings", LAB.rings ? "Rings on" : "Rings off"], ["vectors", LAB.vectors ? "Arrows on" : "Arrows off"], ["clear", "Clear probes"], ["start", "Start again"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 440, 226, 60, null));
   [["n_escape", "Escape speed"], ["n_conic", "Orbit shapes"], ["n_kepler", "Kepler's laws"], ["n_scale", "Scale, time"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 508, 226, 60, "#ffd27a"));
-  btn("what", "Read out", 12, 576, 226, 60, null); btn("thrust", `Thrust: ${THRUSTS[LAB.thrI].name}`, 248, 576, 226, 60, "#ffa040"); btn("n_burn", "Burns, Δv", 484, 576, 226, 60, "#ffd27a"); btn("play", "Sandbox", 720, 576, 226, 60, "#d8b48c");
+  btn("page", "Maneuvers ▸", 12, 576, 226, 60, "#c59bff"); btn("thrust", `Thrust: ${THRUSTS[LAB.thrI].name}`, 248, 576, 226, 60, "#ffa040"); btn("n_burn", "Burns, Δv", 484, 576, 226, 60, "#ffd27a"); btn("play", "Sandbox", 720, 576, 226, 60, "#d8b48c");
   PANEL.t.needsUpdate = true; }
 // the VR board: a slate beside the central mass, turned to face you
 const BOARD = (() => { const c = document.createElement("canvas"); c.width = 1100; c.height = 860; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.516), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false })); m.visible = false; LABG.add(m); return { c, t, m }; })();
@@ -53584,6 +53718,7 @@ const BURN_COL = new THREE.Color(1, 0.22, 0.08), _up = V3(0, 1, 0);
 function labUpdate(dt) { if (!LAB.mesh || !LABG.visible) return;
   // the screen thruster: the drag's direction and length, held fixed on the orbit plane; Shift snaps it to prograde, retrograde, outward or inward
   if (PTR.thr) { const T = PTR.thr, q = T.q, d = T.dir.clone(); if ((keys.ShiftLeft || keys.ShiftRight) && d.lengthSq() > 0) { const v = q.v.clone().setY(0).normalize(), o = q.p.clone().sub(LAB.c).setY(0).normalize(); let best = v, bd = -2; for (const u of [v, v.clone().negate(), o, o.clone().negate()]) { const k = u.dot(d); if (k > bd) { bd = k; best = u; } } d.copy(best); } setThrust(q, d, T.frac); }
+  maneuvers();
   if (!paused) { labStep(dt * RATE); simT += dt * RATE; }
   const c = LAB.c; LAB.mesh.position.copy(c); LAB.ball.rotation.y += dt * 0.15; LAMP.position.copy(c).add(V3(3, 2.5, 2)); LAMP.target.position.copy(c); RINGG.position.copy(c); TARGG.position.copy(c);
   for (const q of PROBES) { q.mesh.position.copy(q.p); const aiming = !!q.held;
