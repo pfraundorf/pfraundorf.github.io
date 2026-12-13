@@ -53315,14 +53315,14 @@ renderer.domElement.addEventListener("pointerdown", e => { begin(); if (e.button
 addEventListener("pointermove", e => { if (PTR.look) { yaw -= (e.clientX - PTR.look.x) * 0.004; pitch = clampN(pitch - (e.clientY - PTR.look.y) * 0.004, -1.5705, 1.4); PTR.look.x = e.clientX; PTR.look.y = e.clientY; return; } if (MODE === "lab") return labMove(e); if (!PTR.held) return; PTR.held.p.copy(rayAt(e).at(PTR.depth, V3())); PTR.hist.push({ t: performance.now() / 1000, p: PTR.held.p.clone() }); while (PTR.hist.length > 2 && performance.now() / 1000 - PTR.hist[0].t > 0.09) PTR.hist.shift(); });
 addEventListener("pointerup", e => { PTR.look = null; if (MODE === "lab") return labUp(e); const b = PTR.held; if (!b) return; PTR.held = null; b.held = null; const H = PTR.hist, now = performance.now() / 1000; let v = V3(); if (H.length >= 2 && now - H[H.length - 1].t < 0.06) { const dt = H[H.length - 1].t - H[0].t; if (dt > 0.005) v = H[H.length - 1].p.clone().sub(H[0].p).divideScalar(dt); } b.v.copy(releaseV(v)).divideScalar(RATE); });
 renderer.domElement.addEventListener("wheel", e => { if (MODE === "lab") return; const b = PTR.held || bodyAt(rayAt(e))?.[0]; if (b) { e.preventDefault(); resize(b, Math.exp(-e.deltaY * 0.004)); } }, { passive: false });
-addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; keys[e.code] = true; if (!started) return; if (e.code === "Space") pressBtn("pause"); if (e.code === "KeyL") pressBtn("labels"); if (e.code === "KeyT") pressBtn("trails"); if (e.code === "Equal") pressBtn("faster"); if (e.code === "Minus") pressBtn("slower"); if (e.code === "KeyV" && MODE === "lab") pressBtn("top"); if (e.code === "KeyP" && MODE === "lab") pressBtn("predict"); });
+addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; keys[e.code] = true; if (!started) return; if (e.code === "Space") pressBtn("pause"); if (e.code === "KeyL") pressBtn("labels"); if (e.code === "KeyT") pressBtn("trails"); if (e.code === "Equal") pressBtn("faster"); if (e.code === "Minus") pressBtn("slower"); if (e.code === "KeyV" && MODE === "lab") pressBtn("top"); if (e.code === "KeyP" && MODE === "lab") pressBtn("predict"); if (e.code === "KeyC" && MODE === "lab") pressBtn("ride"); if (e.code === "Escape" && MODE === "lab" && RIDE.on) pressBtn("ride"); });
 addEventListener("keyup", e => keys[e.code] = false);
 function walk(dt) { if (renderer.xr.isPresenting) return; let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.5; pitch = clampN(pitch + ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * dt * 1.2, -1.5705, 1.4); rig.position.y += ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 1.0 * dt; if (!f && !s) return; const fw = V3(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V3(Math.cos(yaw), 0, -Math.sin(yaw)); rig.position.addScaledVector(fw, f * 1.3 * dt).addScaledVector(rt, s * 1.3 * dt); }
 function begin() { if (started) return; started = true; document.getElementById("intro")?.classList.add("gone"); LABG.visible = MODE === "lab"; drawPanel(); startScene(); }
 document.querySelectorAll("#intro button.go").forEach(el => el.addEventListener("click", () => { MODE = el.dataset.mode; begin(); }));
 const VRB = document.getElementById("vr"), ARB = document.createElement("button"); ARB.style.cssText = "display:none;position:fixed;right:18px;bottom:70px;z-index:4;padding:12px 20px;font:600 15px -apple-system,sans-serif;border:0;border-radius:10px;background:#2e5a7a;color:#fff;cursor:pointer"; document.body.appendChild(ARB);
 async function enterXR(mode) { const s = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor"] }); renderer.xr.setReferenceSpaceType("local-floor"); arMode = mode === "immersive-ar"; await renderer.xr.setSession(s); rig.position.set(0, 0, 0); camera.position.set(0, 0, 0); ROOMG.visible = !arMode; scene.background = arMode ? null : new THREE.Color(0x101216); started = true; document.getElementById("intro")?.classList.add("gone"); LABG.visible = MODE === "lab"; LAB.top = null; drawPanel(); setTimeout(startScene, 500);
-  s.addEventListener("end", () => { arMode = false; ROOMG.visible = true; scene.background = new THREE.Color(0x101216); camera.position.set(0, 1.6, 0); rig.position.set(0, 0, 0); for (const g of GRIPS) letGo(g); }); }
+  s.addEventListener("end", () => { if (RIDE.on) exitRide(true); arMode = false; ROOMG.visible = true; scene.background = new THREE.Color(0x101216); camera.position.set(0, 1.6, 0); rig.position.set(0, 0, 0); for (const g of GRIPS) letGo(g); }); }
 if (navigator.xr) { navigator.xr.isSessionSupported("immersive-vr").then(ok => { if (ok) { VRB.textContent = "Enter VR: a dark room"; VRB.style.display = "block"; VRB.onclick = () => enterXR("immersive-vr"); } }).catch(() => {}); navigator.xr.isSessionSupported("immersive-ar").then(ok => { if (ok) { ARB.textContent = "Enter mixed reality: your room"; ARB.style.display = "block"; ARB.onclick = () => enterXR("immersive-ar"); } }).catch(() => {}); }
 scene.background = new THREE.Color(0x101216);
 
@@ -53428,7 +53428,7 @@ const ART = new THREE.ArrowHelper(V3(1, 0, 0), V3(), 0.3, 0xffa040, 0.03, 0.018)
 function setArrow(A, from, vec, show) { const L = vec.length(); A.visible = show && L > 0.004; if (!A.visible) return; A.position.copy(from); A.setDirection(vec.clone().divideScalar(L)); A.setLength(L, Math.min(0.03, L * 0.4), Math.min(0.018, L * 0.25)); }
 
 // ---------- the central mass ----------
-function labCentral(id, quiet = false) { const C = CENTRALS.find(c => c.id === id) || CENTRALS[0]; LAB.cen = C; LAB.mu = GM_SUN * C.m; LAB.R = KM(C.Rkm);
+function labCentral(id, quiet = false) { exitRide(true); const C = CENTRALS.find(c => c.id === id) || CENTRALS[0]; LAB.cen = C; LAB.mu = GM_SUN * C.m; LAB.R = KM(C.Rkm);
   if (LAB.mesh) { LABG.remove(LAB.mesh); LAB.mesh.traverse(o => { o.geometry?.dispose(); }); }
   const G2 = new THREE.Group(); let vis = LAB.R;
   if (C.look) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.MeshStandardMaterial({ map: C.look(), roughness: 0.9 })); m.scale.setScalar(LAB.R); G2.add(m); LAB.ball = m; }
@@ -53437,12 +53437,12 @@ function labCentral(id, quiet = false) { const C = CENTRALS.find(c => c.id === i
   LAB.mesh = G2; LAB.visR = vis; LABG.add(G2);
   LAB.r0 = Math.max(1, 3.2 * LAB.R); RATE = niceRate(T0() / 12); buildRings(); clearProbes(); setChallenge(LAB.ch.id);
   if (!quiet) say(`${C.info} Time now runs ${RATE.toLocaleString("en-US")}× faster than real, so a circle ${roomStr(LAB.r0)} out takes ${(T0() / RATE).toFixed(0)} s here (${durStr(T0())} real).`, 12); }
-function labStart() { clearProbes(); const xr = renderer.xr.isPresenting;
+function labStart() { exitRide(true); clearProbes(); const xr = renderer.xr.isPresenting;
   if (xr) { const h = camera.getWorldPosition(V3()), f = V3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())).setY(0); if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize(); LAB.c.set(h.x, clampN(h.y - 0.35, 0.8, 1.5), h.z).addScaledVector(f, 0.9); LAB.fwd = f; }
   else { LAB.c.set(0, 1.0, -2.6); LAB.fwd = V3(0, 0, -1); rig.position.set(0, 0.8, 0); camera.position.set(0, 1.6, 0); yaw = 0; pitch = -Math.atan2(1.4, 2.6) - 0.05; LAB.top = null; }
   labCentral(LAB.cen.id, true); LABG.visible = true;
   say(`${LAB.cen.info} ${xr ? "Pull the right trigger to make a probe in your hand and throw it past; its predicted path shows while you hold it." : "Press on the orbit plane to set a probe down, drag out its velocity arrow, and let go. V gives a view from the top."}`, 14); }
-function setMode(m) { if (m === MODE) return; MODE = m; clearProbes(); while (BODIES.length) removeBody(BODIES[0]); LABG.visible = m === "lab"; ARM.visible = false;
+function setMode(m) { if (m === MODE) return; exitRide(true); MODE = m; clearProbes(); while (BODIES.length) removeBody(BODIES[0]); LABG.visible = m === "lab"; ARM.visible = false;
   if (m === "play") { RATE = 150; LAB.top = null; if (!renderer.xr.isPresenting) { rig.position.set(0, 0, 0); pitch = -0.15; } startScene(); } else labStart(); }
 
 // ---------- throwing: the hand's velocity at release is a least-squares fit over its last 80 ms; a slow release (under ~2 cm/s) places it at rest ----------
@@ -53578,7 +53578,7 @@ function syncPlan() { for (const k of ["pro", "out", "nor"]) { const el = docume
 
 // ---------- VR hands in the lab: right trigger makes a probe in your hand, let go of it mid-swing to throw; a grip grabs a probe, or the
 // central mass to move it (it stays fixed where you leave it) ----------
-function labHands(dt) { const now = performance.now() / 1000;
+function labHands(dt) { if (RIDE.on) return rideHands(); const now = performance.now() / 1000;
   for (const g of GRIPS) { const src = g.userData.src, gp = src && src.gamepad; if (!gp) continue; const hp = g.getWorldPosition(V3()), U = g.userData; U.hist.push({ t: now, p: hp.clone() }); while (U.hist.length > 2 && now - U.hist[0].t > 0.08) U.hist.shift();
     const trig = gp.buttons[0]?.pressed, sq = gp.buttons[1]?.pressed, right = U.hand === "right";
     // thrust: either trigger, pressed with the hand within 15 cm of a flying probe, locks a thruster onto it until you let go; it pushes the
@@ -53596,7 +53596,7 @@ function labHands(dt) { const now = performance.now() / 1000;
 // The arrow is how far the probe would coast in one second here with gravity switched off. Shift aims it square to the radius. ----------
 const _pl = new THREE.Plane();
 const planeAt = e => { _pl.set(V3(0, 1, 0), -LAB.c.y); const ray = rayAt(e), out = V3(); return ray.intersectPlane(_pl, out) && out.distanceTo(ray.origin) < 40 ? out : null; };
-function labDown(e) { const ray = rayAt(e); PTR.hist = [];
+function labDown(e) { if (RIDE.on) { PTR.look = { x: e.clientX, y: e.clientY }; return; } const ray = rayAt(e); PTR.hist = [];
   let hit = null, bt = 1e9; for (const q of PROBES) { const t = q.p.clone().sub(ray.origin).dot(ray.direction); if (t > 0 && ray.at(t, V3()).distanceTo(q.p) < 0.03 && t < bt) { bt = t; hit = q; } }
   // a flying probe: drag on it to fire its thruster (direction and strength from the drag, on the orbit plane); Alt-drag stops it to re-throw
   if (hit && hit.state === "free" && !e.altKey) { const p0 = planeAt(e) || hit.p.clone(); PTR.thr = { q: hit, p0, dir: V3(), frac: 0 }; burnStart(hit); return; }
@@ -53623,7 +53623,7 @@ function labBtn(id) {
   else if (id.startsWith("ch_")) setChallenge(id.slice(3));
   else if (id.startsWith("n_")) { const t = NOTES[id.slice(2)](); LAB.note = { t, until: performance.now() / 1000 + 40 }; say(t, 30); }
   else if (id === "pause") { paused = !paused; say(paused ? "Paused. You can still set up and aim probes." : "Running.", 2); }
-  else if (id === "slower" || id === "faster") { const k = NICE.indexOf(RATE); RATE = NICE[clampN((k < 0 ? NICE.indexOf(niceRate(RATE)) : k) + (id === "faster" ? 1 : -1), 0, NICE.length - 1)]; say(`Time ${RATE.toLocaleString("en-US")}× faster than real: 1 s here = ${durStr(RATE)}. The circle ${roomStr(LAB.r0)} out now takes ${(T0() / RATE).toFixed(1)} s. Orbit shapes don't change; speeds here do, so throws must change to match.`, 6); }
+  else if (id === "slower" || id === "faster") { if (RIDE.on) fadeThen(null); const k = NICE.indexOf(RATE); RATE = NICE[clampN((k < 0 ? NICE.indexOf(niceRate(RATE)) : k) + (id === "faster" ? 1 : -1), 0, NICE.length - 1)]; say(`Time ${RATE.toLocaleString("en-US")}× faster than real: 1 s here = ${durStr(RATE)}. The circle ${roomStr(LAB.r0)} out now takes ${(T0() / RATE).toFixed(1)} s. Orbit shapes don't change; speeds here do, so throws must change to match.`, 6); }
   else if (id === "predict") { LAB.predict = !LAB.predict; say(LAB.predict ? "Predicted paths on." : "Predicted paths off: throw blind, then read the board.", 3); }
   else if (id === "rings") { LAB.rings = !LAB.rings; RINGG.visible = LAB.rings; }
   else if (id === "vectors") { LAB.vectors = !LAB.vectors; say(LAB.vectors ? "Arrows on: green is velocity (how far it would coast in 1 s here), red is the pull of gravity (its acceleration, 1 m per m/s² here)." : "Arrows off.", 6); }
@@ -53637,6 +53637,7 @@ function labBtn(id) {
     else if (k === "tb") textbook();
     else if (k === "arm") { const q = planProbe(); if (!q) say("Select a probe in flight first (the last one thrown or grabbed is selected).", 4); else if (!planDv()) say("Set a Δv first: prograde, outward and normal parts.", 4); else { P.q = q; P.armed = true; say(`Armed: ${planStr()}, for probe ${q.n}.`, 5); } }
     else if (k === "cancel") { if (P.firing && P.q) burnEnd(P.q); P.armed = P.firing = false; say("Planned burn cancelled.", 2); } }
+  else if (id === "ride") RIDE.on ? exitRide() : enterRide();
   else if (id === "page") LAB.page = LAB.page === "lab" ? "man" : "lab";
   else if (id === "redo") setChallenge(LAB.ch.id);
   else if (id === "thrust") { LAB.thrI = (LAB.thrI + 1) % THRUSTS.length; say(`Thrust ${THRUSTS[LAB.thrI].name}: full thrust is ${Math.round(THRUSTS[LAB.thrI].k * 100)}% of gravity's pull ${roomStr(LAB.r0)} out (${aHere(thrMax())} here).`, 5); }
@@ -53669,8 +53670,8 @@ function boardLines() { const C = LAB.cen, L = [], r0 = LAB.r0, vc0 = Math.sqrt(
   L.push(["", ""]); const ch = LAB.ch, sc = LAB.score[ch.id]; L.push([`Challenge: ${CHS.find(c => c.id === ch.id).name}${sc ? ` · ${sc.ok} of ${sc.n}` : ""}${sc?.best ? ` · best efficiency ${Math.min(100, sc.best * 100).toFixed(0)}%` : ""}`, "#9dff8a"]);
   if (ch.id !== "free") L.push([chBrief(), "#cfe8d0"]); if (LAB.last) L.push([LAB.last, LAB.last[0] === "✓" ? "#9dff8a" : "#ffb0a0"]);
   return L; }
-function labHUD() { HUD.style.maxWidth = "620px"; HUD.innerHTML = boardLines().map(([t, c]) => t ? `<div style="color:${c}">${t}</div>` : "<div style='height:6px'></div>").join("") + `<div class="dim" style="margin-top:6px">Press on the ringed plane, drag the velocity arrow, let go · Shift: aim square to the radius · drag a flying probe to fire its thruster that way (longer drag, more thrust; Shift snaps to prograde/retrograde/out/in) · Alt-drag a probe to re-throw it · drag the centre to move it · V top view · P paths · space pause · right-drag look · WASD R F move</div>`;
-  const key = "L" + LAB.thrI + LAB.plan.when + LAB.plan.armed + LAB.plan.firing + LAB.cen.id + RATE + paused + LAB.predict + LAB.rings + LAB.vectors + LAB.ch.id + JSON.stringify(LAB.score) + !!LAB.top; if (GUIDE.dataset.k === key) return; GUIDE.dataset.k = key;
+function labHUD() { HUD.style.maxWidth = "620px"; HUD.innerHTML = boardLines().map(([t, c]) => t ? `<div style="color:${c}">${t}</div>` : "<div style='height:6px'></div>").join("") + `<div class="dim" style="margin-top:6px">Press on the ringed plane, drag the velocity arrow, let go · Shift: aim square to the radius · drag a flying probe to fire its thruster that way (longer drag, more thrust; Shift snaps to prograde/retrograde/out/in) · Alt-drag a probe to re-throw it · drag the centre to move it · C ride along in the selected probe (drag to look, Esc to leave) · V top view · P paths · space pause · right-drag look · WASD R F move</div>`;
+  const key = "L" + RIDE.on + LAB.thrI + LAB.plan.when + LAB.plan.armed + LAB.plan.firing + LAB.cen.id + RATE + paused + LAB.predict + LAB.rings + LAB.vectors + LAB.ch.id + JSON.stringify(LAB.score) + !!LAB.top; if (GUIDE.dataset.k === key) return; GUIDE.dataset.k = key;
   const b = (id, lab, col, extra = "", on = false) => `<button data-b="${id}" class="${on ? "on" : ""}"><i style="background:${col}"></i>${lab}${extra ? `<span>${extra}</span>` : ""}</button>`;
   GUIDE.innerHTML = "<b>Central mass (fixed)</b>" + CENTRALS.map(c => b("c_" + c.id, c.short, c.bh ? "#000" : c.glow ? hex(c.glow) : "#6a8ab0", roomStr(KM(c.Rkm) * 2), c === LAB.cen)).join("")
     + "<b>Challenge</b>" + CHS.filter(c => !c.m).map(c => { const s = LAB.score[c.id]; return b("ch_" + c.id, c.short, "#9dff8a", s ? `${s.ok}/${s.n}` : "", c.id === LAB.ch.id); }).join("")
@@ -53679,7 +53680,7 @@ function labHUD() { HUD.style.maxWidth = "620px"; HUD.innerHTML = boardLines().m
     + "<b>Planned burn (m/s here)</b><div class='plan'>" + [["pro", "prograde +"], ["out", "outward +"], ["nor", "normal +"]].map(([k, n]) => `<label>${n}<input id="pl_${k}" type="number" step="0.001" value="${(LAB.plan[k] * RATE).toFixed(4)}"></label>`).join("") + "</div>"
     + b("pl_when", `When: ${WHENS[LAB.plan.when]}`, "#c59bff") + (LAB.plan.armed ? b("pl_cancel", LAB.plan.firing ? "Firing… cancel" : "Armed: cancel", "#e07a6a") : b("pl_arm", "Arm the burn", "#c59bff")) + b("pl_zero", "Zero the plan", "#c59bff") + (LAB.ch.m ? b("pl_tb", "Fill in the textbook burn", "#c59bff") : "")
     + "<b>Time</b>" + b("pause", paused ? "Play" : "Pause", "#9ad0f0") + b("slower", "Slower", "#9ad0f0", RATE.toLocaleString("en-US") + "×") + b("faster", "Faster", "#9ad0f0")
-    + "<b>Show</b>" + b("predict", `Predicted paths: ${LAB.predict ? "on" : "off"}`, "#a9c6d4") + b("rings", `Distance rings: ${LAB.rings ? "on" : "off"}`, "#a9c6d4") + b("vectors", `v and g arrows: ${LAB.vectors ? "on" : "off"}`, "#a9c6d4") + b("top", LAB.top ? "Back from top view" : "Top view (V)", "#a9c6d4") + "<b>Thruster</b>" + b("thrust", `Strength: ${THRUSTS[LAB.thrI].name}`, "#ffa040", `${Math.round(THRUSTS[LAB.thrI].k * 100)}% g`)
+    + "<b>Show</b>" + b("predict", `Predicted paths: ${LAB.predict ? "on" : "off"}`, "#a9c6d4") + b("rings", `Distance rings: ${LAB.rings ? "on" : "off"}`, "#a9c6d4") + b("vectors", `v and g arrows: ${LAB.vectors ? "on" : "off"}`, "#a9c6d4") + b("ride", RIDE.on ? "Leave the probe (C)" : "Ride along in the probe (C)", "#ffffff", "", RIDE.on) + b("top", LAB.top ? "Back from top view" : "Top view (V)", "#a9c6d4") + "<b>Thruster</b>" + b("thrust", `Strength: ${THRUSTS[LAB.thrI].name}`, "#ffa040", `${Math.round(THRUSTS[LAB.thrI].k * 100)}% g`)
     + "<b>Notes</b>" + b("n_escape", "Escape speed", "#ffd27a") + b("n_conic", "Orbit shapes", "#ffd27a") + b("n_kepler", "Kepler's laws", "#ffd27a") + b("n_scale", "Scale and time", "#ffd27a") + b("n_burn", "Burns and Δv", "#ffd27a")
     + "<b>Lab</b>" + b("clear", "Clear probes", "#e07a6a") + b("start", "Start again", "#ffd27a") + b("play", "Throw planets (sandbox)", "#d8b48c");
   GUIDE.querySelectorAll("[data-b]").forEach(el => { el.onpointerdown = e => e.stopPropagation(); el.onclick = e => { e.stopPropagation(); pressBtn(el.dataset.b); }; });
@@ -53693,7 +53694,8 @@ function drawManPanel(g, btn) { const P = LAB.plan, S3 = { pro: "prograde", out:
   btn(P.armed ? "pl_cancel" : "pl_arm", P.armed ? (P.firing ? "Firing: cancel" : "Armed: cancel") : "Arm the burn", 12, 304, 226, 60, "#c59bff", P.armed); btn("pl_zero", "Zero plan", 248, 304, 226, 60, null); btn("pl_tb", "Textbook burn", 484, 304, 226, 60, "#c59bff"); btn("redo", "Set up again", 720, 304, 226, 60, "#ffa040");
   CHS.filter(c => c.m).forEach((c, i) => { const s = LAB.score[c.id]; btn("ch_" + c.id, c.short + (s ? ` ${s.ok}/${s.n}` : ""), 12 + i * 236, 388, 226, 60, "#ffa040", c.id === LAB.ch.id); });
   [["pause", paused ? "Play" : "Pause"], ["slower", "Slower"], ["faster", "Faster"], ["page", "◂ Lab page"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 456, 226, 60, null));
-  g.fillStyle = "#d8c8ff"; g.font = "500 22px -apple-system, Helvetica, sans-serif"; let y = 556; const lines = [`Plan: ${planStr()}`]; const bl = boardLines().filter(l => l[1] === "#c59bff").slice(1).map(l => l[0]); lines.push(...bl, LAB.last || "");
+  btn("ride", RIDE.on ? "Leave probe" : "Ride along", 12, 524, 226, 60, "#ffffff", RIDE.on); btn("n_burn", "Burns, Δv", 248, 524, 226, 60, "#ffd27a"); btn("what", "Read out", 484, 524, 226, 60, null); btn("thrust", `Thrust: ${THRUSTS[LAB.thrI].name}`, 720, 524, 226, 60, "#ffa040");
+  g.fillStyle = "#d8c8ff"; g.font = "500 22px -apple-system, Helvetica, sans-serif"; let y = 614; const lines = [`Plan: ${planStr()}`]; const bl = boardLines().filter(l => l[1] === "#c59bff").slice(1).map(l => l[0]); lines.push(...bl, LAB.last || "");
   for (const t of lines) { let line = ""; for (const w of t.split(" ")) { if (g.measureText(line + w).width > 920 && line) { g.fillText(line, 18, y); y += 28; line = ""; } line += w + " "; } if (y < 712) g.fillText(line, 18, y); y += 30; if (y > 712) break; }
   PANEL.t.needsUpdate = true; }
 function drawLabPanel(g) { g.fillStyle = "#ffe9a8"; g.font = "700 26px -apple-system, Helvetica, sans-serif"; g.fillText("Trigger: throw a probe; near one in flight, thrust where you point", 18, 36); g.fillStyle = "#a9c6d4"; g.font = "500 21px -apple-system, Helvetica, sans-serif"; g.fillText(`Time ${RATE.toLocaleString("en-US")}× (1 s = ${durStr(RATE)})${paused ? " · paused" : ""} · X pause · Y read out`, 18, 66);
@@ -53704,7 +53706,7 @@ function drawLabPanel(g) { g.fillStyle = "#ffe9a8"; g.font = "700 26px -apple-sy
   [["pause", paused ? "Play" : "Pause"], ["slower", "Slower"], ["faster", "Faster"], ["predict", LAB.predict ? "Paths on" : "Paths off"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 372, 226, 60, null));
   [["rings", LAB.rings ? "Rings on" : "Rings off"], ["vectors", LAB.vectors ? "Arrows on" : "Arrows off"], ["clear", "Clear probes"], ["start", "Start again"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 440, 226, 60, null));
   [["n_escape", "Escape speed"], ["n_conic", "Orbit shapes"], ["n_kepler", "Kepler's laws"], ["n_scale", "Scale, time"]].forEach(([id, l], i) => btn(id, l, 12 + i * 236, 508, 226, 60, "#ffd27a"));
-  btn("page", "Maneuvers ▸", 12, 576, 226, 60, "#c59bff"); btn("thrust", `Thrust: ${THRUSTS[LAB.thrI].name}`, 248, 576, 226, 60, "#ffa040"); btn("n_burn", "Burns, Δv", 484, 576, 226, 60, "#ffd27a"); btn("play", "Sandbox", 720, 576, 226, 60, "#d8b48c");
+  btn("page", "Maneuvers ▸", 12, 576, 226, 60, "#c59bff"); btn("thrust", `Thrust: ${THRUSTS[LAB.thrI].name}`, 248, 576, 226, 60, "#ffa040"); btn("ride", RIDE.on ? "Leave probe" : "Ride along", 484, 576, 226, 60, "#ffffff", RIDE.on); btn("play", "Sandbox", 720, 576, 226, 60, "#d8b48c");
   PANEL.t.needsUpdate = true; }
 // the VR board: a slate beside the central mass, turned to face you
 const BOARD = (() => { const c = document.createElement("canvas"); c.width = 1100; c.height = 860; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.516), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false })); m.visible = false; LABG.add(m); return { c, t, m }; })();
@@ -53713,6 +53715,75 @@ function drawBoard() { const g = BOARD.c.getContext("2d"); g.clearRect(0, 0, 110
   const now = performance.now() / 1000; if (LAB.note && now < LAB.note.until) { wrap(LAB.note.t, "#e6f3f9", "500 28px -apple-system, Helvetica, sans-serif", 38); }
   else for (const [t, c] of boardLines()) { if (!t) { y += 12; continue; } wrap(t, c, "500 27px -apple-system, Helvetica, sans-serif", 35); if (y > 850) break; }
   BOARD.t.needsUpdate = true; }
+
+// =====================================================================================================================================
+// ---------- RIDE ALONG: you shrink into the selected probe and ride it round. Comfort first: the view never turns by itself (it keeps a fixed
+// orientation in space, the frame the stars give; only your own head or mouse turns it); every jump (getting in or out, changing the time rate)
+// fades through black; a starfield at infinity and a tabletop copy of the lab in front of you give steady references. In VR you are made
+// RIDE_K times smaller (the whole rig is scaled down), so the 7.4 cm Earth looms as a ball metres across, a long way off; on a screen the
+// camera simply sits in the probe. ----------
+const RIDE_K = 60, RIDE = { on: false, q: null, fade: null };
+const RIDEG = new THREE.Group(); RIDEG.visible = false; scene.add(RIDEG);
+const STARS = (() => { const n = 2500, a = new Float32Array(n * 3), col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, t = Math.random() * TAU, s = Math.sqrt(1 - u * u), b = 0.35 + 0.65 * Math.random() ** 3; a.set([40 * s * Math.cos(t), 40 * u, 40 * s * Math.sin(t)], i * 3); const w = Math.random(); col.set([b * (w < 0.2 ? 1 : 0.85 + 0.15 * w), b * 0.92, b * (w > 0.8 ? 1 : 0.85)], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false })); p.renderOrder = -100; p.frustumCulled = false; p.visible = false; rig.add(p); return p; })();
+// direction markers on the sky, round the probe: where prograde, retrograde, outward, inward, normal and anti-normal point, and the planned burn
+function markTex(kind, col) { return texOf((g, w, h) => { g.strokeStyle = g.fillStyle = col; g.lineWidth = 7; const cx = w / 2, cy = 70, r = 40;
+  if (kind === "pro") { g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); g.beginPath(); g.arc(cx, cy, 8, 0, TAU); g.fill(); g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx, cy - r - 20); g.moveTo(cx - r, cy); g.lineTo(cx - r - 20, cy); g.moveTo(cx + r, cy); g.lineTo(cx + r + 20, cy); g.stroke(); }
+  else if (kind === "retro") { g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(cx - 22, cy - 22); g.lineTo(cx + 22, cy + 22); g.moveTo(cx + 22, cy - 22); g.lineTo(cx - 22, cy + 22); g.stroke(); }
+  else if (kind === "nor" || kind === "anti") { const s = kind === "nor" ? -1 : 1; g.beginPath(); g.moveTo(cx, cy + s * r); g.lineTo(cx - r * 0.95, cy - s * r * 0.6); g.lineTo(cx + r * 0.95, cy - s * r * 0.6); g.closePath(); g.stroke(); g.beginPath(); g.arc(cx, cy, 7, 0, TAU); g.fill(); }
+  else if (kind === "out" || kind === "in") { g.beginPath(); g.arc(cx, cy, r * 0.75, 0, TAU); g.stroke(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, r1 = kind === "out" ? r * 0.75 : r * 1.2, r2 = kind === "out" ? r * 1.2 : r * 0.75; g.beginPath(); g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); g.stroke(); } }
+  else { g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy); g.closePath(); g.stroke(); g.beginPath(); g.arc(cx, cy, 8, 0, TAU); g.fill(); }
+  g.font = "600 26px -apple-system, Helvetica, sans-serif"; g.textAlign = "center"; g.fillText({ pro: "prograde", retro: "retrograde", out: "outward", in: "inward", nor: "normal", anti: "anti-normal", plan: "planned burn" }[kind], cx, 150); }, 200, 160); }
+const MARKS = [["pro", "#8affa0"], ["retro", "#8affa0"], ["out", "#7ee0ff"], ["in", "#7ee0ff"], ["nor", "#d9a8ff"], ["anti", "#d9a8ff"], ["plan", "#ffd27a"]].map(([k, c]) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex(k, c), depthTest: false, transparent: true, toneMapped: false })); sp.renderOrder = 30; sp.userData.k = k; RIDEG.add(sp); return sp; });
+// the fade: a black shell round your eyes
+const FADE = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false })); FADE.renderOrder = 1000; FADE.visible = false; camera.add(FADE);
+const fadeThen = cb => { RIDE.fade = { t: 0, dir: 1, cb }; };
+function fadeStep(dt) { const F = RIDE.fade; if (!F) return; F.t += dt; if (F.dir > 0) { FADE.material.opacity = Math.min(1, F.t / 0.25); if (F.t >= 0.25) { const cb = F.cb; F.dir = -1; F.t = 0; cb?.(); } } else { FADE.material.opacity = Math.max(0, 1 - F.t / 0.35); if (F.t >= 0.35) RIDE.fade = null; } FADE.visible = FADE.material.opacity > 0; }
+// the tabletop copy of the lab: the central mass, every probe's orbit and trail, the planned burn's orbit, the challenge rings, and you
+const TABLE = new THREE.Group(), TM = new THREE.Group(); TABLE.add(TM); TABLE.visible = false;
+{ const base = new THREE.Mesh(new THREE.CircleGeometry(0.17, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c2233, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })); base.position.y = -0.002; TABLE.add(base);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.0025, 6, 64).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x46708a })); TABLE.add(rim); }
+const TCEN = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x6a8ab0 })); TM.add(TCEN);
+const TPREV = new THREE.Line(PREV.geometry, new THREE.LineBasicMaterial({ color: 0xc59bff })); TPREV.frustumCulled = false; TM.add(TPREV);
+const TREF = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x46708a, transparent: true, opacity: 0.7 })); TM.add(TREF);
+const TPROBES = new Map(), TTARG = new THREE.Group(); TM.add(TTARG);
+function tableSync() { const m = 0.15 / (2.2 * LAB.r0), c = LAB.c; TM.scale.setScalar(m); TM.position.copy(c).multiplyScalar(-m);
+  TCEN.position.copy(c); TCEN.scale.setScalar(Math.max(LAB.R, 0.004 / m)); TCEN.material.color.set(LAB.cen.bh ? 0x222222 : LAB.cen.glow || (LAB.cen.id === "jupiter" ? 0xd8b48c : LAB.cen.id === "mars" ? 0xc0704a : LAB.cen.id === "moon" ? 0x9a9a9a : 0x4a7ad0));
+  if (TREF.userData.r0 !== LAB.r0) { TREF.geometry.dispose(); TREF.geometry = circleLine(LAB.r0, 0).geometry; TREF.userData.r0 = LAB.r0; } TREF.position.copy(c);
+  for (const [q, T] of TPROBES) if (!PROBES.includes(q)) { for (const o of [T.con, T.trail, T.dot]) TM.remove(o); T.dot.geometry.dispose(); TPROBES.delete(q); }
+  for (const q of PROBES) { let T = TPROBES.get(q); if (!T) { T = { con: new THREE.Line(q.con.geometry, new THREE.LineBasicMaterial({ color: q.col, transparent: true, opacity: 0.8 })), trail: new THREE.Line(q.trail.geometry, new THREE.LineBasicMaterial({ vertexColors: true })), dot: new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: q.col })) }; for (const o of [T.con, T.trail, T.dot]) { o.frustumCulled = false; TM.add(o); } TPROBES.set(q, T); }
+    T.con.visible = q.con.visible; T.dot.position.copy(q.p); const you = q === RIDE.q; T.dot.scale.setScalar((you ? 0.007 * (1 + 0.3 * Math.sin(performance.now() / 150)) : 0.004) / m); T.dot.material.color.set(you ? 0xffffff : q.col); }
+  TPREV.visible = PREV.visible;
+  if (frame % 30 === 0) { TTARG.clear(); for (const o of TARGG.children) if (o.isLine) { const l = new THREE.Line(o.geometry, new THREE.LineBasicMaterial({ color: o.material.color })); l.position.copy(c); TTARG.add(l); } } }
+
+function enterRide() { const q = SEL; if (!q || !PROBES.includes(q) || q.state !== "free" || q.held) return say("Ride along needs a probe in flight: throw one (or start a thruster challenge), then press Ride along.", 5);
+  fadeThen(() => { RIDE.on = true; RIDE.q = q; RIDE.save = { pos: rig.position.clone(), scale: rig.scale.x, yaw, pitch, top: LAB.top }; LAB.top = null; const xr = renderer.xr.isPresenting;
+    ROOMG.visible = false; STARS.visible = true; RIDEG.visible = true; TABLE.visible = true; q.mesh.visible = false;
+    if (xr) { rig.scale.setScalar(1 / RIDE_K); rig.add(TABLE); const hl = camera.position.clone(), f = V3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0); if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+      TABLE.position.copy(hl).addScaledVector(f, 0.42).add(V3(0, -0.4, 0)); TABLE.quaternion.identity(); TABLE.scale.setScalar(1);
+      const bd = f.clone().applyAxisAngle(UPW, 0.75); rig.add(BOARD.m); BOARD.m.position.copy(hl).addScaledVector(bd, 0.6).add(V3(0, -0.12, 0)); BOARD.m.rotation.set(0, Math.atan2(hl.x - BOARD.m.position.x, hl.z - BOARD.m.position.z), 0); BOARD.m.scale.setScalar(0.85); }
+    else { camera.add(TABLE); const d = LAB.c.clone().sub(q.p); yaw = Math.atan2(-d.x, -d.z); pitch = clampN(Math.atan2(d.y, Math.hypot(d.x, d.z)), -1.4, 1.4); }
+    say(`Riding probe ${q.n}. The view keeps a fixed orientation in space, like the stars; turn your head${xr ? "" : " (or drag)"} to look round. ${xr ? "Point and squeeze either trigger to fire the thruster that way; the wrist menu works as before." : "Hold I/K prograde/retrograde, L/J out/in, U/O normal/anti-normal to burn; the menu plans burns."} The tabletop copy shows your orbit from outside. ${xr ? "Ride along on the wrist menu" : "C or Esc"} gets you out.`, 12); }); }
+function exitRide(instant = false) { if (!RIDE.on) return; const go = () => { const q = RIDE.q, S = RIDE.save; RIDE.on = false; RIDE.q = null; rig.scale.setScalar(1); rig.position.copy(S.pos); if (!renderer.xr.isPresenting) { yaw = S.yaw; pitch = S.pitch; }
+    ROOMG.visible = !arMode; STARS.visible = false; RIDEG.visible = false; TABLE.visible = false; TABLE.removeFromParent(); LABG.add(BOARD.m); BOARD.m.scale.setScalar(1); if (q && q.state !== "gone") q.mesh.visible = true; for (const g of GRIPS) { if (g.userData.rthr) g.userData.rthr = false; } };
+  if (instant) go(); else fadeThen(go); }
+// VR hands while riding: either trigger fires the thruster the way that controller points (both together add up); the panel still works
+function rideHands() { const q = RIDE.q; if (!q || q.state !== "free") return; const sum = V3(); let any = false;
+  for (const g of GRIPS) { const gp = g.userData.src?.gamepad; if (!gp) continue; const trig = gp.buttons[0]?.pressed, U = g.userData; if (trig && !U.trig && HOVER) U.panel = true; if (!trig) U.panel = false; U.trig = trig;
+    if (trig && !U.panel) { const c = CTRL.find(c => c.userData.hand === U.hand); sum.addScaledVector(V3(0, 0, -1).applyQuaternion((c || g).getWorldQuaternion(new THREE.Quaternion())), sstep(gp.buttons[0].value ?? 1, 0.1, 1)); any = true; } }
+  if (any && sum.lengthSq() > 1e-6) { if (!q.burn) burnStart(q); q.rideBurn = true; setThrust(q, sum, Math.min(1, sum.length())); } else if (q.rideBurn) { q.rideBurn = false; burnEnd(q); } }
+function rideUpdate(dt) { fadeStep(dt); if (!RIDE.on) return; const q = RIDE.q;
+  if (!q || !PROBES.includes(q) || q.state !== "free") { say(q && q.state === "crashed" ? `Probe ${q.n} hit ${LAB.cen.name}. Ride over.` : "Ride over.", 5); exitRide(); RIDE.q = null; return; }
+  SEL = q; const xr = renderer.xr.isPresenting, k = rig.scale.x; rig.position.copy(q.p).addScaledVector(camera.position, -k);
+  for (const A of [ARV, ARA, ART, ARM]) A.visible = false;
+  // markers: an apparent 2.5 m out, an apparent 0.3 m wide, whatever your size
+  const F = frameOf(q.p, q.v), cp = camera.getWorldPosition(V3()), P = LAB.plan, dirs = { pro: F.pro, retro: F.pro.clone().negate(), out: F.out, in: F.out.clone().negate(), nor: F.nor, anti: F.nor.clone().negate(), plan: planDv() > 0 ? F.pro.clone().multiplyScalar(P.pro).addScaledVector(F.out, P.out).addScaledVector(F.nor, P.nor).normalize() : null };
+  for (const sp of MARKS) { const d = dirs[sp.userData.k]; sp.visible = !!d; if (d) { sp.position.copy(cp).addScaledVector(d, 2.5 * k); sp.scale.set(0.34 * k, 0.272 * k, 1); } }
+  tableSync();
+  if (!xr) { const aspect = innerWidth / innerHeight, hh = Math.tan(35 / DEG) * 0.6; const rad = 0.2 * Math.min(2 * hh * aspect, 2 * hh); TABLE.scale.setScalar(rad / 0.17); TABLE.position.set(hh * aspect - rad * 1.15, -hh + rad * 0.95, -0.6); const qc = camera.getWorldQuaternion(new THREE.Quaternion()), right = V3(Math.cos(yaw), 0, -Math.sin(yaw)), tilt = clampN(0.96 + pitch, -0.6, 1.4); TABLE.quaternion.copy(qc.invert().multiply(new THREE.Quaternion().setFromAxisAngle(right, tilt))); }
+  else if (frame % 8 === 0) drawBoard(); }
+// =====================================================================================================================================
 
 const BURN_COL = new THREE.Color(1, 0.22, 0.08), _up = V3(0, 1, 0);
 function labUpdate(dt) { if (!LAB.mesh || !LABG.visible) return;
@@ -53734,8 +53805,9 @@ function labUpdate(dt) { if (!LAB.mesh || !LABG.visible) return;
   setArrow(ARA, live ? q.p : c, live ? labAcc(q.p).clone().multiplyScalar(RATE * RATE) : V3(), live && LAB.vectors);
   setArrow(ART, live ? q.p : c, live ? q.thr.clone().multiplyScalar(RATE * RATE) : V3(), live && q.thr.lengthSq() > 0);
   setArrow(ARM, live ? q.p : c, live && q.held === "mouse" ? q.vPred.clone().multiplyScalar(RATE) : V3(), live && q.held === "mouse");
-  const cp = camera.getWorldPosition(_cp); for (const sp of LBLS) { if (!sp.parent) { LBLS.delete(sp); continue; } const wp = sp.getWorldPosition(V3()), s = Math.max(0.5, wp.distanceTo(cp) / 1.5) * (sp.userData.k || 1); sp.scale.set(0.36 * s, 0.045 * s, 1); }
-  BOARD.m.visible = renderer.xr.isPresenting; if (BOARD.m.visible) { const f = LAB.fwd || V3(0, 0, -1), side = V3(-f.z, 0, f.x); BOARD.m.position.copy(c).addScaledVector(side, Math.max(0.75, LAB.r0 * 0.8)).add(V3(0, 0.3, 0)); BOARD.m.lookAt(cp.x, BOARD.m.position.y, cp.z); if (frame % 8 === 0) drawBoard(); } }
+  const cp = camera.getWorldPosition(_cp); for (const sp of LBLS) { if (!sp.parent) { LBLS.delete(sp); continue; } const wp = sp.getWorldPosition(V3()), s = (RIDE.on ? wp.distanceTo(cp) / 1.5 : Math.max(0.5, wp.distanceTo(cp) / 1.5)) * (sp.userData.k || 1); sp.scale.set(0.36 * s, 0.045 * s, 1); }
+  rideUpdate(dt);
+  BOARD.m.visible = renderer.xr.isPresenting; if (BOARD.m.visible && !RIDE.on) { const f = LAB.fwd || V3(0, 0, -1), side = V3(-f.z, 0, f.x); BOARD.m.position.copy(c).addScaledVector(side, Math.max(0.75, LAB.r0 * 0.8)).add(V3(0, 0.3, 0)); BOARD.m.lookAt(cp.x, BOARD.m.position.y, cp.z); if (frame % 8 === 0) drawBoard(); } }
 // =====================================================================================================================================
 
 // ---------- each frame ----------
