@@ -53326,14 +53326,14 @@ BOARD.innerHTML = `<button class="mini" data-id="miniboard"></button><div id="bc
 function drawBoardHTML() { if (MODEL_ON) { modelInstr(); return; } BOARD.classList.toggle("min", MINI.board); BMINI.textContent = MINI.board ? "Board ▸" : "◂"; BC.style.display = MINI.board ? "none" : ""; if (MINI.board) return; BC.innerHTML = boardLines().map(([k, t]) => `<div class="${k}">${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</div>`).join(""); }
 BOARD.addEventListener("click", e => { const b = e.target.closest("button"); if (b) pressBtn(b.dataset.id); });
 let PAGE = "main";
-function model() { const R = [];
+function model(vr) { const R = [];
   R.push([{ id: "sp", label: "Throw +", on: SIGN > 0 }, { id: "sm", label: "Throw −", on: SIGN < 0 }]);
   R.push([{ id: "pause", label: paused ? "Play" : "Pause" }, { id: "slower", label: "Time ÷2" }, { id: "faster", label: "Time ×2" }]);
   R.push([{ id: "chalf", label: "Current ÷2" }, { id: "cdbl", label: "Current ×2" }, { id: "crev", label: "Reverse I" }]);
   R.push([{ id: "lines", label: "Field lines", on: SHOW_LINES }, { id: "map", label: "|B| map", on: BMAP.visible }, { id: "gc", label: "Guiding ctrs", on: SHOW_GC }]);
   R.push([{ id: "orient", label: ORIENT === "hoop" ? "Lay it flat" : "Stand it up" }, { id: "fz", label: "Forbidden zone", on: SHOW_FZ }, { id: "clear", label: "Clear" }]);
   R.push([{ id: "planet", label: "Planet", on: PLANET.on }, { id: "wind", label: "Rays from afar", on: PLANET.wind }, { id: "wkd", label: "Rays κ ÷2" }, { id: "wku", label: "Rays κ ×2" }]);
-  R.push([{ id: "modeling", label: "Modeling lab: find the laws yourself", on: MODEL_ON }]);
+  if (!vr) R.push([{ id: "modeling", label: "Modeling lab: find the laws yourself", on: MODEL_ON }]);   // screen only: the lab needs typing, a table and a graph
   return R; }
 function presetRows() { const R = []; for (let i = 0; i < PRESETS.length; i += 2) R.push(PRESETS.slice(i, i + 2).map(p => ({ id: "p_" + p.id, label: (p.key ? p.key + " " : "") + p.name, on: CURP === p.id }))); return R; }
 const HUD = document.getElementById("hud");
@@ -53367,7 +53367,7 @@ const PANEL = (() => { const c = document.createElement("canvas"); c.width = 960
 let BTN = [], HOVER = null;
 function drawPanel() { const g = PANEL.c.getContext("2d"); g.clearRect(0, 0, 960, 760); g.fillStyle = "rgba(10,22,34,.93)"; g.beginPath(); g.roundRect(0, 0, 960, 760, 18); g.fill(); BTN = [];
   g.fillStyle = "#ffe2a0"; g.font = "700 28px -apple-system, Helvetica, sans-serif"; g.fillText(PAGE === "lab" ? "Lab presets: the classic paths" : "Trigger: take a charge, swing, let go · Grip at the wire: move the loop", 18, 40, 924);
-  const rows = PAGE === "lab" ? presetRows().concat([[{ id: "main", label: "◂ Back" }, { id: "clear", label: "Clear" }]]) : model().concat([[{ id: "lab", label: "Lab presets ▸" }]]);
+  const rows = PAGE === "lab" ? presetRows().concat([[{ id: "main", label: "◂ Back" }, { id: "clear", label: "Clear" }]]) : model(true).concat([[{ id: "lab", label: "Lab presets ▸" }]]);
   const top = 62, H = (760 - top - 10) / rows.length;
   rows.forEach((r, j) => r.forEach((b, i) => { const w = (936 - (r.length - 1) * 10) / r.length, x = 12 + i * (w + 10), y = top + j * H; BTN.push({ id: b.id, x, y, w, h: H - 10 });
     g.fillStyle = HOVER === b.id ? "#36536a" : b.on ? "#3d5a2c" : "#1d2e3c"; g.beginPath(); g.roundRect(x, y, w, H - 10, 10); g.fill(); g.fillStyle = "#fff"; g.font = `600 ${rows.length > 6 ? 24 : 27}px -apple-system, Helvetica, sans-serif`; g.fillText(b.label, x + 14, y + (H - 10) / 2 + 9, w - 24); }));
