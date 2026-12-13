@@ -53746,7 +53746,7 @@ function gameStep(c) { const g = c.gm, G = GAME, P = c.P, x = P.x, p = g.p; if (
 function gameWin(c, text) { const G = GAME; G.won = true; G.next = 2.5; chime(660, 3); flash(c.P.x); say(`${text} Round ${G.round} took ${G.throws} throw${G.throws === 1 ? "" : "s"}.`, 4); boardDirty = true; }
 function gameUpdate(dt) { const G = GAME; if (!G) return; const ball = G.ball; if (ball) ball.children[1].scale.setScalar(RT * (5 + Math.sin(performance.now() / 300))); if (!G.won || G.done) return; G.next -= dt; if (G.next > 0) return;
   if (G.round < G.rounds) { G.round++; setupRound(); return; }
-  G.done = true; const rec = !G.best || G.total < G.best; if (rec) { G.best = G.total; saveBest(G.id, G.total); } chime(523, 5); say(`${GDEF[G.id].name}: all ${G.rounds} rounds in ${G.total} throws.${rec ? " That's your best yet!" : ` Your best is ${G.best}.`} Pick it again to play once more.`, 20); refreshUI(); }
+  G.done = true; const rec = !G.best || G.total < G.best; if (rec) { G.best = G.total; saveBest(G.id, G.total); } chime(523, 5); say(`${GDEF[G.id].name}: all ${G.rounds} rounds in ${G.total} throw${G.total === 1 ? "" : "s"}.${rec ? " That's your best yet!" : ` Your best is ${G.best}.`} Pick it again to play once more.`, 20); refreshUI(); }
 function gameLines(L) { const G = GAME; if (!G) return; const d = GDEF[G.id];
   if (G.done) { L.push(["h", `${d.name}: done in ${G.total} throws (best ${G.best})`]); return; }
   L.push(["h", `${d.name} · round ${G.round} of ${G.rounds} · throws ${G.throws} this round, ${G.total} in all${G.best ? ` · best ${G.best}` : ""}`]); L.push(["", d.rule(G)]);
