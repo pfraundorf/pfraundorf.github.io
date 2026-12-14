@@ -123,7 +123,7 @@ const M = {
   glass: std({ color: 0x9fb8c8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
   dglass: std({ color: 0x2b3440, roughness: 0.15, metalness: 0.3 }),
   door: std({ color: 0xf2efe6, roughness: 0.5 }), wood: std({ color: 0x8a5a33, roughness: 0.55 }), dwood: std({ color: 0x4d3020, roughness: 0.5 }), lwood: std({ color: 0xb98a58, roughness: 0.6 }),
-  sofa: std({ color: 0x5d7a63 }), pink: std({ map: T.plaster, color: 0xe0aeb8, roughness: 0.9 }), sofa2: std({ color: 0x5a6b55, roughness: 0.95 }), piano: std({ color: 0x2b1810, roughness: 0.3 }), keys: std({ color: 0xf4efe2 }), chair2: std({ color: 0x4a5340, roughness: 0.95 }), dwood: std({ color: 0x3b2416, roughness: 0.5 }), photo: std({ color: 0xc9c3b4, roughness: 0.4 }), rugR: std({ color: 0xe6d6cf, roughness: 1 }), door2: std({ color: 0x3d2824, roughness: 0.45 }), fanlite: std({ color: 0xece6d8, emissive: 0x77705f, side: THREE.DoubleSide }), door3: std({ color: 0x241715, roughness: 0.45 }), butter: std({ color: 0xe8d9a8 }), chair: std({ color: 0xc89a3c }), rug: std({ color: 0x7a2e2e }), rug2: std({ color: 0x4c6075 }), spread: std({ color: 0xece5d2 }), spread2: std({ color: 0x8fb0c9 }), spread3: std({ color: 0xd99a94 }),
+  sofa: std({ color: 0x5d7a63 }), gblock: std({ color: 0xcfdedd, roughness: 0.35, emissive: 0x5d6c6a }), mortar: std({ color: 0xd8d4c8 }), steel: std({ color: 0x6b6f70, roughness: 0.5, metalness: 0.3 }), board: std({ color: 0xf2efe6, roughness: 0.7 }), pink: std({ map: T.plaster, color: 0xe0aeb8, roughness: 0.9 }), sofa2: std({ color: 0x5a6b55, roughness: 0.95 }), piano: std({ color: 0x2b1810, roughness: 0.3 }), keys: std({ color: 0xf4efe2 }), chair2: std({ color: 0x4a5340, roughness: 0.95 }), dwood: std({ color: 0x3b2416, roughness: 0.5 }), photo: std({ color: 0xc9c3b4, roughness: 0.4 }), rugR: std({ color: 0xe6d6cf, roughness: 1 }), door2: std({ color: 0x3d2824, roughness: 0.45 }), fanlite: std({ color: 0xece6d8, emissive: 0x77705f, side: THREE.DoubleSide }), door3: std({ color: 0x241715, roughness: 0.45 }), butter: std({ color: 0xe8d9a8 }), chair: std({ color: 0xc89a3c }), rug: std({ color: 0x7a2e2e }), rug2: std({ color: 0x4c6075 }), spread: std({ color: 0xece5d2 }), spread2: std({ color: 0x8fb0c9 }), spread3: std({ color: 0xd99a94 }),
   enamel: std({ color: 0xf4f4f0, roughness: 0.25 }), chrome: std({ color: 0xe4e6ea, roughness: 0.25, metalness: 0.35 }), black: std({ color: 0x1b1b1b, roughness: 0.6 }),
   galv: std({ color: 0xb4b8b6, roughness: 0.45, metalness: 0.25 }), furnace: std({ color: 0x7d8a7a, roughness: 0.6 }), counter: std({ color: 0xe2c94e, roughness: 0.35 }), cab: std({ color: 0xf3f0e4, roughness: 0.5 }),
   bark: std({ color: 0x5a4a3c, roughness: 1 }), leaf: std({ color: 0x4f7a34, roughness: 0.9 }), leaf2: std({ color: 0x3f6a2c, roughness: 0.9 }), conifer: std({ color: 0x2f4d2c, roughness: 0.9 }), shrub: std({ color: 0x3c5f2e, roughness: 0.95 }),
@@ -198,7 +198,11 @@ function win(axis, c, a, b, s, h, out, style = "dh", th = 0.25, curt) {
   const f = 0.055, t2 = th / 2 + 0.01;
   B(a, a + f, s, h, -t2, t2, "trim"); B(b - f, b, s, h, -t2, t2, "trim"); B(a, b, h - f, h, -t2, t2, "trim"); B(a, b, s, s + 0.035, -t2, t2, "trim");
   const o0 = out > 0 ? t2 : -t2 - 0.07, o1 = out > 0 ? t2 + 0.07 : -t2; B(a - 0.05, b + 0.05, s - 0.06, s, o0, o1, "trim");   // outside sill
-  B(a + f, b - f, s + 0.035, h - f, -0.006, 0.006, "glass");
+  if (style === "gblock") { const nx = Math.max(1, Math.round((b - a - 2 * f) / 0.2)), ny = Math.max(1, Math.round((h - f - s - 0.035) / 0.2)), bw = (b - a - 2 * f) / nx, bh = (h - f - s - 0.035) / ny;
+    B(a + f, b - f, s + 0.035, h - f, -0.05, 0.05, "gblock");
+    for (let i = 1; i < nx; i++) B(a + f + i * bw - 0.006, a + f + i * bw + 0.006, s + 0.035, h - f, -0.052, 0.052, "mortar");
+    for (let j = 1; j < ny; j++) B(a + f, b - f, s + 0.035 + j * bh - 0.006, s + 0.035 + j * bh + 0.006, -0.052, 0.052, "mortar"); }
+  else B(a + f, b - f, s + 0.035, h - f, -0.006, 0.006, "glass");
   const m = (p0, p1, y0, y1) => B(p0, p1, y0, y1, -0.03, 0.03, "trim");
   if (style === "dh") m(a + f, b - f, (s + h) / 2 - 0.025, (s + h) / 2 + 0.025);
   if (style === "pic") { const w = (b - a) * 0.2; m(a + w, a + w + 0.05, s, h); m(b - w - 0.05, b - w, s, h); }
@@ -254,7 +258,7 @@ box(G.x0, G.x1, 0, GFL, G.z0, G.z1, "conc");
 floorRect(H.x0, H.x1, H.z0, H.z1, FL); floorRect(W.x0, W.x1, W.z0, W.z1, FL); floorRect(G.x0, G.x1, G.z0, G.z1, GFL);
 
 // --- main block exterior walls
-extWall("x", H.z0, H.x0, H.x1, +1, [wn(-2.36, -1.0, 1.05, 2.05, "dh", "curtain"), dr(X(945), X(990), FL, 2.0), wn(X(1068), X(1112), 1.45, 2.05, "small"), wn(X(1172), X(1232), 0.85, 2.05, "dh", "curtain")]);
+extWall("x", H.z0, H.x0, H.x1, +1, [wn(-2.36, -1.0, 1.05, 2.05, "dh", "curtain"), dr(X(945), X(990), FL, 2.0), wn(X(1068), X(1112), 1.45, 2.05, "gblock"), wn(X(1172), X(1232), 0.85, 2.05, "dh", "curtain")]);
 extWall("x", H.z1, H.x0, H.x1, -1, [wn(-2.6, 0.45, 0.5, 2.05, "pic", "drape"), dr(X(1000), X(1055), FL, 2.03), wn(5.78, 6.62, 0.85, 2.05, "dh", "curtain")]);
 extWall("z", H.x1, H.z0, H.z1, -1, [wn(-18.65, -17.65, 0.85, 2.05, "dh", "curtain"), wn(-14.15, -13.15, 0.85, 2.05, "dh", "curtain")]);
 extWall("z", H.x0, W.z1, H.z1, +1);                                   // the bit of the old west wall left outside, in front of the breezeway
@@ -367,8 +371,8 @@ F(2.57, 3.0, 0.72, 0.88, -17.67, -17.28, "enamel"); F(2.565, 2.58, 1.1, 1.65, -1
   F(LW, LW + 0.75, 0.72, 0.76, LN, LN + 0.5, "wood"); F(LW, LW + 0.32, 0, 0.72, LN, LN + 0.5, "wood"); F(LW + 0.7, LW + 0.74, 0, 0.72, LN + 0.02, LN + 0.48, "wood"); rectSegs(LW, LW + 0.75, LN, LN + 0.5);
   F(LW + 0.25, LW + 0.65, 0.44, 0.48, LN + 0.55, LN + 0.95, "wood"); F(LW + 0.25, LW + 0.65, 0.48, 0.9, LN + 0.91, LN + 0.95, "wood");
   // two upholstered chairs on the north wall, small table between
-  for (const cx of [0.75, 2.3]) { F(cx - 0.42, cx + 0.42, 0, 0.44, LN, LN + 0.82, "chair2"); F(cx - 0.42, cx + 0.42, 0.44, 0.95, LN, LN + 0.2, "chair2"); F(cx - 0.42, cx - 0.3, 0.44, 0.65, LN, LN + 0.82, "chair2"); F(cx + 0.3, cx + 0.42, 0.44, 0.65, LN, LN + 0.82, "chair2"); rectSegs(cx - 0.42, cx + 0.42, LN, LN + 0.82); }
-  F(1.3, 1.75, 0.6, 0.63, LN + 0.05, LN + 0.5, "wood"); for (const [a, b] of [[1.33, LN + 0.08], [1.72, LN + 0.08], [1.33, LN + 0.47], [1.72, LN + 0.47]]) F(a - 0.015, a + 0.015, 0, 0.6, b - 0.015, b + 0.015, "wood");
+  for (const cx of [-1.0, 0.62]) { F(cx - 0.42, cx + 0.42, 0, 0.44, LN, LN + 0.82, "chair2"); F(cx - 0.42, cx + 0.42, 0.44, 0.95, LN, LN + 0.2, "chair2"); F(cx - 0.42, cx - 0.3, 0.44, 0.65, LN, LN + 0.82, "chair2"); F(cx + 0.3, cx + 0.42, 0.44, 0.65, LN, LN + 0.82, "chair2"); rectSegs(cx - 0.42, cx + 0.42, LN, LN + 0.82); }
+  F(-0.42, 0.04, 0.6, 0.63, LN + 0.05, LN + 0.5, "wood"); for (const [a, b] of [[-0.39, LN + 0.08], [0.01, LN + 0.08], [-0.39, LN + 0.47], [0.01, LN + 0.47]]) F(a - 0.015, a + 0.015, 0, 0.6, b - 0.015, b + 0.015, "wood");
   // small table-model television on a wire stand against the east wall, rabbit ears on top
   { const z0 = -14.1, z1 = -13.4, x1 = LE - 0.02, x0 = x1 - 0.42;
     for (const [a, b] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) F(a - 0.01, a + 0.01, 0, 0.7, b - 0.01, b + 0.01, "chrome");
@@ -450,7 +454,7 @@ function fence(pts, h = 1.22, gaps = [], grp = "main") { SEG_GRP = grp === "main
       const m = Math.max(1, Math.round(len / 3)); for (let k = 0; k <= m; k++) { const t = k / m; cyl(A[0] + (B[0] - A[0]) * t, 0, A[1] + (B[1] - A[1]) * t, 0.03, 0.03, h + 0.06, "post", grp, 6); } } }
   SEG_GRP = null;
 }
-fence([[X(360), Z(1015)], [X(360), Z(135)], [X(1465), Z(135)], [X(1465), Z(1165)]], 1.22, [[X(1055), X(1095)]]);
+fence([[X(360), Z(1015)], [X(360), Z(435)], [X(335), Z(435)], [X(335), Z(135)], [X(1465), Z(135)], [X(1465), Z(1165)]], 1.22, [[X(1055), X(1095)]]);   // the west fence jogs out to X(335) in the north-west corner (1973 plan)
 // the front-yard fence is not in the 1956 snow photo, so it is shown only with the 1973 extras
 fence([[X(1465), Z(1165)], [X(1465), Z(1945)], [X(360), Z(1945)], [X(360), Z(1385)]], 1.22, [[X(385), X(540)], [X(1085), X(1135)]], "x73");
 fence([[H.x1, Z(1165)], [X(1465), Z(1165)]], 1.22, [[X(1275), X(1320)]]);
@@ -466,9 +470,27 @@ for (const [z0, w, xi] of [[-31.0, 1.9, 1], [-28.6, 1.6, 2], [-26.4, 2.1, 1]]) {
 // trash area: galvanized cans by the alley gate
 for (const [x, z] of [[2.05, -35.5], [2.45, -35.1]]) { cyl(x, 0.03, z, 0.24, 0.27, 0.68, "galv", "main", 14); cyl(x, 0.71, z, 0.29, 0.29, 0.04, "galv", "main", 14); CIRC.push([x, z, 0.3]); }
 // 1973-era extras (toggle): batting screen, basketball backboard, shelter on posts
-box(X(330), X(345), 0, 2.5, Z(140), Z(440), "netM", "x73"); box(X(345), X(450), 0, 2.5, Z(150) - 0.01, Z(150) + 0.01, "netM", "x73");
-for (const p of [140, 240, 340, 440]) cyl(X(338), 0, Z(p), 0.04, 0.04, 2.55, "post", "x73", 6);
-cyl(X(730), 0, Z(140), 0.06, 0.06, 3.3, "post", "x73", 8); box(X(730) - 0.9, X(730) + 0.9, 2.75, 3.8, Z(140) + 0.1, Z(140) + 0.13, "trim", "x73"); { const g = new THREE.TorusGeometry(0.23, 0.012, 6, 16); g.rotateX(Math.PI / 2); g.translate(X(730), 3.05, Z(140) + 0.38); add(g, "hyd", "x73"); }
+// batting backstop (1973 plan, "batting box screen 8 ft or higher"; family): an L of 8-ft chain-link in the north-west corner, behind a home plate in that corner,
+// along the north side from X(360) to X(450) and down the west side to Z(335), on four posts
+{ const xw = X(360), zn = Z(152), xe = X(450), zs = Z(335), H8 = 8 * 0.3048;
+  box(xw, xe, 0.03, H8, zn - 0.008, zn + 0.008, "chainM", "main"); box(xw - 0.008, xw + 0.008, 0.03, H8, zn, zs, "chainM", "main");
+  for (const [x, z] of [[xw, zn], [xe, zn], [xw, Z(243)], [xw, zs]]) cyl(x, 0, z, 0.03, 0.03, H8 + 0.05, "post", "main", 8);
+  cylAB([xw, H8, zn], [xe, H8, zn], 0.02, "post", "main"); cylAB([xw, H8, zn], [xw, H8, zs], 0.02, "post", "main");
+  seg(xw, zn, xe, zn); seg(xw, zn, xw, zs);
+  const hp = new THREE.Shape([[0, 0.22], [0.22, 0], [0.22, -0.22], [-0.22, -0.22], [-0.22, 0]].map(([u, v]) => new THREE.Vector2(u, v)));   // home plate, point toward the corner
+  const g = new THREE.ShapeGeometry(hp); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 4); g.translate(xw + 1.1, 0.025, zn + 1.1); add(g, "keys", "main"); }
+// homemade basketball backboard and hoop (1973 plan; family): welded to a square of four steel posts against the north fence, facing south toward the house
+{ const cx = X(730), z0 = Z(140) + 0.1, sq = 0.5, PH = 3.35;
+  for (const [x, z] of [[cx - sq / 2, z0], [cx + sq / 2, z0], [cx - sq / 2, z0 + sq], [cx + sq / 2, z0 + sq]]) box(x - 0.035, x + 0.035, 0, PH, z - 0.035, z + 0.035, "steel", "main");
+  for (const y of [0.9, 1.9, 2.8]) { box(cx - sq / 2, cx + sq / 2, y, y + 0.04, z0 - 0.02, z0 + 0.02, "steel", "main"); box(cx - sq / 2, cx + sq / 2, y, y + 0.04, z0 + sq - 0.02, z0 + sq + 0.02, "steel", "main");
+    box(cx - sq / 2 - 0.02, cx - sq / 2 + 0.02, y, y + 0.04, z0, z0 + sq, "steel", "main"); box(cx + sq / 2 - 0.02, cx + sq / 2 + 0.02, y, y + 0.04, z0, z0 + sq, "steel", "main"); }
+  const zb = z0 + sq + 0.06; box(cx - 0.9, cx + 0.9, 2.75, 3.95, zb, zb + 0.03, "board", "main");
+  for (const [x, y0, y1] of [[cx - 0.2, 2.95, 3.4], [cx + 0.2, 2.95, 3.4]]) box(x - 0.02, x + 0.02, y0, y1, zb + 0.03, zb + 0.035, "hyd", "main");
+  box(cx - 0.2, cx + 0.2, 3.38, 3.42, zb + 0.03, zb + 0.035, "hyd", "main"); box(cx - 0.2, cx + 0.2, 2.95, 2.99, zb + 0.03, zb + 0.035, "hyd", "main");
+  box(cx - 0.05, cx + 0.05, 3.0, 3.06, zb + 0.03, zb + 0.18, "hyd", "main");
+  const g = new THREE.TorusGeometry(0.23, 0.012, 6, 20); g.rotateX(Math.PI / 2); g.translate(cx, 3.05, zb + 0.18 + 0.23); add(g, "hyd", "main");
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cylAB([cx + 0.23 * Math.cos(a), 3.05, zb + 0.41 + 0.23 * Math.sin(a)], [cx + 0.15 * Math.cos(a + 0.4), 2.65, zb + 0.41 + 0.15 * Math.sin(a + 0.4)], 0.004, "keys", "main"); }
+  seg(cx - sq / 2, z0 + sq, cx + sq / 2, z0 + sq); }
 { const x0 = X(490), x1 = X(615), z0 = Z(750), z1 = Z(875); for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(x - 0.05, x + 0.05, 0, 2.3, z - 0.05, z + 0.05, "trim", "x73");
   tris([[x0 - 0.2, 2.45, Z(725)], [x1 + 0.2, 2.45, Z(725)], [x1 + 0.2, 2.2, z1 + 0.2], [x0 - 0.2, 2.45, Z(725)], [x1 + 0.2, 2.2, z1 + 0.2], [x0 - 0.2, 2.2, z1 + 0.2]], "awning", "x73", new THREE.Vector3(0, 0, -20)); }
 
@@ -607,7 +629,7 @@ const LY = FL + 2.2;
  ["BreezeWay", -5.3, -14.6], ["back bedroom", -5.3, -19.2], ["kids closet", -6.6, -15.6], ["garage", -9.0, -15.0]].forEach(([t, x, z]) => label(t, x, LY, z, 0.9));
 [["one step only porch", 2.05, -10.6], ["Driveway", -8.9, -4.0], ["Fireplug", X(675), Z(2095)], ["apricot tree", X(1375), Z(1015)], ["gooseberry bush", X(1400), Z(1225)], ["\"preak\" (peach) tree", X(1270), Z(715)],
  ["screen", X(1215), Z(715)], ["clothes line post", X(1130), Z(245)], ["clothes line post", X(1130), Z(835)], ["trash area", X(1035), Z(170)], ["alley", 0, (AL0 + AL1) / 2], ["Rhodes Street", 0, SC],
- ["batting box screen (1973)", X(338), Z(290)], ["basketball backboard (1973)", X(730), Z(160)], ["shelter on posts (1973)", X(552), Z(812)] ].forEach(([t, x, z]) => label(t, x, 1.9, z, 0.8));
+ ["batting backstop", X(380), Z(290)], ["basketball backboard", X(730), Z(160)], ["shelter on posts (1973)", X(552), Z(812)] ].forEach(([t, x, z]) => label(t, x, 1.9, z, 0.8));
 { const [nx, nz] = toScene(0, 6); label("N ↑", 14 + nx, 2.5, -8 + nz, 1.2); cylAB([14, 2.0, -8], [14 + nx, 2.0, -8 + nz], 0.08, "hyd"); }
 // house number plate (1981 photo)
 { const c = document.createElement("canvas"); c.width = 256; c.height = 96; const g = c.getContext("2d"); g.fillStyle = "#f2eee4"; g.fillRect(0, 0, 256, 96); g.strokeStyle = "#333"; g.lineWidth = 4; g.strokeRect(4, 4, 248, 88); g.fillStyle = "#222"; g.font = "bold 70px Georgia"; g.fillText("2021", 40, 74);
@@ -652,7 +674,7 @@ const SRC = {
 const ZONES = [
   { n: "Kitchen", r: [H.x0, X(920), H.z0, Z(1155)], t: `About 10'6" × 11'3" on the 1949 blueprint (12 × 11 on the 1981 sheet). The 1949 plans put the stove and table here and a refrigerator ("R") on the west wall; the 1981 sheet says the range was electric. Counters, colours and the dinette set are my guesses for 1955.` },
   { n: "Utility room", r: [X(920), X(1048), H.z0, Z(1155)], t: `"Utility room furnace" on the 1973 plan; 7'8" × 11' on the blueprint. The 1981 sheet: gas forced-air heat, gas water heater. The back door opens here onto the walk to the alley. Washer, tub and water heater placed by me.` },
-  { n: "Bathroom", r: [X(1048), X(1130), H.z0, Z(1100)], t: `5'0" × 7'6" on both 1949 plans, tub along the back wall. The only bath (1981 sheet).` },
+  { n: "Bathroom", r: [X(1048), X(1130), H.z0, Z(1100)], t: `5'0" × 7'6" on both 1949 plans, tub along the back wall. The only bath (1981 sheet). The window high in the back wall is glass block (family), so it needs no curtain.` },
   { n: "Hall", r: [X(1048), X(1130), Z(1100), Z(1215)], t: `The carpet notes on the 1973 plan give the hall as 4'6" × 6'2". Linen closet on the west side, coats closet opposite, doors to the bath and both bedrooms.` },
   { n: "Kids' bedroom", r: [X(1130), H.x1, H.z0, Z(1160)], t: `"kids bedroom" on the 1973 plan, 9' × 11'8" in its carpet note (9'6" × 11'9" on the blueprint). Twin beds are my stand-in.` },
   { n: "Master bedroom", r: [X(1070), H.x1, Z(1215), H.z1], t: `"master bedroom", 12'6" × 9'10" in the carpet note. The round porthole window in its front wall and the window to its right are from the 1981 photo. The rectangle along the west wall on the 1973 plan is drawn as a low built-in chest (my reading; a full-height wardrobe there would cover the porthole window).` },
@@ -661,7 +683,7 @@ const ZONES = [
   { n: "Back bedroom", r: [W.x0, W.x1, W.z0, Z(1115)], t: `"back bedroom" on the 1973 plan, behind the breezeway. It is not on the 1949 plans, and the 1956 photo can't show it, so I don't know if it was there yet in 1955.` },
   { n: "Garage", r: [G.x0, G.x1, G.z0, G.z1], t: `Attached garage "with attic" (1981 sheet). Front gable and overhead door with rows of small windows from the 1956 photo. The thick line along the back wall on the 1973 plan is drawn as a workbench; the back door opens onto a small stoop.` },
   { n: "Front porch", r: [X(965), X(1085), Z(1385), Z(1460)], t: `"one step only porch" (1973 plan). The hood over the door is in the 1956 photo; the mailbox on its post is in the 1956 and 1981 photos.` },
-  { n: "Back yard", r: [X(360), X(1465), Z(135), Z(1165)], t: `From the 1973 plan: the walk from the back door to the alley gate and "trash area", two clothes-line posts, the "preak" (peach) tree with a screen beside it, the apricot tree, a screen along the east fence, and a tree marked x. The batting screen, basketball backboard and "shelter on posts" are on the 1973 plan too, but they are hidden for 1955 (button "1973 yard"). The east lawn ran to the fence beyond the apricot tree; part of it was sold to the neighbour after 1981 (family), which is why the lot is narrower today.` },
+  { n: "Back yard", r: [X(360), X(1465), Z(135), Z(1165)], t: `From the 1973 plan: the walk from the back door to the alley gate and "trash area", two clothes-line posts, the "preak" (peach) tree with a screen beside it, the apricot tree, a screen along the east fence, and a tree marked x. The batting backstop and the homemade basketball backboard on its four welded steel posts are on the 1973 plan and shown for 1955 too (family). The "shelter on posts" and the front-yard fence appear only with the button "1973 yard". The east lawn ran to the fence beyond the apricot tree; part of it was sold to the neighbour after 1981 (family), which is why the lot is narrower today.` },
   { n: "Front yard", r: [X(360), X(1465), Z(1165), Z(1980)], t: `From the 1973 plan: the driveway along the west side, the walk from the porch angled toward the street, the gooseberry bush and two trees marked x. The 1956 photo shows big rounded shrubs along the front of the house and a small evergreen near the drive. The 1981 sheet says the front and back yards were both fenced, but the 1956 snow photo shows no fence across the front, so the front-yard fence appears only with "1973 yard". When the back-yard chain-link went up is not known. The east lawn was wider than today's: part of it was sold to the neighbour after 1981 (family).` },
   { n: "Sidewalk and parkway", r: [-300, 300, Z(1980), CURB], t: `Sidewalk and the grass strip with the fire plug (1973 plan; red in the 1956 photo). The trees along the parkway are placeholders, apart from the one marked on the plan.` },
   { n: "Rhodes Street", r: [-300, 300, CURB, FAR], t: `Rhodes Street runs north-east toward the steel works (OpenStreetMap). House numbers rise toward the north-east: 2001 is the corner lot at Staunton St (Street View). The street's 1955 width and surface are assumptions, and the houses across the street are placeholders.` },
@@ -743,7 +765,7 @@ $("src").innerHTML = `<h3 style="margin-top:0">Sources and guesses (click to clo
 <p><b>Location</b> (family): north side of Rhodes Street between Staunton St / McNair Ave and Milan Ave. <b>OpenStreetMap</b> gives the streets and alleys around the block (Rhodes runs about 48° east of north here). <b>Google Street View</b> (recent years) put the house on the fourth lot from Staunton St (2001 at the corner, 2015 next door, now vacant) and shows the brick ranch with its white garage gable still standing; the small white cottage at 2001, the brown-brick bungalow next to it and the green cottage to the north-east are modelled roughly from those views, assuming they stood in 1955.</p>
 <p><b>Family</b>: the 1973 plan and its 10-ft scale bar are correct (the model uses the bar: 15.46 drawing pixels per foot); the east lawn was narrowed by a sale to the neighbour after 1981, so today's parcel is smaller. At the bar's scale the lot runs 119 ft from the sidewalk to the back fence, matching the 1981 sheet's 120 ft, and the alley in OpenStreetMap lands within about a metre of the plan's back gate. No Sanborn fire-insurance map of Madison is in the Library of Congress's online collection (Granite City is covered in 1907, 1921 and 1950).</p>
 <p><b>Guesses</b> (to be corrected): all furniture, wall colours and floor coverings; roof pitches; window heights; whether the back bedroom, the fences and the screens existed in 1955; the other neighbouring houses, street trees, cars, poles and the steel works (placeholders); the clock time is sun time without daylight saving.</p>
-<p>The batting screen, basketball backboard and shelter on posts from the 1973 plan are hidden for 1955; the button "1973 yard extras" shows them.</p>`;
+<p>The batting backstop (an L of 8-ft chain-link behind a home plate in the north-west corner), the homemade basketball backboard (welded to a square of four steel posts against the north fence, facing the house) and the shelter on posts are on the 1973 plan and described by the family. The family wants both shown in 1955, although the hoop is not in the 1960 back-yard photo. The shelter on posts appears only with the button "1973 yard".</p>`;
 
 // ---------------------------------------------------------------------------
 // VR
