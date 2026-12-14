@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2021 Rhodes Street, Madison, Illinois, 1955</title>
+<meta name="claude:search" content="A walk-through 3D model of a small brick ranch house, its yard and its street in 1955, for a flat screen or a VR headset. Walk through the rooms, see the lot from above with the hand-drawn lot plan laid on the ground, switch to a snowy winter or to evening. A historical house reconstruction built from family floor plans and photos.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#9db4c8;font-family:Georgia,"Times New Roman",serif;color:#222}
+canvas#c{display:block;width:100%;height:100%;touch-action:none}
+#info{position:absolute;left:10px;top:10px;max-width:min(430px,calc(100vw - 20px));background:rgba(250,246,236,.92);border:1px solid #b9ad92;border-radius:6px;padding:8px 11px;font-size:14px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#info h1{font-size:16px;margin:0 0 2px}
+#where{font-weight:bold;color:#6b2d1a;margin-top:4px}
+#note{margin-top:3px;max-height:34vh;overflow:auto}
+#note .src{color:#555;font-size:12.5px}
+#bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:6px 8px;background:rgba(40,36,30,.78);color:#f3ead6;font:13px Arial,sans-serif}
+#bar button,#bar select{font:13px Arial,sans-serif;background:#efe6d2;border:1px solid #8a7d62;border-radius:4px;padding:4px 7px;cursor:pointer}
+#bar button.on{background:#e0a052;border-color:#7a4a12}
+#bar label{display:flex;align-items:center;gap:4px}
+#help{position:absolute;right:10px;top:10px;max-width:300px;background:rgba(250,246,236,.9);border:1px solid #b9ad92;border-radius:6px;padding:7px 10px;font:12.5px Arial,sans-serif;line-height:1.4}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(30,28,24,.55)}
+#start div{background:#faf6ec;max-width:560px;margin:12px;padding:16px 20px;border-radius:8px;border:1px solid #9c8f72;line-height:1.45;font-size:15px}
+#start h2{margin:0 0 6px;font-size:20px}
+#start button{font-size:15px;padding:7px 14px;margin:8px 8px 0 0;cursor:pointer}
+#src{position:absolute;inset:40px 10px 60px 10px;max-width:700px;margin:auto;background:#faf6ec;border:1px solid #9c8f72;border-radius:8px;padding:12px 18px;overflow:auto;font-size:14px;line-height:1.45;display:none}
+#pad{position:absolute;right:12px;bottom:60px;display:none;flex-direction:column;gap:6px}
+#pad button{width:54px;height:44px;font-size:20px;border-radius:8px;border:1px solid #777;background:rgba(240,232,214,.85)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="info"><h1>2021 Rhodes Street, Madison, Illinois</h1><div id="when"></div><div id="where"></div><div id="note"></div></div>
+<div id="help"><b>Walk:</b> W A S D or arrow keys (Shift to run) · <b>Look:</b> drag the mouse<br><b>Keys:</b> P next place · M bird's-eye · R roof off · O 1973 plan on the ground · L labels · N winter (1956 photo) · C child's eye height · T time · H hide this</div>
+<div id="bar">
+ <select id="places"></select>
+ <button id="bPlan">Bird's-eye</button><button id="bRoof">Roof off</button><button id="bOver">1973 plan on ground</button><button id="bLab">Labels</button>
+ <button id="bSnow">Winter 1956</button><button id="bKid">Child's eye</button><button id="b73">1973 yard</button>
+ <label>Time <input id="tm" type="range" min="5" max="21" step="0.25" value="10"><span id="tmv"></span></label>
+ <button id="bSrc">Sources and guesses</button><button id="bVR" hidden>Enter VR</button>
+</div>
+<div id="pad"><button id="pUp">▲</button><button id="pDn">▼</button></div>
+<div id="start"><div><h2>2021 Rhodes Street, 1955</h2>
+A brick ranch house on the northwest side of Rhodes Street in Madison, Illinois, with its yard and a stretch of the block, on a Saturday morning in June 1955.
+The house, garage, breezeway, walks, fences, trees and clothes-line posts are placed from the family's 1973 lot plan (1 foot = 2 mm), checked against the 1949 floor plans, the 1956 snow photo and the 1981 sale sheet.
+The furniture and the neighbouring houses are stand-ins, not research: see <i>Sources and guesses</i>.
+<br><button id="go">Begin walking</button><button id="go2" hidden>Enter VR</button></div></div>
+<div id="src"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+const $ = id => document.getElementById(id);
+const IS_REC = /[?&]rec/.test(location.search);
+// ---------------------------------------------------------------------------
+// Frame: drawing pixels of the 1973 lot plan (as displayed 1671 x 2212) -> metres.
+// +x = to the right on the plan = north-east along Rhodes St; +z = down the plan = toward the street (south-east).
+// 15.46 plan px per foot, from the plan's own 10-ft scale bar (the 34' x 26' main block of the 1949 plan spans 527 x 410 px).
+const K = 0.3048 / 15.46, X = p => (p - 920) * K, Z = p => (p - 1980) * K;
+const FL = 0.36, CEIL = FL + 2.44, TOP = 2.86, GFL = 0.08;
+const STREET_BEARING = 47.8;          // deg from north of +x (OpenStreetMap: Rhodes Street between Staunton St and Milan Ave)
+const LAT = 38.69;
+const LOTW = 75 * 0.3048;
+
+// ---------------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.xr.enabled = true;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xb8c6d0, 80, 1500);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 3000);
+const rig = new THREE.Group(); scene.add(rig); rig.add(camera);
+
+// seeded random
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R0 = rng(1955);
+
+// ---------------------------------------------------------------------------
+// textures (all drawn here; UVs are in metres, repeat = 1 / tile size)
+function ctex(w, h, mW, mH, draw) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); draw(g, w, h, rng(w * 7 + h));
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / mW, 1 / mH); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const noise = (g, w, h, r, base, amp, n = 3000, s = 2) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(r() * w, r() * h, s, s); } };
+function brickTex(col, mortar, jit) {
+  return ctex(256, 172, 0.8, 0.54, (g, w, h, r) => { g.fillStyle = mortar; g.fillRect(0, 0, w, h); const bh = h / 8, bw = w / 4;
+    for (let row = 0; row < 8; row++) for (let i = -1; i < 5; i++) { const x = i * bw + (row % 2) * bw / 2; const c = new THREE.Color(col).offsetHSL((r() - 0.5) * 0.02, (r() - 0.5) * 0.1, (r() - 0.5) * jit);
+      g.fillStyle = "#" + c.getHexString(); g.fillRect(x + 2, row * bh + 2, bw - 4, bh - 4); for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(0,0,0,${r() * 0.12})`; g.fillRect(x + 2 + r() * (bw - 6), row * bh + 2 + r() * (bh - 6), 3, 2); } } });
+}
+const T = {
+  brick: brickTex("#9c4430", "#cfc6b6", 0.09), brick2: brickTex("#7a4a34", "#bdb4a4", 0.07), buff: brickTex("#c9a878", "#e0d8c8", 0.06),
+  grass: ctex(256, 256, 2.2, 2.2, (g, w, h, r) => { noise(g, w, h, r, "#5f8a3a", 0.25, 9000, 2); for (let i = 0; i < 2500; i++) { g.fillStyle = r() < 0.5 ? "#6f9a44" : "#4d7630"; g.fillRect(r() * w, r() * h, 1, 3); } }),
+  snow: ctex(256, 256, 3, 3, (g, w, h, r) => noise(g, w, h, r, "#eef2f6", 0.06, 3000, 3)),
+  conc: ctex(256, 256, 1.52, 1.52, (g, w, h, r) => { noise(g, w, h, r, "#bdb8ad", 0.12, 6000, 2); g.fillStyle = "rgba(60,55,45,.5)"; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); }),
+  asph: ctex(256, 256, 3, 3, (g, w, h, r) => noise(g, w, h, r, "#55534f", 0.22, 9000, 2)),
+  gravel: ctex(256, 256, 2, 2, (g, w, h, r) => noise(g, w, h, r, "#8a8172", 0.35, 12000, 3)),
+  shingle: ctex(256, 256, 1, 1, (g, w, h, r) => { const rh = h / 7; for (let row = 0; row < 7; row++) for (let i = -1; i < 4; i++) { const x = i * w / 3 + (row % 2) * w / 6; const v = 0.85 + r() * 0.3;
+      g.fillStyle = `rgb(${68 * v | 0},${74 * v | 0},${70 * v | 0})`; g.fillRect(x, row * rh, w / 3 - 2, rh); g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x, row * rh + rh - 3, w / 3, 3); } noise(g, w, h, r, "rgba(0,0,0,0)", 0.2, 3000, 1); }),
+  siding: ctex(128, 256, 1, 1, (g, w, h, r) => { g.fillStyle = "#f4f2ec"; g.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { const y = i * h / 5; const gr = g.createLinearGradient(0, y, 0, y + h / 5); gr.addColorStop(0, "#d8d4ca"); gr.addColorStop(0.15, "#f6f4ee"); gr.addColorStop(1, "#ebe8e0"); g.fillStyle = gr; g.fillRect(0, y, w, h / 5); } }),
+  oak: ctex(256, 256, 1, 1, (g, w, h, r) => { const n = 17, sw = w / n; for (let i = 0; i < n; i++) { let y = -r() * h; while (y < h) { const L = 60 + r() * 160; const c = new THREE.Color("#b07a45").offsetHSL((r() - .5) * .02, 0, (r() - .5) * .1); g.fillStyle = "#" + c.getHexString(); g.fillRect(i * sw, y, sw - 1, L - 1); y += L; } } g.fillStyle = "rgba(60,30,10,.5)"; for (let i = 0; i < n; i++) g.fillRect(i * sw + sw - 1, 0, 1, h); }),
+  lino: ctex(256, 256, 0.46, 0.46, (g, w, h, r) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { noise(g, w, h, r, "rgba(0,0,0,0)", 0, 0); g.fillStyle = (i + j) % 2 ? "#e8dfc4" : "#3f6f5b"; g.fillRect(i * w / 2, j * h / 2, w / 2, h / 2); } for (let k = 0; k < 2000; k++) { g.fillStyle = `rgba(255,255,255,${r() * .12})`; g.fillRect(r() * w, r() * h, 2, 2); } }),
+  btile: ctex(256, 256, 0.5, 0.5, (g, w, h, r) => { g.fillStyle = "#f3f1ea"; g.fillRect(0, 0, w, h); g.strokeStyle = "#bdbab0"; g.lineWidth = 1.5; for (let i = 0; i <= 10; i++) { g.beginPath(); g.moveTo(i * w / 10, 0); g.lineTo(i * w / 10, h); g.stroke(); g.beginPath(); g.moveTo(0, i * h / 10); g.lineTo(w, i * h / 10); g.stroke(); } }),
+  atile: ctex(256, 256, 0.92, 0.92, (g, w, h, r) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = new THREE.Color((i + j) % 2 ? "#8a7d6a" : "#6c5e4c").offsetHSL(0, 0, (r() - .5) * .05); g.fillStyle = "#" + c.getHexString(); g.fillRect(i * w / 4, j * h / 4, w / 4 - 1, h / 4 - 1); } for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(255,255,255,${r() * .1})`; g.fillRect(r() * w, r() * h, 2, 1); } }),
+  pine: ctex(256, 512, 1.2, 2.4, (g, w, h, r) => { const n = 8, bw = w / n; for (let i = 0; i < n; i++) { const c = new THREE.Color("#c58e4f").offsetHSL((r() - .5) * .02, 0, (r() - .5) * .08); g.fillStyle = "#" + c.getHexString(); g.fillRect(i * bw, 0, bw, h);
+      for (let k = 0; k < 30; k++) { g.strokeStyle = `rgba(110,60,20,${0.1 + r() * 0.15})`; g.beginPath(); const x = i * bw + r() * bw; g.moveTo(x, 0); g.bezierCurveTo(x + (r() - .5) * 8, h / 3, x + (r() - .5) * 8, 2 * h / 3, x, h); g.stroke(); }
+      if (r() < 0.6) { const kx = i * bw + bw * (0.3 + r() * 0.4), ky = r() * h; g.fillStyle = "rgba(120,65,25,.55)"; g.beginPath(); g.ellipse(kx, ky, 2.5, 3.5, 0, 0, 7); g.fill(); g.strokeStyle = "rgba(120,65,25,.25)"; g.beginPath(); g.ellipse(kx, ky, 5, 8, 0, 0, 7); g.stroke(); }
+      g.fillStyle = "rgba(60,30,10,.7)"; g.fillRect(i * bw, 0, 2, h); } }),
+  plaster: ctex(128, 128, 2, 2, (g, w, h, r) => noise(g, w, h, r, "#ffffff", 0.05, 800, 2)),
+  chain: ctex(64, 64, 0.06, 0.06, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = "rgba(150,155,155,1)"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.closePath(); g.stroke(); }),
+  net: ctex(64, 64, 0.05, 0.05, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = "rgba(40,40,40,1)"; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }),
+  lattice: ctex(64, 64, 0.2, 0.2, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = "#f4f1ea"; g.lineWidth = 9; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); }),
+};
+const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0 }, o));
+const M = {
+  brick: std({ map: T.brick, roughness: 0.92 }), brick2: std({ map: T.brick2, roughness: 0.92 }), buff: std({ map: T.buff, roughness: 0.92 }),
+  plaster: std({ map: T.plaster, color: 0xf1ebdd }), kitwall: std({ map: T.plaster, color: 0xf3e6a8 }), bathwall: std({ map: T.plaster, color: 0xcfe3df }),
+  pine: std({ map: T.pine, roughness: 0.6 }), oak: std({ map: T.oak, roughness: 0.45 }), lino: std({ map: T.lino, roughness: 0.4 }), btile: std({ map: T.btile, roughness: 0.3 }), atile: std({ map: T.atile, roughness: 0.5 }),
+  conc: std({ map: T.conc, roughness: 0.95 }), asph: std({ map: T.asph, roughness: 0.95 }), gravel: std({ map: T.gravel }),
+  roof: std({ map: T.shingle, roughness: 0.95, side: THREE.DoubleSide }), siding: std({ map: T.siding, roughness: 0.7 }),
+  sidY: std({ map: T.siding, color: 0xf1e3a6 }), sidG: std({ map: T.siding, color: 0xc9dcc0 }), sidB: std({ map: T.siding, color: 0xc2ccd6 }), sidGr: std({ map: T.siding, color: 0xb9b5ad }),
+  trim: std({ color: 0xf6f4ee, roughness: 0.6 }), ceil: std({ color: 0xf7f4ec, side: THREE.DoubleSide }),
+  glass: std({ color: 0x9fb8c8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
+  dglass: std({ color: 0x2b3440, roughness: 0.15, metalness: 0.3 }),
+  door: std({ color: 0xf2efe6, roughness: 0.5 }), wood: std({ color: 0x8a5a33, roughness: 0.55 }), dwood: std({ color: 0x4d3020, roughness: 0.5 }), lwood: std({ color: 0xb98a58, roughness: 0.6 }),
+  sofa: std({ color: 0x5d7a63 }), chair: std({ color: 0xc89a3c }), rug: std({ color: 0x7a2e2e }), rug2: std({ color: 0x4c6075 }), spread: std({ color: 0xece5d2 }), spread2: std({ color: 0x8fb0c9 }), spread3: std({ color: 0xd99a94 }),
+  enamel: std({ color: 0xf4f4f0, roughness: 0.25 }), chrome: std({ color: 0xe4e6ea, roughness: 0.25, metalness: 0.35 }), black: std({ color: 0x1b1b1b, roughness: 0.6 }),
+  galv: std({ color: 0xb4b8b6, roughness: 0.45, metalness: 0.25 }), furnace: std({ color: 0x7d8a7a, roughness: 0.6 }), counter: std({ color: 0xe2c94e, roughness: 0.35 }), cab: std({ color: 0xf3f0e4, roughness: 0.5 }),
+  bark: std({ color: 0x5a4a3c, roughness: 1 }), leaf: std({ color: 0x4f7a34, roughness: 0.9 }), leaf2: std({ color: 0x3f6a2c, roughness: 0.9 }), conifer: std({ color: 0x2f4d2c, roughness: 0.9 }), shrub: std({ color: 0x3c5f2e, roughness: 0.95 }),
+  hyd: std({ color: 0xb8231c, roughness: 0.5 }), mill: std({ color: 0x6d6a66, roughness: 0.9 }), curtain: std({ color: 0xf2ead2, roughness: 0.9, side: THREE.DoubleSide }), drape: std({ color: 0xb46a5c, roughness: 0.9 }),
+  tv: std({ color: 0x5a3a22, roughness: 0.4 }), screen: std({ color: 0x3a4a48, roughness: 0.15, metalness: 0.2 }), tire: std({ color: 0x151515, roughness: 0.9 }),
+  car1: std({ color: 0x5fb3a8, roughness: 0.3, metalness: 0.3 }), car1t: std({ color: 0xf1eee2, roughness: 0.3, metalness: 0.3 }), car2: std({ color: 0x2f4f3a, roughness: 0.3, metalness: 0.3 }), car3: std({ color: 0xe6dcb8, roughness: 0.3, metalness: 0.3 }), car4: std({ color: 0x6b2430, roughness: 0.3, metalness: 0.3 }),
+  sheet: std({ color: 0xfaf8f2, side: THREE.DoubleSide }), chainM: std({ map: T.chain, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.5 }),
+  netM: std({ map: T.net, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }), lattice: std({ map: T.lattice, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }),
+  post: std({ color: 0x9a9e9c, roughness: 0.5, metalness: 0.25 }), pole: std({ color: 0x5b4b3b, roughness: 1 }), awning: std({ color: 0x3f6f5b, roughness: 0.6, side: THREE.DoubleSide }),
+  porchred: std({ color: 0x8b4a3a, roughness: 0.8 }), paper: std({ color: 0x404040 }), lamp: std({ color: 0xf6e9c4, emissive: 0x000000, roughness: 0.7, side: THREE.DoubleSide }),
+};
+M.brick2.color.set(0xd8c0b0); M.leaf2.color.set(0x456f2f);
+const NOSHADOW = new Set(["glass", "chainM", "netM", "curtain", "lamp"]);
+
+// ---------------------------------------------------------------------------
+// geometry buckets, merged per material + group at the end
+const BK = new Map();
+function add(geo, key, grp = "main") { const id = key + "|" + grp; if (!BK.has(id)) BK.set(id, []); BK.get(id).push(geo.index ? geo.toNonIndexed() : geo); }
+function box(x0, x1, y0, y1, z0, z1, key, grp) {
+  if (x1 < x0) [x0, x1] = [x1, x0]; if (z1 < z0) [z0, z1] = [z1, z0]; if (y1 < y0) [y0, y1] = [y1, y0];
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0; if (w < 1e-4 || h < 1e-4 || d < 1e-4) return;
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, p = g.attributes.position, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+  for (let i = 0; i < 24; i++) { const f = i >> 2, x = p.getX(i) + cx, y = p.getY(i) + cy, z = p.getZ(i) + cz; let u, v;
+    if (f < 2) { u = f === 0 ? -z : z; v = y; } else if (f < 4) { u = x; v = f === 2 ? -z : z; } else { u = f === 4 ? x : -x; v = y; } uv.setXY(i, u, v); }
+  g.translate(cx, cy, cz); add(g, key, grp);
+}
+function cyl(x, y0, z, r0, r1, h, key, grp, seg = 10) { const g = new THREE.CylinderGeometry(r1, r0, h, seg); g.translate(x, y0 + h / 2, z); add(g, key, grp); }
+function cylAB(a, b, r, key, grp, seg = 6) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(); const g = new THREE.CylinderGeometry(r * 0.7, r, L, seg); g.translate(0, L / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(A.x, A.y, A.z); add(g, key, grp); }
+function blob(x, y, z, sx, sy, sz, key, grp, det = 1) { const g = new THREE.IcosahedronGeometry(1, det); g.scale(sx, sy, sz); g.translate(x, y, z); add(g, key, grp); }
+// planar polygon pieces: tris = [[x,y,z]...] (3 per triangle); normals point away from `ctr`
+function tris(list, key, grp, ctr) {
+  const pos = [], nor = [], uv = []; const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < list.length; i += 3) {
+    let a = new THREE.Vector3(...list[i]), b = new THREE.Vector3(...list[i + 1]), c = new THREE.Vector3(...list[i + 2]);
+    let n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    if (ctr) { const m = a.clone().add(b).add(c).multiplyScalar(1 / 3).sub(ctr); if (n.dot(m) < 0) { [b, c] = [c, b]; n.negate(); } }
+    let ud = up.clone().cross(n); if (ud.lengthSq() < 1e-6) ud.set(1, 0, 0); ud.normalize(); const vd = n.clone().cross(ud).normalize();
+    for (const q of [a, b, c]) { pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z); uv.push(q.dot(ud), q.dot(vd)); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); add(g, key, grp);
+}
+// flat polygon in plan at height y (pts = [[x,z]...], convex or simple)
+function flat(pts, y, key, grp) { const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); add(g, key, grp); }
+
+// ---------------------------------------------------------------------------
+// collision and floors
+const SEGS = [], CIRC = [], FLOORS = [];
+let SEG_GRP = null; const seg = (ax, az, bx, bz, y0 = 0, y1 = 3) => SEGS.push({ ax, az, bx, bz, y0, y1, g: SEG_GRP });
+const rectSegs = (x0, x1, z0, z1, y0 = 0, y1 = 3) => { seg(x0, z0, x1, z0, y0, y1); seg(x1, z0, x1, z1, y0, y1); seg(x1, z1, x0, z1, y0, y1); seg(x0, z1, x0, z0, y0, y1); };
+const floorRect = (x0, x1, z0, z1, y) => FLOORS.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y });
+
+// a wall along `axis` ('x': runs along x at z=c; 'z': runs along z at x=c), with openings {a,b,s,h,door}
+function wall(axis, c, a, b, th, y0, y1, key, ops = [], collide = true) {
+  const B = (a0, a1, yy0, yy1) => axis === "x" ? box(a0, a1, yy0, yy1, c - th / 2, c + th / 2, key) : box(c - th / 2, c + th / 2, yy0, yy1, a0, a1, key);
+  const os = ops.filter(o => o.b > a && o.a < b).sort((p, q) => p.a - q.a); let cur = a;
+  for (const o of os) { B(cur, o.a, y0, y1); if (o.s > y0) B(o.a, o.b, y0, Math.min(o.s, y1)); if (o.h < y1) B(o.a, o.b, Math.max(o.h, y0), y1); cur = o.b; }
+  B(cur, b, y0, y1);
+  if (collide) { let s0 = a; const S = (p, q) => { if (q - p > 0.01) axis === "x" ? seg(p, c, q, c, y0, y1) : seg(c, p, c, q, y0, y1); };
+    for (const o of os) if (o.door) { S(s0, o.a); s0 = o.b; } S(s0, b); }
+}
+// exterior wall: outer face at c, interior toward inS (+1/-1). brick skin + plastered inner skin.
+function extWall(axis, c, a, b, inS, ops = [], inner = "plaster", fl = FL, top = TOP) {
+  wall(axis, c + inS * 0.05, a, b, 0.1, 0, top, "brick", ops, false);
+  wall(axis, c + inS * 0.175, a, b, 0.15, Math.max(0, fl - 0.02), Math.min(top, CEIL + 0.04), inner, ops, false);
+  if (top > CEIL + 0.04) wall(axis, c + inS * 0.175, a, b, 0.15, CEIL + 0.04, top, "brick", ops.filter(o => o.h > CEIL), false);
+  wall(axis, c + inS * 0.125, a, b, 0.25, 0, top, "none", ops, true);
+  for (const o of ops) { if (o.win) win(axis, c + inS * 0.125, o.a, o.b, o.s, o.h, -inS, o.win, 0.25, o.curt); else if (o.door) doorFrame(axis, c + inS * 0.125, o.a, o.b, o.s, o.h, 0.27); }
+}
+function win(axis, c, a, b, s, h, out, style = "dh", th = 0.25, curt) {
+  const B = (a0, a1, y0, y1, d0, d1, key) => axis === "x" ? box(a0, a1, y0, y1, c + d0, c + d1, key) : box(c + d0, c + d1, y0, y1, a0, a1, key);
+  const f = 0.055, t2 = th / 2 + 0.01;
+  B(a, a + f, s, h, -t2, t2, "trim"); B(b - f, b, s, h, -t2, t2, "trim"); B(a, b, h - f, h, -t2, t2, "trim"); B(a, b, s, s + 0.035, -t2, t2, "trim");
+  const o0 = out > 0 ? t2 : -t2 - 0.07, o1 = out > 0 ? t2 + 0.07 : -t2; B(a - 0.05, b + 0.05, s - 0.06, s, o0, o1, "trim");   // outside sill
+  B(a + f, b - f, s + 0.035, h - f, -0.006, 0.006, "glass");
+  const m = (p0, p1, y0, y1) => B(p0, p1, y0, y1, -0.03, 0.03, "trim");
+  if (style === "dh") m(a + f, b - f, (s + h) / 2 - 0.025, (s + h) / 2 + 0.025);
+  if (style === "pic") { const w = (b - a) * 0.2; m(a + w, a + w + 0.05, s, h); m(b - w - 0.05, b - w, s, h); }
+  if (style === "breeze") { const w = (b - a) * 0.3; m(a + w, a + w + 0.05, s, h); for (let y = s + 0.12; y < h - 0.08; y += 0.1) B(a + f, a + w, y, y + 0.012, -0.04, 0.04, "galv"); m(b - w * 0.6, b - w * 0.6 + 0.05, s, h); }
+  if (style === "small") m(a + f, b - f, (s + h) / 2 - 0.02, (s + h) / 2 + 0.02);
+  if (curt) { const ins = out > 0 ? -1 : 1, d0 = ins * (th / 2 + 0.03), d1 = ins * (th / 2 + 0.09); const cw = Math.min(0.45, (b - a) * 0.22);
+    B(a - 0.08, a - 0.08 + cw, s - 0.25, h + 0.12, Math.min(d0, d1), Math.max(d0, d1), curt); B(b + 0.08 - cw, b + 0.08, s - 0.25, h + 0.12, Math.min(d0, d1), Math.max(d0, d1), curt);
+    B(a - 0.1, b + 0.1, h + 0.1, h + 0.14, Math.min(d0, d1), Math.max(d0, d1), "chrome"); }
+}
+function doorFrame(axis, c, a, b, s, h, th) { const B = (a0, a1, y0, y1) => axis === "x" ? box(a0, a1, y0, y1, c - th / 2, c + th / 2, "trim") : box(c - th / 2, c + th / 2, y0, y1, a0, a1, "trim");
+  B(a, a + 0.04, s, h, 0); B(b - 0.04, b, s, h); B(a, b, h - 0.04, h); }
+// door leaf standing open at 90 deg: hinge at (hx,hz), swinging toward (dx,dz) unit direction
+function leaf(hx, hz, dx, dz, w, y0, h, key = "door") { const t = 0.045; if (dx) box(hx, hx + dx * w, y0, y0 + h, hz - t / 2, hz + t / 2, key); else box(hx - t / 2, hx + t / 2, y0, y0 + h, hz, hz + dz * w, key); }
+
+// roofs ---------------------------------------------------------------------
+function soffit(x0, x1, z0, z1, ov, y, grp = "roof") { box(x0 - ov, x1 + ov, y - 0.03, y, z0 - ov, z0, "trim", grp); box(x0 - ov, x1 + ov, y - 0.03, y, z1, z1 + ov, "trim", grp); box(x0 - ov, x0, y - 0.03, y, z0, z1, "trim", grp); box(x1, x1 + ov, y - 0.03, y, z0, z1, "trim", grp); }
+function hipRoof(x0, x1, z0, z1, eave, pitch, ov, grp = "roof", key = "roof", fasc = true) {
+  const a0 = x0 - ov, a1 = x1 + ov, b0 = z0 - ov, b1 = z1 + ov, e = eave - ov * pitch, ctr = new THREE.Vector3((x0 + x1) / 2, eave - 1, (z0 + z1) / 2);
+  const alongX = (a1 - a0) >= (b1 - b0), L = []; const P = (u, y, v) => alongX ? [u, y, v] : [v, y, u];
+  const [u0, u1, v0, v1] = alongX ? [a0, a1, b0, b1] : [b0, b1, a0, a1], hd = (v1 - v0) / 2, r = e + hd * pitch, vc = (v0 + v1) / 2, r0 = Math.min(u0 + hd, (u0 + u1) / 2), r1 = Math.max(u1 - hd, (u0 + u1) / 2);
+  L.push(P(u0, e, v0), P(u1, e, v0), P(r1, r, vc), P(u0, e, v0), P(r1, r, vc), P(r0, r, vc));
+  L.push(P(u0, e, v1), P(r0, r, vc), P(r1, r, vc), P(u0, e, v1), P(r1, r, vc), P(u1, e, v1));
+  L.push(P(u0, e, v0), P(r0, r, vc), P(u0, e, v1)); L.push(P(u1, e, v0), P(u1, e, v1), P(r1, r, vc));
+  tris(L, key, grp, ctr); if (fasc) { soffit(x0, x1, z0, z1, ov, eave, grp); box(a0, a1, e - 0.17, e, b0 - 0.025, b0, "trim", grp); box(a0, a1, e - 0.17, e, b1, b1 + 0.025, "trim", grp); box(a0 - 0.025, a0, e - 0.17, e, b0, b1, "trim", grp); box(a1, a1 + 0.025, e - 0.17, e, b0, b1, "trim", grp); }
+  return r;
+}
+// gable roof, ridge along `ax` ('x' or 'z'); gable triangles at the wall planes in `gkey`
+function gableRoof(x0, x1, z0, z1, eave, pitch, ov, ovr, ax, grp = "roof", key = "roof", gkey = "siding", gableGrp = "main") {
+  const alongX = ax === "x", P = (u, y, v) => alongX ? [u, y, v] : [v, y, u];
+  const [w0, w1, d0, d1] = alongX ? [x0, x1, z0, z1] : [z0, z1, x0, x1];   // w along ridge, d across
+  const u0 = w0 - ovr, u1 = w1 + ovr, v0 = d0 - ov, v1 = d1 + ov, e = eave - ov * pitch, vc = (d0 + d1) / 2, r = eave + (vc - d0) * pitch, ctr = new THREE.Vector3((x0 + x1) / 2, eave - 1, (z0 + z1) / 2);
+  tris([P(u0, e, v0), P(u1, e, v0), P(u1, r, vc), P(u0, e, v0), P(u1, r, vc), P(u0, r, vc), P(u0, e, v1), P(u0, r, vc), P(u1, r, vc), P(u0, e, v1), P(u1, r, vc), P(u1, e, v1)], key, grp, ctr);
+  const gc = new THREE.Vector3((x0 + x1) / 2, eave, (z0 + z1) / 2); tris([P(w0, eave, d0), P(w0, eave, d1), P(w0, r - 0.05, vc), P(w1, eave, d0), P(w1, eave, d1), P(w1, r - 0.05, vc)], gkey, gableGrp, gc);
+  if (alongX) { box(u0, u1, e - 0.17, e, v0 - 0.025, v0, "trim", grp); box(u0, u1, e - 0.17, e, v1, v1 + 0.025, "trim", grp); box(x0, x1, eave - 0.03, eave, v0, d0, "trim", grp); box(x0, x1, eave - 0.03, eave, d1, v1, "trim", grp); }
+  else { box(v0 - 0.025, v0, e - 0.17, e, u0, u1, "trim", grp); box(v1, v1 + 0.025, e - 0.17, e, u0, u1, "trim", grp); box(v0, d0, eave - 0.03, eave, z0, z1, "trim", grp); box(d1, v1, eave - 0.03, eave, z0, z1, "trim", grp); }
+  return r;
+}
+
+// ===========================================================================
+// THE HOUSE (all from the 1973 lot plan unless noted)
+const H = { x0: X(738), x1: X(1265), z0: Z(970), z1: Z(1380) };        // main block (the 1949 house, 34' x 26')
+const W = { x0: X(555), x1: X(738), z0: Z(900), z1: Z(1330) };         // wing: back bedroom + breezeway
+const G = { x0: X(365), x1: X(555), z0: Z(1020), z1: Z(1385) };        // garage
+const wn = (a, b, s, h, style = "dh", curt) => ({ a, b, s: FL + s, h: FL + h, win: style, curt });
+const dr = (a, b, fl = FL, h = 2.03) => ({ a, b, s: fl, h: fl + h, door: true });
+
+// floors and foundation
+box(H.x0, H.x1, 0, FL - 0.01, H.z0, H.z1, "conc"); box(W.x0, W.x1, 0, FL - 0.01, W.z0, W.z1, "conc");
+box(H.x0, H.x1, FL - 0.01, FL, H.z0, H.z1, "oak"); box(W.x0, W.x1, FL - 0.01, FL, W.z0, Z(1115), "oak");
+box(X(738) + 0.1, X(920), FL, FL + 0.004, H.z0, Z(1155), "lino"); box(X(920), X(1048), FL, FL + 0.004, H.z0, Z(1155), "lino");
+box(X(1048), X(1130), FL, FL + 0.004, H.z0, Z(1100), "btile"); box(W.x0, W.x1, FL - 0.01, FL + 0.004, Z(1115), W.z1, "atile");
+box(G.x0, G.x1, 0, GFL, G.z0, G.z1, "conc");
+floorRect(H.x0, H.x1, H.z0, H.z1, FL); floorRect(W.x0, W.x1, W.z0, W.z1, FL); floorRect(G.x0, G.x1, G.z0, G.z1, GFL);
+
+// --- main block exterior walls
+extWall("x", H.z0, H.x0, H.x1, +1, [wn(-2.36, -1.0, 1.05, 2.05, "dh", "curtain"), dr(X(945), X(990), FL, 2.0), wn(X(1068), X(1112), 1.45, 2.05, "small"), wn(X(1172), X(1232), 0.85, 2.05, "dh", "curtain")]);
+extWall("x", H.z1, H.x0, H.x1, -1, [wn(-2.6, 0.45, 0.5, 2.05, "pic", "drape"), dr(X(1000), X(1055), FL, 2.03), wn(5.78, 6.62, 0.85, 2.05, "dh", "curtain")]);
+extWall("z", H.x1, H.z0, H.z1, -1, [wn(-18.65, -17.65, 0.85, 2.05, "dh", "curtain"), wn(-14.15, -13.15, 0.85, 2.05, "dh", "curtain")]);
+extWall("z", H.x0, W.z1, H.z1, +1);                                   // the bit of the old west wall left outside, in front of the breezeway
+// --- wing
+extWall("x", W.z0, W.x0, W.x1, +1, [wn(-5.85, -4.85, 0.85, 2.05, "dh", "curtain")], "plaster");
+extWall("z", W.x1, W.z0, H.z0, -1);
+extWall("z", W.x0, W.z0, G.z0, +1);
+extWall("x", W.z1, W.x0, W.x1, -1, [wn(X(605), X(700), 0.55, 2.05, "breeze")], "pine");
+// --- garage (inner skin left as bare brick)
+extWall("x", G.z1, G.x0, G.x1, -1, [{ a: X(400), b: X(520), s: GFL, h: 2.16, door: true }], "brick", GFL);
+extWall("z", G.x0, G.z0, G.z1, +1, [{ a: -16.3, b: -15.3, s: 1.15, h: 1.95, win: "small" }], "brick", GFL);
+extWall("x", G.z0, G.x0, G.x1, +1, [{ a: X(505), b: X(545), s: GFL, h: GFL + 2.0, door: true }], "brick", GFL);
+// garage door (overhead, with lights, per the 1956 photo) - closed
+{ const gz = G.z1 - 0.14; box(X(400), X(520), GFL, 2.16, gz - 0.03, gz + 0.03, "door"); rectSegs(X(400), X(520), gz - 0.04, gz + 0.04);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) { const w = (X(520) - X(400)) / 5; box(X(400) + c * w + 0.08, X(400) + (c + 1) * w - 0.08, 1.05 + r * 0.27, 1.25 + r * 0.27, gz + 0.03, gz + 0.04, "dglass"); }
+  for (let r = 0; r < 4; r++) box(X(400), X(520), GFL + 0.02 + r * 0.52, GFL + 0.05 + r * 0.52, gz + 0.03, gz + 0.045, "trim"); }
+
+// --- interior partitions (0.12 m, plaster)
+const P = (axis, c, a, b, ops, key = "plaster") => wall(axis, c, a, b, 0.12, FL, CEIL, key, ops);
+P("x", Z(1155), H.x0 + 0.25, X(1048), [dr(X(790), X(840))]);                  // kitchen + utility | living room
+P("z", X(920), Z(1020), Z(1155), []);                                          // kitchen | utility (doorway at the back)
+P("z", X(1048), H.z0 + 0.25, Z(1155), []);                                     // utility | bath + linen
+P("x", Z(1100), X(1048), X(1130), [dr(3.2, 3.9)]);                             // bath | linen + hall
+P("z", X(1075), Z(1100), Z(1155), []);                                         // linen | hall
+P("z", X(1130), H.z0 + 0.25, Z(1215), [dr(-16.95, -16.22), dr(-15.85, -15.1)]); // bath, kids' room | hall ; coats closet door
+P("x", Z(1160), X(1130), H.x1 - 0.25, [dr(4.8, 5.62)]);                        // kids' room | closets
+P("x", Z(1215), X(1070), H.x1 - 0.25, [dr(3.2, 3.98), dr(5.86, 6.45)]);       // hall + closets | master bedroom
+P("z", X(1160), Z(1160), Z(1215), []); P("z", X(1215), Z(1160), Z(1215), []);   // closet partitions
+P("z", X(1070), Z(1215), H.z1 - 0.25, []);                                     // living room | master bedroom
+// old west wall of the 1949 house, now between it and the wing (thick, panelled on the breezeway side)
+wall("z", H.x0 + 0.125, H.z0, W.z1, 0.25, FL, CEIL, "plaster", [dr(Z(1250), Z(1290))]); doorFrame("z", H.x0 + 0.125, Z(1250), Z(1290), FL, FL + 2.03, 0.27);
+wall("z", H.x0 - 0.01, Z(1115), W.z1, 0.02, FL, CEIL, "pine", [dr(Z(1250), Z(1290))], false);
+wall("z", W.x0 + 0.125, G.z0, W.z1, 0.25, 0, TOP, "brick", [{ a: Z(1240), b: Z(1275), s: GFL, h: FL + 2.03, door: true }]);   // garage | wing
+wall("z", W.x0 + 0.26, Z(1115), W.z1, 0.02, FL, CEIL, "pine", [{ a: Z(1240), b: Z(1275), s: FL, h: FL + 2.03 }], false); doorFrame("z", W.x0 + 0.125, Z(1240), Z(1275), FL, FL + 2.03, 0.27);
+wall("z", W.x0 + 0.26, W.z0 + 0.25, Z(1115), 0.02, FL, CEIL, "plaster", [], false);
+P("x", Z(1115), W.x0 + 0.25, W.x1, [dr(X(640), X(680))]);                     // back bedroom | breezeway
+wall("x", Z(1115) + 0.07, W.x0 + 0.25, W.x1, 0.02, FL, CEIL, "pine", [{ a: X(640), b: X(680), s: FL, h: FL + 2.03 }], false);
+P("x", Z(1050), W.x0 + 0.25, X(625), [dr(X(575), X(615))]); P("z", X(625), Z(1050), Z(1115), []);   // back bedroom closet
+P("z", X(610), Z(1120), Z(1240), [], "pine"); P("x", Z(1240), W.x0 + 0.25, X(610), [], "pine");       // "kids closet" in the breezeway
+for (const zz of [-16.3, -15.5]) box(X(610) + 0.06, X(610) + 0.075, FL + 0.9, FL + 0.95, zz, zz + 0.08, "chrome");
+// ceilings
+box(H.x0, H.x1, CEIL, CEIL + 0.04, H.z0, H.z1, "ceil", "roof"); box(W.x0, W.x1, CEIL, CEIL + 0.04, W.z0, W.z1, "ceil", "roof"); box(G.x0, G.x1, 2.55, 2.59, G.z0, G.z1, "ceil", "roof");
+// doors standing open
+leaf(X(1055) - 0.04, H.z1 - 0.25, 0, -1, 0.86, FL, 2.0);              // front door, inward
+leaf(X(990) - 0.04, H.z0 + 0.25, 0, 1, 0.82, FL, 1.98);               // back door, inward
+leaf(X(840), Z(1155) - 0.06, 0, -1, 0.75, FL, 2.0); leaf(3.9, Z(1100) + 0.06, 0, -1, 0.66, FL, 2.0); leaf(X(1130) + 0.06, -16.22, 1, 0, 0.7, FL, 2.0);
+leaf(3.98, Z(1215) + 0.06, 0, 1, 0.74, FL, 2.0); leaf(X(680), Z(1115) - 0.06, 0, -1, 0.75, FL, 2.0); leaf(H.x0 + 0.25, Z(1290), 1, 0, 0.75, FL, 2.0);
+leaf(W.x0 + 0.25, Z(1275), 1, 0, 0.62, FL, 2.0); leaf(X(545), G.z0 + 0.12, 0, -1, 0.7, GFL, 1.95);
+
+// roofs: hip on the main block and the wing (1981 photo), front gable on the garage (1956 photo)
+const PITCH = 5 / 12;
+const mainRidge = hipRoof(H.x0, H.x1, H.z0, H.z1, TOP, PITCH, 0.4);
+hipRoof(W.x0, W.x1, W.z0, W.z1, TOP, PITCH, 0.35);
+gableRoof(G.x0, G.x1, G.z0, G.z1, 2.75, 0.55, 0.3, 0.25, "z", "roof", "roof", "siding", "main");
+// round louvre in the garage gable (1956 photo)
+{ const g = new THREE.CircleGeometry(0.22, 20); g.translate((G.x0 + G.x1) / 2, 3.2, G.z1 + 0.01); add(g, "trim"); const g2 = new THREE.RingGeometry(0.14, 0.18, 20); g2.translate((G.x0 + G.x1) / 2, 3.2, G.z1 + 0.02); add(g2, "black"); }
+// chimney over the furnace in the utility room (1956 photo shows one behind the ridge)
+box(0.3, 0.85, CEIL, mainRidge + 0.75, -16.95, -16.4, "brick"); box(0.25, 0.9, mainRidge + 0.75, mainRidge + 0.82, -17.0, -16.35, "conc");
+// porthole window right of the front door, in a ring of bricks (1981 photo)
+{ const cx = 3.6, cy = FL + 1.55, z = H.z1; const r = new THREE.RingGeometry(0.27, 0.42, 28); r.translate(cx, cy, z + 0.012); add(r, "brick");
+  const gl = new THREE.CircleGeometry(0.27, 24); gl.translate(cx, cy, z + 0.004); add(gl, "dglass"); box(cx - 0.27, cx + 0.27, cy - 0.015, cy + 0.015, z, z + 0.02, "trim"); box(cx - 0.015, cx + 0.015, cy - 0.27, cy + 0.27, z, z + 0.02, "trim");
+  const gi = new THREE.CircleGeometry(0.27, 24); gi.rotateY(Math.PI); gi.translate(cx, cy, z - 0.26); add(gi, "glass"); }
+// house number on the wall (1981 photo) is drawn as a label sprite later
+// door hood over the front door (1956 photo shows a small canopy)
+{ const x0 = X(1000) - 0.3, x1 = X(1055) + 0.3, y = FL + 2.25; tris([[x0, y, H.z1], [x1, y, H.z1], [x1, y - 0.28, H.z1 + 0.85], [x0, y, H.z1], [x1, y - 0.28, H.z1 + 0.85], [x0, y - 0.28, H.z1 + 0.85]], "awning", "main", new THREE.Vector3((x0 + x1) / 2, 0, H.z1));
+  for (let i = 0; i <= 8; i++) box(x0 + i * (x1 - x0) / 8 - 0.02, x0 + i * (x1 - x0) / 8 + 0.02, y - 0.4, y - 0.28, H.z1 + 0.84, H.z1 + 0.86, "trim"); }
+// gutters and downspouts (1981 photo)
+for (const [x, z] of [[H.x0 + 0.2, H.z1 + 0.32], [H.x1 + 0.3, H.z1 + 0.32], [H.x1 + 0.3, H.z0 - 0.32], [W.x0 + 0.1, W.z1 + 0.27]]) box(x - 0.04, x + 0.04, 0.05, TOP - 0.2, z - 0.04, z + 0.04, "trim");
+
+// porch: one step only (1973 plan), concrete
+box(X(965), X(1085), 0, 0.18, Z(1385), Z(1460), "conc"); floorRect(X(965), X(1085), Z(1385), Z(1460), 0.18);
+
+// --- furniture (stand-ins in the style of 1955; not from family sources) ---
+const F = (x0, x1, y0, y1, z0, z1, key) => box(x0, x1, FL + y0, FL + y1, z0, z1, key);
+// kitchen: counter + sink under the back window, electric range (1981 listing), refrigerator on the west wall (blueprint "R"), table (1949 plans)
+F(-2.55, -0.4, 0, 0.88, -19.48, -18.86, "cab"); F(-2.57, -0.38, 0.88, 0.92, -19.5, -18.83, "counter"); F(-2.0, -1.36, 0.8, 0.921, -19.4, -18.95, "chrome");
+F(-3.3, -2.42, 1.55, 2.3, -19.48, -19.15, "cab"); F(-0.94, -0.4, 1.45, 2.3, -19.48, -19.15, "cab");
+F(-3.29, -2.57, 0, 0.92, -19.48, -18.85, "enamel"); F(-3.29, -2.57, 0.92, 1.25, -19.48, -19.42, "enamel"); for (const [a, b] of [[-3.1, -19.25], [-2.75, -19.25], [-3.1, -19.0], [-2.75, -19.0]]) cyl(a, FL + 0.92, b, 0.09, 0.09, 0.012, "black");
+F(-3.29, -2.6, 0, 1.62, -17.3, -16.6, "enamel"); F(-2.6, -2.57, 1.0, 1.4, -16.85, -16.8, "chrome");
+F(-1.7, -0.62, 0.72, 0.76, -18.05, -17.29, "counter"); for (const [a, b] of [[-1.65, -18.0], [-0.67, -18.0], [-1.65, -17.34], [-0.67, -17.34]]) cyl(a, FL, b, 0.015, 0.015, 0.72, "chrome", "main", 6);
+for (const [a, b] of [[-1.16, -18.35], [-1.16, -16.98], [-1.95, -17.67], [-0.38, -17.67]]) { F(a - 0.2, a + 0.2, 0.44, 0.48, b - 0.2, b + 0.2, "drape"); cyl(a, FL, b, 0.012, 0.012, 0.44, "chrome", "main", 6); }
+// utility: gas forced-air furnace (1981 listing; "utility room furnace" on the 1973 plan), water heater, wringer washer
+F(0.12, 0.85, 0, 1.45, -16.95, -16.35, "furnace"); F(0.3, 0.7, 1.45, 2.44, -16.85, -16.45, "galv"); cyl(2.05, FL, -16.45, 0.27, 0.27, 1.5, "enamel", "main", 14);
+cyl(1.95, FL + 0.3, -18.2, 0.33, 0.33, 0.55, "enamel", "main", 16); for (const a of [0, 1.6, 3.2, 4.7]) cyl(1.95 + 0.26 * Math.cos(a), FL, -18.2 + 0.26 * Math.sin(a), 0.02, 0.02, 0.3, "galv", "main", 5);
+F(1.62, 2.28, 0.95, 1.05, -18.24, -18.16, "galv"); cyl(1.95, FL + 0.95, -18.2, 0.06, 0.06, 0.25, "galv", "main", 8);
+F(1.65, 2.4, 0.55, 0.9, -19.5, -19.0, "galv");
+// bathroom: tub along the back wall (1949 plan), toilet, basin, mirror
+F(X(1048) + 0.07, X(1130) - 0.07, 0, 0.42, -19.48, -18.74, "enamel"); F(X(1048) + 0.15, X(1130) - 0.15, 0.36, 0.425, -19.4, -18.82, "bathwall");
+F(2.57, 2.78, 0.38, 0.8, -18.15, -17.75, "enamel"); cyl(2.98, FL, -17.95, 0.17, 0.13, 0.4, "enamel", "main", 12);
+F(2.57, 3.0, 0.72, 0.88, -17.67, -17.28, "enamel"); F(2.565, 2.58, 1.1, 1.65, -17.65, -17.3, "chrome");
+// living room: sofa against the kitchen wall, armchairs, coffee table, console television, floor lamp, rug
+F(-1.3, 2.4, 0, 0.005, -15.4, -12.5, "rug");
+F(-1.1, 1.0, 0, 0.42, -16.0, -15.2, "sofa"); F(-1.1, 1.0, 0.42, 0.85, -16.0, -15.8, "sofa"); F(-1.2, -1.0, 0, 0.62, -16.0, -15.2, "sofa"); F(0.9, 1.1, 0, 0.62, -16.0, -15.2, "sofa");
+F(-0.6, 0.6, 0.38, 0.42, -14.9, -14.4, "wood"); for (const [a, b] of [[-0.55, -14.85], [0.55, -14.85], [-0.55, -14.45], [0.55, -14.45]]) F(a - 0.02, a + 0.02, 0, 0.38, b - 0.02, b + 0.02, "wood");
+F(2.25, 2.78, 0, 0.78, -14.3, -13.5, "tv"); F(2.24, 2.25, 0.4, 0.7, -14.2, -13.6, "screen");
+for (const [a, b] of [[-2.75, -12.45], [1.75, -15.0]]) { F(a - 0.38, a + 0.38, 0, 0.42, b - 0.36, b + 0.36, "chair"); F(a - 0.38, a + 0.38, 0.42, 0.9, b - 0.36, b - 0.22, "chair"); }
+cyl(-2.95, FL, -15.7, 0.12, 0.12, 0.03, "chrome"); cyl(-2.95, FL, -15.7, 0.015, 0.015, 1.4, "chrome", "main", 6); { const g = new THREE.CylinderGeometry(0.15, 0.24, 0.28, 14, 1, true); g.translate(-2.95, FL + 1.45, -15.7); add(g, "lamp"); }
+// master bedroom: the built-in on the west wall (rectangle on the 1973 plan), double bed, dresser
+F(X(1075), X(1105), 0, 0.85, Z(1270), Z(1370), "wood");
+F(4.15, 5.55, 0, 0.5, -14.9, -12.95, "wood"); F(4.18, 5.52, 0.5, 0.62, -14.85, -13.0, "spread"); F(4.15, 5.55, 0, 1.05, -14.92, -14.85, "wood");
+F(6.1, 6.6, 0, 0.82, -13.0, -11.95, "wood"); F(6.58, 6.6, 0.95, 1.6, -12.85, -12.1, "chrome");
+// kids' bedroom: twin beds, dresser
+for (const x of [4.3, 5.5]) { F(x, x + 0.92, 0, 0.45, -19.55, -17.65, "wood"); F(x + 0.03, x + 0.89, 0.45, 0.58, -19.5, -17.7, "spread2"); F(x, x + 0.92, 0, 0.85, -19.58, -19.52, "wood"); }
+F(5.85, 6.45, 0, 1.1, -16.55, -16.09, "lwood");
+// breezeway: knotty pine family room; glider and chairs
+F(-6.6, -4.6, 0, 0.005, -15.8, -13.2, "rug2");
+F(-6.3, -4.5, 0.15, 0.45, -13.4, -12.95, "chair"); F(-6.3, -4.5, 0.45, 0.85, -13.05, -12.95, "chair"); F(-6.35, -6.3, 0, 0.6, -13.4, -12.95, "galv"); F(-4.5, -4.45, 0, 0.6, -13.4, -12.95, "galv");
+F(-4.5, -3.9, 0, 0.5, -15.9, -15.3, "lwood"); for (const b of [-15.0, -16.3]) { F(-6.0, -5.5, 0, 0.42, b - 0.25, b + 0.25, "sofa"); F(-6.0, -5.88, 0.42, 0.8, b - 0.25, b + 0.25, "sofa"); }
+// back bedroom: bed and chest
+F(-4.7, -3.86, 0, 0.45, -20.85, -18.9, "wood"); F(-4.67, -3.89, 0.45, 0.58, -20.8, -18.95, "spread3"); F(-4.7, -3.86, 0, 0.85, -20.85, -20.79, "wood");
+F(-6.85, -6.35, 0, 1.0, -20.0, -19.2, "lwood");
+// garage: workbench along the back wall (thick line on the 1973 plan), shelves, reel mower
+box(-10.55, X(500), GFL, GFL + 0.9, G.z0 + 0.25, G.z0 + 0.85, "lwood"); box(-10.55, X(500), GFL + 1.3, GFL + 1.33, G.z0 + 0.25, G.z0 + 0.5, "lwood"); box(-10.55, X(500), GFL + 1.7, GFL + 1.73, G.z0 + 0.25, G.z0 + 0.5, "lwood");
+cyl(-8.0, GFL + 0.13, -17.2, 0.13, 0.13, 0.04, "black"); cylAB([-8.0, GFL + 0.15, -17.2], [-8.0, GFL + 1.0, -16.5], 0.015, "lwood", "main");
+// night lights (switched on after sunset)
+const LAMPS = [[-0.3, -14.2], [-1.7, -17.8], [-5.3, -14.8], [4.9, -13.4], [1.2, -17.8]].map(([x, z]) => { const l = new THREE.PointLight(0xffd9a0, 0, 9, 2); l.position.set(x, CEIL - 0.3, z); scene.add(l); box(x - 0.15, x + 0.15, CEIL - 0.06, CEIL, z - 0.15, z + 0.15, "lamp", "roof"); return l; });
+
+// ===========================================================================
+// THE LOT (1973 plan)
+// walks
+flat([[X(965), Z(1460)], [X(1085), Z(1460)], [X(1085), Z(1500)], [X(1055), Z(1560)], [X(1135), Z(1945)], [X(1135), Z(1980)], [X(1085), Z(1980)], [X(1085), Z(1945)], [X(1005), Z(1560)], [X(965), Z(1500)]], 0.035, "conc");
+flat([[X(940), Z(970)], [X(940), Z(480)], [X(965), Z(390)], [X(1045), Z(250)], [X(1055), Z(135)], [X(1095), Z(135)], [X(1090), Z(260)], [X(1020), Z(410)], [X(1000), Z(500)], [X(1000), Z(970)]], 0.035, "conc");
+box(H.x0, H.x1, 0, 0.04, Z(905), H.z0, "conc"); box(H.x1, X(1310), 0, 0.04, Z(905), Z(1290), "conc");                     // concrete band behind and east of the house
+box(X(480), X(545), 0, 0.12, Z(960), G.z0, "conc");                                                                    // stoop at the garage back door
+box(X(365), X(560), 0, 0.05, G.z1, Z(1430), "conc"); box(X(385), X(540), 0, 0.04, Z(1430), Z(2160), "conc");           // driveway and apron
+box(X(1015), X(1055), 0, 0.03, Z(150), Z(195), "conc");                                                                // "trash area"
+// street, sidewalk, parkway, curbs
+const SW0 = Z(1978), SW1 = Z(2045), CURB = Z(2160), STW = 30 * 0.3048, SC = CURB + STW / 2, FAR = CURB + STW;
+// curbs and sidewalks break where Staunton St, McNair Ave / McCasland, the alley across and Milan Ave meet Rhodes (OpenStreetMap)
+const strip = (gaps, y1, z0, z1, key) => { let a = -260; for (const [g0, g1] of [...gaps, [260, 261]]) { box(a, g0, 0, y1, z0, z1, key); a = g1; } };
+const GN = [[-93.6, -83.4]], GS = [[-103, -76], [-15.5, -8.0], [48.5, 60]];
+strip(GN, 0.045, SW0, SW1, "conc"); strip(GS, 0.045, FAR + 2.26, FAR + 2.26 + 1.31, "conc");
+box(-260, 260, 0, 0.02, CURB, FAR, "asph"); strip(GN, 0.16, CURB - 0.15, CURB, "conc"); strip(GS, 0.16, FAR, FAR + 0.15, "conc");
+
+// alley behind (gravel; 16 ft assumed)
+const AL0 = Z(135) - 0.25, AL1 = AL0 - 4.9; box(-260, 260, 0, 0.02, AL1, AL0, "gravel"); const LOTD = 120 * 0.3048;
+// the other streets and alleys around the block, from OpenStreetMap (model frame: x along Rhodes St from the house, z toward and across the street)
+const OSMST = [{"n":"Mc Nair Avenue","k":"street","p":[[-400.9,377.9],[-367.3,338.7],[-332.1,297.7],[-300.9,261.5],[-269.4,224.9],[-238.6,189.6],[-206.0,152.1],[-175.3,116.5],[-155.0,93.0],[-145.3,81.2],[-115.4,47.7],[-96.1,26.0]]},{"n":"Farrish Street","k":"street","p":[[-333.0,572.6],[-328.2,571.7],[-324.6,569.6],[-323.1,568.3],[-297.1,537.3],[-262.3,496.1],[-229.4,457.8],[-193.5,416.2],[-163.1,380.8],[-131.8,344.4],[-102.7,310.5],[-72.6,275.4],[-69.2,271.4],[-52.9,252.4],[-39.1,236.4],[-32.1,228.3],[-17.7,211.6],[-8.2,200.5],[22.5,164.8],[52.2,130.4],[80.9,96.8],[83.0,94.2],[96.1,78.2],[104.7,67.0],[108.6,61.2],[113.4,54.0],[133.8,27.6],[149.2,8.7]]},{"n":"Edwardsville Road","k":"street","p":[[-653.0,-111.1],[-644.8,-102.2],[-640.3,-100.5],[-592.7,-97.7],[-559.7,-97.0],[-516.4,-94.4],[-415.7,-89.5],[-363.9,-87.8],[-246.3,-85.5],[-230.0,-84.6]]},{"n":"Caine Drive","k":"street","p":[[52.2,130.4],[128.7,197.7],[142.3,209.7],[201.3,261.6],[257.9,311.4],[290.0,339.6],[374.4,413.9],[410.3,445.5],[448.9,479.3]]},{"n":"McNair Avenue","k":"street","p":[[-96.1,26.0],[-90.5,19.7],[-88.5,8.1]]},{"n":"Harris Avenue","k":"street","p":[[-336.6,40.4],[-320.4,54.2],[-206.0,152.1],[-91.9,251.9],[-69.2,271.4]]},{"n":"Milan Avenue","k":"street","p":[[54.0,8.1],[80.7,31.8],[94.7,43.2],[109.3,52.4],[113.4,54.0]]},{"n":"Meridian Avenue","k":"street","p":[[-117.7,-177.0],[-72.4,-179.3],[29.0,-177.9],[75.6,-178.8],[82.8,-179.4],[136.2,-183.1],[212.3,-182.9],[291.2,-183.4],[418.2,-183.4],[535.6,-183.2]]},{"n":"Meridian Avenue","k":"street","p":[[-139.2,-186.5],[-134.3,-184.2],[-129.5,-182.5],[-117.8,-180.8],[-117.7,-177.0]]},{"n":"Staunton Street","k":"street","p":[[-118.5,-87.2],[-117.5,-134.2],[-117.3,-144.1],[-117.7,-177.0]]},{"n":"Staunton Street","k":"street","p":[[-88.5,8.1],[-88.7,-38.5],[-88.9,-87.2]]},{"n":"Plum Street","k":"street","p":[[-400.4,-407.3],[-384.9,-395.0],[-356.4,-370.1],[-331.1,-348.1],[-312.3,-332.7],[-268.8,-295.3],[-225.7,-258.2],[-182.1,-220.9],[-167.0,-208.0],[-144.7,-190.1],[-139.2,-186.5]]},{"n":"Mc Casland","k":"street","p":[[-88.5,8.1],[-60.2,31.8],[-50.0,40.7],[52.2,130.4]]},{"n":"Beckwith Street","k":"street","p":[[-228.1,7.9],[-213.6,21.8],[-145.3,81.2],[-8.2,200.5]]},{"n":"12th Street","k":"street","p":[[30.5,-371.5],[139.4,-274.7],[137.8,-228.8],[137.1,-207.4],[136.2,-183.1],[136.1,-134.7],[136.1,-125.6],[136.0,-102.6],[135.9,-86.5]]},{"n":"Gillespie Street","k":"street","p":[[29.0,-177.9],[28.1,-155.2],[28.0,-134.4],[27.9,-108.6],[27.2,-87.1]]},{"n":"13th Street","k":"street","p":[[290.1,-275.7],[290.7,-228.5],[291.2,-183.4],[291.5,-136.8],[291.9,-84.7],[292.0,-37.0],[292.1,10.2]]},{"n":"Skeen Street","k":"street","p":[[-528.5,-2.9],[-516.7,12.0],[-430.8,85.7],[-399.7,112.4],[-383.1,126.7],[-269.4,224.9],[-131.8,344.4]]},{"n":"Mc Cambridge Avenue","k":"street","p":[[-208.4,-107.6],[-214.9,-102.1],[-230.0,-84.6]]},{"n":"Edwardsville Road","k":"street","p":[[-230.0,-84.6],[-205.3,-85.8],[-199.5,-86.1],[-180.8,-87.1],[-118.5,-87.2],[-88.9,-87.2],[27.2,-87.1],[70.3,-86.9],[115.5,-86.6],[135.9,-86.5],[153.1,-86.3],[157.0,-86.3],[179.4,-86.0],[181.4,-85.9],[232.5,-85.3],[291.9,-84.7],[362.3,-83.5],[488.8,-81.4],[530.8,-80.5],[549.3,-80.2],[593.0,-79.2],[634.4,-79.5],[654.5,-78.8],[678.3,-77.9],[683.5,-77.8],[706.7,-74.1],[732.8,-71.8],[744.1,-70.3],[751.3,-69.3],[787.0,-64.6],[797.7,-63.2],[816.0,-60.8],[822.8,-59.9],[829.6,-58.9],[839.3,-58.1],[865.3,-57.8],[900.1,-55.0],[968.6,-45.0],[1000.6,-38.3],[1016.3,-30.5],[1033.3,-33.1],[1113.2,-21.1],[1132.3,-14.6],[1135.2,-14.1],[1219.6,-0.1],[1351.4,19.1],[1443.8,33.3],[1491.1,41.7],[1538.2,52.2],[1596.3,69.6],[1605.2,72.3],[1644.6,85.0],[1671.9,93.7],[1801.2,138.4],[1852.0,155.6],[1965.3,194.1],[1975.7,197.7],[1987.0,201.4],[2116.0,243.7],[2212.7,274.1]]},{"n":"","k":"alley","p":[[-684.4,-76.3],[-666.3,-60.9],[-656.6,-54.8],[-525.1,-47.6],[-272.4,-33.1]]},{"n":"","k":"alley","p":[[-102.7,310.5],[-148.8,267.5],[-185.3,235.6],[-197.0,226.9],[-238.6,189.6],[-367.7,75.9]]},{"n":"","k":"alley","p":[[-326.1,-141.3],[-259.9,-140.6],[-254.6,-141.5],[-249.2,-144.1],[-243.7,-149.1],[-182.1,-220.9],[-73.8,-347.5],[-64.2,-360.9],[0.2,-433.3],[32.2,-470.4]]},{"n":"","k":"alley","p":[[-181.1,-137.3],[-175.3,-133.6],[-170.7,-131.6],[-165.9,-131.7],[-159.6,-131.8],[-147.1,-132.7],[-132.4,-134.0],[-117.5,-134.2],[-109.0,-133.1],[-102.5,-134.4],[-95.2,-133.4],[-86.9,-132.8],[-75.0,-134.2],[-41.4,-133.1],[-11.5,-133.4],[28.0,-134.4],[136.1,-134.7],[177.6,-136.3],[207.1,-135.5],[291.5,-136.8],[311.6,-137.3],[364.0,-135.9],[365.1,-135.9],[453.3,-135.6],[466.9,-137.1],[496.4,-135.9],[532.2,-136.6],[555.3,-136.4],[570.0,-136.3],[575.9,-137.9],[581.9,-143.5]]},{"n":"","k":"alley","p":[[475.0,-236.2],[465.4,-231.5],[451.0,-229.2],[371.7,-228.1],[290.7,-228.5],[247.8,-229.2],[168.5,-228.9],[137.8,-228.8],[129.4,-228.2],[126.1,-228.0],[121.3,-229.9],[85.0,-259.3],[36.0,-302.8],[1.4,-333.4],[-3.6,-337.8]]},{"n":"","k":"alley","p":[[534.3,60.3],[488.6,60.2],[413.6,58.0],[345.0,57.2],[302.0,53.5],[236.5,54.0],[234.4,54.1],[180.0,57.0],[145.2,59.7],[108.6,61.2]]},{"n":"Mc Cambridge Avenue","k":"street","p":[[-205.3,-85.8],[-208.1,-92.3],[-209.1,-98.5],[-208.4,-107.6]]},{"n":"Mc Cambridge Avenue","k":"street","p":[[-208.4,-107.6],[-181.1,-137.3],[-139.2,-186.5],[-75.7,-259.9],[-46.9,-293.0],[-31.3,-311.0],[-21.5,-321.9]]},{"n":"","k":"alley","p":[[-11.8,8.1],[-5.6,17.9],[40.2,58.7],[77.9,90.1],[83.0,94.2]]},{"n":"Mc Cambridge Avenue","k":"street","p":[[-431.7,149.3],[-413.3,128.1],[-399.7,112.4],[-367.7,75.9],[-359.8,66.8],[-336.6,40.4],[-308.1,7.9],[-272.4,-33.1],[-266.8,-40.0],[-251.5,-59.1],[-230.0,-84.6]]}];
+const RIBS = [];
+for (const st of OSMST) { const w = st.k === "alley" ? 4.9 : 9.1, key = st.k === "alley" ? "gravel" : "asph", y = st.k === "alley" ? 0.018 : 0.022;
+  for (let i = 0; i < st.p.length - 1; i++) { const [ax, az] = st.p[i], [bx, bz] = st.p[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue; const nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
+    flat([[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]], y, key); RIBS.push([ax, az, bx, bz, w / 2]); }
+  for (const [x, z] of st.p) { const g = new THREE.CircleGeometry(w / 2, 12); g.rotateX(-Math.PI / 2); g.translate(x, y, z); add(g, key); } }
+const streetDist = (x, z) => { let m = 1e9; for (const [ax, az, bx, bz, hw] of RIBS) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; let u = ((x - ax) * dx + (z - az) * dz) / L2; u = Math.max(0, Math.min(1, u)); m = Math.min(m, Math.hypot(x - ax - dx * u, z - az - dz * u) - hw); } return m; };// fire plug (1973 plan; red in the 1956 photo)
+{ const x = X(675), z = Z(2095); cyl(x, 0, z, 0.13, 0.13, 0.08, "hyd"); cyl(x, 0.08, z, 0.1, 0.1, 0.55, "hyd", "main", 12); blob(x, 0.63, z, 0.11, 0.08, 0.11, "hyd"); cylAB([x - 0.18, 0.4, z], [x + 0.18, 0.4, z], 0.045, "hyd"); cylAB([x, 0.42, z], [x, 0.42, z + 0.17], 0.06, "hyd"); CIRC.push([x, z, 0.2]); }
+// mailbox on a post by the porch (1956 photo, 1981 photo)
+{ const x = X(1150), z = Z(1430); box(x - 0.04, x + 0.04, 0, 1.05, z - 0.04, z + 0.04, "wood"); box(x - 0.11, x + 0.11, 1.05, 1.27, z - 0.25, z + 0.22, "black"); }
+
+// chain-link fences (1973 plan; the 1981 sheet says "fencing: full yard"). Whether they stood in 1955 is not known.
+function fence(pts, h = 1.22, gaps = [], grp = "main") { SEG_GRP = grp === "main" ? null : grp;
+  for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 3)), dx = (bx - ax) / L, dz = (bz - az) / L;
+    let parts = [[0, L]]; if (Math.abs(dz) < 1e-6) for (const [g0, g1] of gaps) parts = parts.flatMap(([p, q]) => { const t0 = (dx ? (g0 - ax) / dx : (g0 - az) / dz), t1 = (dx ? (g1 - ax) / dx : (g1 - az) / dz); const a = Math.min(t0, t1), b = Math.max(t0, t1); if (b <= p || a >= q) return [[p, q]]; return [[p, a], [b, q]].filter(([u, v]) => v - u > 0.05); });
+    for (const [p, q] of parts) { const A = [ax + dx * p, az + dz * p], B = [ax + dx * q, az + dz * q]; const len = q - p;
+      const g = new THREE.PlaneGeometry(len, h - 0.05); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * len, uv.getY(k) * (h - 0.05));
+      g.rotateY(-Math.atan2(dz, dx)); g.translate((A[0] + B[0]) / 2, h / 2, (A[1] + B[1]) / 2); add(g, "chainM", grp);
+      cylAB([A[0], h, A[1]], [B[0], h, B[1]], 0.022, "post", grp, 6); seg(A[0], A[1], B[0], B[1], 0, h);
+      const m = Math.max(1, Math.round(len / 3)); for (let k = 0; k <= m; k++) { const t = k / m; cyl(A[0] + (B[0] - A[0]) * t, 0, A[1] + (B[1] - A[1]) * t, 0.03, 0.03, h + 0.06, "post", grp, 6); } } }
+  SEG_GRP = null;
+}
+fence([[X(360), Z(1015)], [X(360), Z(135)], [X(1465), Z(135)], [X(1465), Z(1165)]], 1.22, [[X(1055), X(1095)]]);
+// the front-yard fence is not in the 1956 snow photo, so it is shown only with the 1973 extras
+fence([[X(1465), Z(1165)], [X(1465), Z(1945)], [X(360), Z(1945)], [X(360), Z(1385)]], 1.22, [[X(385), X(540)], [X(1085), X(1135)]], "x73");
+fence([[H.x1, Z(1165)], [X(1465), Z(1165)]], 1.22, [[X(1275), X(1320)]]);
+// gates standing open (back gate to the alley, front walk gate, east side gate)
+box(X(1095), X(1095) + 0.04, 0.05, 1.2, Z(135), Z(135) + 0.8, "chainM"); box(X(1135) - 0.02, X(1135) + 0.02, 0.05, 1.2, Z(1945), Z(1945) - 0.95, "chainM", "x73"); box(X(1320), X(1320) + 0.04, 0.05, 1.2, Z(1165), Z(1165) - 0.85, "chainM");
+// screens on the 1973 plan: a short one by the peach tree, a longer one on the east fence
+box(X(1215) - 0.02, X(1215) + 0.02, 0, 1.8, Z(670), Z(765), "lattice"); for (const p of [670, 765]) box(X(1215) - 0.05, X(1215) + 0.05, 0, 1.85, Z(p) - 0.05, Z(p) + 0.05, "trim"); seg(X(1215), Z(670), X(1215), Z(765));
+box(X(1445) - 0.02, X(1445) + 0.02, 0, 1.8, Z(475), Z(750), "lattice"); for (const p of [480, 570, 660, 750]) box(X(1445) - 0.05, X(1445) + 0.05, 0, 1.85, Z(p) - 0.05, Z(p) + 0.05, "trim"); seg(X(1445), Z(475), X(1445), Z(750));
+// clothes-line posts (T posts) and lines, with wash out on a Saturday (summer only)
+const CLP = [Z(245), Z(835)]; for (const z of CLP) { cyl(X(1130), 0, z, 0.04, 0.04, 2.0, "post", "main", 8); cylAB([X(1100), 1.95, z], [X(1165), 1.95, z], 0.025, "post"); CIRC.push([X(1130), z, 0.12]); }
+const LINES = []; for (let i = 0; i < 4; i++) { const x = X(1100) + i * (X(1165) - X(1100)) / 3; LINES.push([[x, 1.95, CLP[0]], [x, 1.95, CLP[1]]]); }
+for (const [z0, w, xi] of [[-31.0, 1.9, 1], [-28.6, 1.6, 2], [-26.4, 2.1, 1]]) { const x = X(1100) + xi * (X(1165) - X(1100)) / 3; const g = new THREE.PlaneGeometry(w, 1.25); g.rotateY(Math.PI / 2); g.translate(x, 1.95 - 0.625, z0); add(g, "sheet", "wash"); }
+// trash area: galvanized cans by the alley gate
+for (const [x, z] of [[2.05, -35.5], [2.45, -35.1]]) { cyl(x, 0.03, z, 0.24, 0.27, 0.68, "galv", "main", 14); cyl(x, 0.71, z, 0.29, 0.29, 0.04, "galv", "main", 14); CIRC.push([x, z, 0.3]); }
+// 1973-era extras (toggle): batting screen, basketball backboard, shelter on posts
+box(X(330), X(345), 0, 2.5, Z(140), Z(440), "netM", "x73"); box(X(345), X(450), 0, 2.5, Z(150) - 0.01, Z(150) + 0.01, "netM", "x73");
+for (const p of [140, 240, 340, 440]) cyl(X(338), 0, Z(p), 0.04, 0.04, 2.55, "post", "x73", 6);
+cyl(X(730), 0, Z(140), 0.06, 0.06, 3.3, "post", "x73", 8); box(X(730) - 0.9, X(730) + 0.9, 2.75, 3.8, Z(140) + 0.1, Z(140) + 0.13, "trim", "x73"); { const g = new THREE.TorusGeometry(0.23, 0.012, 6, 16); g.rotateX(Math.PI / 2); g.translate(X(730), 3.05, Z(140) + 0.38); add(g, "hyd", "x73"); }
+{ const x0 = X(490), x1 = X(615), z0 = Z(750), z1 = Z(875); for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(x - 0.05, x + 0.05, 0, 2.3, z - 0.05, z + 0.05, "trim", "x73");
+  tris([[x0 - 0.2, 2.45, Z(725)], [x1 + 0.2, 2.45, Z(725)], [x1 + 0.2, 2.2, z1 + 0.2], [x0 - 0.2, 2.45, Z(725)], [x1 + 0.2, 2.2, z1 + 0.2], [x0 - 0.2, 2.2, z1 + 0.2]], "awning", "x73", new THREE.Vector3(0, 0, -20)); }
+
+// trees and shrubs ----------------------------------------------------------
+function tree(x, z, h, cr, opt = {}) {
+  const r = rng(Math.round(x * 100 + z * 7)), tr = opt.tr || h * 0.022, cy = h - cr * 0.9;
+  cylAB([x, 0, z], [x, cy, z], tr, "bark", "main", 7);
+  const nb = opt.nb || 5; for (let i = 0; i < nb; i++) { const a = i / nb * 6.28 + r(), y0 = cy * (0.55 + r() * 0.3), L = cr * (0.7 + r() * 0.4);
+    cylAB([x, y0, z], [x + Math.cos(a) * L, y0 + L * 0.9, z + Math.sin(a) * L], tr * 0.5, "bark", "main", 5); cylAB([x, cy, z], [x + Math.cos(a + 0.6) * L * 0.6, cy + L, z + Math.sin(a + 0.6) * L * 0.6], tr * 0.35, "bark", "main", 4); }
+  const nbl = opt.blobs || 5; for (let i = 0; i < nbl; i++) { const a = r() * 6.28, d = cr * 0.45 * r(); blob(x + Math.cos(a) * d, cy + (r() - 0.3) * cr * 0.6, z + Math.sin(a) * d, cr * (0.6 + r() * 0.3), cr * (0.5 + r() * 0.25), cr * (0.6 + r() * 0.3), r() < 0.5 ? "leaf" : "leaf2", "foliage"); }
+  CIRC.push([x, z, tr + 0.15]);
+}
+const conifer = (x, z, h, r) => { cyl(x, 0, z, 0.06, 0.06, 0.3, "bark"); const g = new THREE.ConeGeometry(r, h, 9); g.translate(x, 0.2 + h / 2, z); add(g, "conifer"); CIRC.push([x, z, r * 0.6]); };
+const shrub = (x, z, rx, ry, rz) => blob(x, ry * 0.8, z, rx, ry, rz, "shrub", "main", 1);
+tree(X(1375), Z(1015), 4.5, 1.6, { nb: 4 });                 // apricot tree
+tree(X(1270), Z(715), 4.0, 1.5, { nb: 4 });                  // "preak" (peach) tree
+tree(X(1300), Z(380), 8, 2.8);                               // x on the plan, back yard
+tree(X(1375), Z(1475), 6.5, 2.4);                            // x on the plan, front yard east
+tree(X(1225), Z(1840), 6, 2.2);                              // x on the plan, front yard by the walk
+tree(X(1180), Z(2080), 9, 3.2);                              // x on the plan, in the parkway
+shrub(X(1400), Z(1225), 0.8, 0.6, 0.8);                      // gooseberry bush
+conifer(X(600), Z(1500), 1.8, 0.55);                         // small evergreen by the drive (1956 photo)
+for (let i = 0; i < 3; i++) shrub(-6.6 + i * 1.15, W.z1 + 0.65, 0.7, 0.75, 0.6);          // foundation shrubs (1956 photo)
+for (let i = 0; i < 4; i++) shrub(-3.0 + i * 1.05, H.z1 + 0.65, 0.65, 0.8, 0.6);
+shrub(3.6, H.z1 + 0.55, 0.45, 0.5, 0.45); shrub(4.6, H.z1 + 0.55, 0.45, 0.5, 0.45);
+shrub(G.x0 + 0.3, G.z1 + 0.5, 0.4, 0.45, 0.4);
+
+// the family car in the driveway (a generic mid-1950s two-tone sedan)
+function car(x, z, yaw, k1, k2) {
+  const g0 = BK.size; const parts = []; const pb = (x0, x1, y0, y1, z0, z1, key) => parts.push([x0, x1, y0, y1, z0, z1, key]);
+  pb(-0.93, 0.93, 0.32, 0.95, -2.55, 2.55, k1); pb(-0.8, 0.8, 0.95, 1.0, -0.85, 1.05, k2); pb(-0.78, 0.78, 1.0, 1.42, -0.6, 0.85, "dglass"); pb(-0.8, 0.8, 1.42, 1.5, -0.65, 0.9, k2);
+  pb(-0.95, 0.95, 0.3, 0.45, -2.68, -2.55, "chrome"); pb(-0.95, 0.95, 0.3, 0.45, 2.55, 2.68, "chrome"); pb(-0.6, 0.6, 0.55, 0.8, -2.57, -2.55, "chrome");
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  for (const [x0, x1, y0, y1, z0, z1, key] of parts) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.rotateY(yaw); g.translate(x, 0, z); add(g, key); }
+  for (const [wx, wz] of [[-0.82, -1.55], [0.82, -1.55], [-0.82, 1.5], [0.82, 1.5]]) { const g = new THREE.CylinderGeometry(0.36, 0.36, 0.22, 14); g.rotateZ(Math.PI / 2); g.translate(wx, 0.36, wz); g.rotateY(yaw); g.translate(x, 0, z); add(g, "tire");
+    const h = new THREE.CylinderGeometry(0.2, 0.2, 0.235, 12); h.rotateZ(Math.PI / 2); h.translate(wx, 0.36, wz); h.rotateY(yaw); h.translate(x, 0, z); add(h, "chrome"); }
+  const cs = [[-0.95, -2.7], [0.95, -2.7], [0.95, 2.7], [-0.95, 2.7]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]); for (let i = 0; i < 4; i++) seg(...cs[i], ...cs[(i + 1) % 4], 0, 1.5);
+}
+car((X(385) + X(540)) / 2, -6.2, 0, "car1", "car1t");
+
+// ===========================================================================
+// THE BLOCK: placeholder neighbours (not researched), alley poles, the steel works on the horizon
+function nbHouse(cx, zf, f, seed, avail, streetZ, ov = {}) {
+  const r = rng(seed), styleR = r(); let w = 8 + r() * 3, d = 7 + r() * 2.5;
+  let style = styleR < 0.32 ? "ranch" : styleR < 0.6 ? "bungalow" : styleR < 0.85 ? "cottage" : "two";
+  let wallKey = style === "ranch" ? (r() < 0.6 ? "brick" : r() < 0.5 ? "brick2" : "buff") : ["siding", "sidY", "sidG", "sidB", "sidGr"][Math.floor(r() * 5)];
+  if (ov.style) style = ov.style; if (ov.wall) wallKey = ov.wall; if (ov.w) w = ov.w; if (ov.d) d = ov.d;
+  { const zc = zf - f * d / 2; if (streetDist(cx, zc) < Math.max(w, d) / 2 + 3) return null; }
+  const WB = (lx0, lx1, y0, y1, lz0, lz1, key, grp) => box(cx + f * lx0, cx + f * lx1, y0, y1, zf - f * lz0, zf - f * lz1, key, grp);
+  const fl = style === "ranch" ? 0.35 : 0.6, eave = style === "two" ? fl + 5.3 : fl + 2.6, hw = w / 2;
+  WB(-hw, hw, 0, eave, 0, d, wallKey); const xs = [cx - hw, cx + hw].sort((a, b) => a - b), zs = [zf, zf - f * d].sort((a, b) => a - b); rectSegs(xs[0], xs[1], zs[0], zs[1], 0, eave);
+  // front: door + windows
+  const dx = (r() - 0.5) * w * 0.4; WB(dx - 0.45, dx + 0.45, fl, fl + 2.05, -0.03, 0, "door");
+  const wins = style === "ranch" ? [[-hw + 0.8, -hw + 3.2, "pic"], [hw - 2.0, hw - 0.9]] : [[-hw + 0.9, -hw + 1.9], [hw - 1.9, hw - 0.9]];
+  for (const [a, b] of wins) { if (Math.abs((a + b) / 2 - dx) < 1.2) continue; WB(a, b, fl + 0.6, fl + 2.0, -0.025, 0, "dglass"); WB(a - 0.06, b + 0.06, fl + 0.55, fl + 0.62, -0.08, 0, "trim"); WB(a - 0.06, b + 0.06, fl + 1.98, fl + 2.06, -0.03, 0, "trim"); if (style !== "ranch") WB((a + b) / 2 - 0.02, (a + b) / 2 + 0.02, fl + 0.6, fl + 2.0, -0.03, 0, "trim"); }
+  if (style === "two") for (const [a, b] of [[-hw + 0.9, -hw + 1.9], [-0.5, 0.5], [hw - 1.9, hw - 0.9]]) { WB(a, b, fl + 3.2, fl + 4.6, -0.025, 0, "dglass"); WB(a - 0.06, b + 0.06, fl + 3.15, fl + 3.22, -0.08, 0, "trim"); }
+  // side windows
+  for (const s of [-1, 1]) for (const lz of [d * 0.3, d * 0.72]) { const lx = s * hw; WB(lx - (s > 0 ? 0 : 0.025), lx + (s > 0 ? 0.025 : 0), fl + 0.7, fl + 2.0, lz - 0.45, lz + 0.45, "dglass"); }
+  // porch / stoop
+  if (style === "bungalow" || style === "two") { WB(-hw, hw, 0, fl - 0.05, -2.2, 0, "conc"); for (const px of [-hw + 0.2, -0.9, 0.9, hw - 0.2]) WB(px - 0.1, px + 0.1, fl - 0.05, fl + 2.4, -2.1, -1.9, "trim");
+    const zz = [zf + f * 2.3, zf].sort((a, b) => a - b); const yy = fl + 2.4; tris([[cx - hw - 0.15, yy + 0.35, zf], [cx + hw + 0.15, yy + 0.35, zf], [cx + hw + 0.15, yy, zf + f * 2.35], [cx - hw - 0.15, yy + 0.35, zf], [cx + hw + 0.15, yy, zf + f * 2.35], [cx - hw - 0.15, yy, zf + f * 2.35]], "roof", "main", new THREE.Vector3(cx, 0, zf - f * 3)); }
+  else WB(dx - 0.8, dx + 0.8, 0, fl - 0.03, -1.2, 0, "conc");
+  // roof
+  const pitch = style === "ranch" ? 0.42 : style === "cottage" ? 0.75 : 0.6, zr = [zf, zf - f * d].sort((a, b) => a - b), xr = [cx - hw, cx + hw];
+  let ridge; if (style === "ranch") ridge = hipRoof(xr[0], xr[1], zr[0], zr[1], eave, pitch, 0.4, "main");
+  else if (style === "bungalow") ridge = gableRoof(xr[0], xr[1], zr[0], zr[1], eave, pitch, 0.35, 0.3, "z", "main", "roof", wallKey === "brick" ? "siding" : wallKey);
+  else ridge = gableRoof(xr[0], xr[1], zr[0], zr[1], eave, pitch, 0.35, 0.3, "x", "main", "roof", wallKey);
+  const chx = cx + f * (r() - 0.5) * w * 0.5, chz = zf - f * d * (0.35 + r() * 0.3); box(chx - 0.3, chx + 0.3, eave, ridge + 0.6, chz - 0.3, chz + 0.3, "brick");
+  // driveway + detached garage toward the alley, or none
+  const side = r() < 0.5 ? -1 : 1, dwx = cx + f * side * (hw + 1.8);
+  if (r() < 0.65) { const zBack = zf - f * Math.min(d + 9 + r() * 5, avail - 7), z2 = zBack - f * 6.4; box(dwx - 1.4, dwx + 1.4, 0, 0.03, Math.min(streetZ, z2), Math.max(streetZ, z2), r() < 0.5 ? "conc" : "gravel");
+    const gz = [zBack, z2].sort((a, b) => a - b); box(dwx - 1.6, dwx + 1.6, 0, 2.4, gz[0], gz[1], r() < 0.5 ? "siding" : wallKey); rectSegs(dwx - 1.6, dwx + 1.6, gz[0], gz[1], 0, 2.4);
+    gableRoof(dwx - 1.6, dwx + 1.6, gz[0], gz[1], 2.4, 0.5, 0.25, 0.2, "z", "main", "roof", "siding"); box(dwx - 1.25, dwx + 1.25, 0.02, 2.1, zBack + f * 0.01, zBack + f * 0.04, "door"); }
+  // trees and shrubs
+  const nt = 1 + Math.floor(r() * 3); for (let i = 0; i < nt; i++) { const tx = cx + (r() - 0.5) * LOTW * 0.8, tz = zf + (r() < 0.4 ? f * (3 + r() * 6) : -f * (d + 3 + r() * 14)); if (Math.abs(tx - dwx) > 2.2) tree(tx, tz, 7 + r() * 9, 2.2 + r() * 2.2); }
+  for (let i = 0; i < 3; i++) if (r() < 0.7) shrub(cx + f * (-hw + 0.8 + i * (w - 1.6) / 2), zf + f * 0.6, 0.5 + r() * 0.3, 0.5 + r() * 0.4, 0.5);
+  return { style, ridge };
+}
+// our side of Rhodes St. Lot lines: Staunton St is 88.5 m SW of the house; three 75-ft lots fill the frontage from Staunton to the 1973 lot (Street View addresses 2001, 2015).
+// Houses seen in Street View today stand in for 1955 where they look old enough; the rest are placeholders.
+nbHouse(-69.0, -11.0, 1, 101, 24.0, CURB, { style: "cottage", wall: "siding", w: 8.2, d: 7.0 });      // 2001: small white side-gabled cottage (Street View)
+nbHouse(-46.0, -10.5, 1, 102, 24.0, CURB, { style: "bungalow", wall: "brick2", w: 9.0, d: 11.0 });   // brown-brick bungalow with porch (Street View)
+nbHouse(-23.0, -11.5, 1, 103, 24.0, CURB);                                                            // 2015: vacant today; placeholder
+nbHouse(44.5, -11.0, 1, 104, 24.0, CURB, { style: "cottage", wall: "sidG", w: 8.6, d: 7.6 });         // green side-gabled cottage (Street View)
+for (let i = 3; i <= 9; i++) nbHouse(44.5 + (i - 2) * LOTW + (R0() - 0.5) * 2, -11.7 + (R0() - 0.5) * 3, 1, 100 + i, 24.0, CURB);
+for (let i = 4; i <= 10; i++) nbHouse(-88.5 - 4.6 - 11.4 - (i - 4) * LOTW + (R0() - 0.5) * 2, -11.7 + (R0() - 0.5) * 3, 1, 120 + i, 24.0, CURB);
+const ACROSS = FAR + 2.26 + 1.31;
+for (let i = -11; i <= 11; i++) nbHouse(i * LOTW + 7 + (R0() - 0.5) * 2, ACROSS + 9.5 + R0() * 3, -1, 300 + i, 24.0, FAR);     // across the street (placeholders; McNair, McCasland and Milan cut in here)
+for (let i = -8; i <= 8; i++) nbHouse(i * LOTW - 9 + (R0() - 0.5) * 2, AL1 - LOTD + 10 + R0() * 3, -1, 500 + i, 24.0, AL1 - LOTD - 1);   // backs of the houses facing Edwardsville Road (placeholders)
+for (let i = -6; i <= 6; i++) { const x = i * LOTW + 9; if (i && streetDist(x, 2.4) > 3) tree(x, (SW1 + CURB) / 2 + (i % 2 ? 0.2 : -0.2), 8 + R0() * 5, 2.6 + R0()); tree(x - 13, FAR + 1.1, 8 + R0() * 5, 2.6 + R0()); }   // parkway trees
+
+// utility poles along the alley (the 1956 photo shows wires behind the house), with a service drop to the house
+const WIRES = [];
+for (let i = -6; i <= 6; i++) { const x = i * 38 + 6, z = AL0 - 0.4; cyl(x, 0, z, 0.15, 0.11, 10.5, "pole", "main", 8); box(x - 1.3, x + 1.3, 9.6, 9.72, z - 0.06, z + 0.06, "pole"); CIRC.push([x, z, 0.2]);
+  if (i < 6) for (const o of [-1.1, 0, 1.1]) WIRES.push([[x + o, 9.78, z], [x + 38 + o, 9.78, z], 0.5]); }
+WIRES.push([[6 - 38 * 0 + 0, 9.0, AL0 - 0.4], [1.0, TOP + 0.9, H.z0 + 0.3], 0.4]);
+cylAB([1.0, TOP - 0.2, H.z0 + 0.3], [1.0, TOP + 1.0, H.z0 + 0.3], 0.025, "galv");
+// TV antenna on the roof (most houses had one by 1955)
+cylAB([4.4, mainRidge - 0.2, -15.7], [4.4, mainRidge + 2.6, -15.7], 0.02, "galv"); for (let k = 0; k < 5; k++) cylAB([4.4 - 0.9 + k * 0.06, mainRidge + 2.2 + k * 0.05, -15.7], [4.4 + 0.9 - k * 0.06, mainRidge + 2.2 + k * 0.05, -15.7], 0.008, "galv");
+{ const wg = []; for (const [a, b, sag] of [...WIRES, ...LINES.map(([a, b]) => [a, b, 0.12])]) for (let k = 0; k < 12; k++) { const t0 = k / 12, t1 = (k + 1) / 12; for (const t of [t0, t1]) wg.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(wg, 3)); scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2a2a2a }))); }
+// cars parked elsewhere on the block
+car(-31, CURB + 1.2, Math.PI / 2, "car2", "car2"); car(40, FAR - 1.2, -Math.PI / 2, "car3", "car3"); car(62, CURB + 1.2, Math.PI / 2, "car4", "car3");
+
+// compass helpers: +x points to azimuth STREET_BEARING, +z to STREET_BEARING + 90
+const XA = STREET_BEARING * Math.PI / 180, ZA = XA + Math.PI / 2;
+const toScene = (az, dist) => { const e = Math.sin(az), n = Math.cos(az); return [dist * (e * Math.sin(XA) + n * Math.cos(XA)), dist * (e * Math.sin(ZA) + n * Math.cos(ZA))]; };
+// steel works on the horizon to the north-east (Granite City Steel; distance and layout assumed)
+{ const mg = []; const r = rng(7);
+  for (let i = 0; i < 9; i++) { const [x, z] = toScene((15 + i * 5 + r() * 3) * Math.PI / 180, 650 + r() * 250); const h = 30 + r() * 35; cyl(x, 0, z, 2.2, 1.6, h, "mill", "far", 10); if (i % 3 === 0) { box(x - 18, x + 18, 0, 18 + r() * 10, z - 10, z + 10, "mill", "far"); } } }
+
+// ---------------------------------------------------------------------------
+// build meshes from buckets
+const GROUPS = {}; const extraMat = { none: null };
+for (const [id, geos] of BK) { const [key, grp] = id.split("|"); if (key === "none") continue; const mat = M[key]; if (!mat) { console.warn("no material", key); continue; }
+  const g = mergeGeometries(geos, false); if (!g) { console.warn("merge failed", id); continue; } const m = new THREE.Mesh(g, mat);
+  m.castShadow = !NOSHADOW.has(key) && grp !== "far"; m.receiveShadow = grp !== "far"; if (key === "glass") m.renderOrder = 5; scene.add(m); (GROUPS[grp] ||= []).push(m); }
+const setGroup = (grp, v) => (GROUPS[grp] || []).forEach(m => m.visible = v);
+setGroup("x73", false);
+// ground
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), std({ map: T.grass }));
+{ const uv = ground.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1600, uv.getY(i) * 1600); }
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+// the 1973 plan laid on the ground (toggle). Displayed-image size 1671 x 2212 px.
+const plan = new THREE.Mesh(new THREE.PlaneGeometry(1671 * K, 2212 * K), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }));
+plan.rotation.x = -Math.PI / 2; plan.position.set(X(1671 / 2), FL + 0.06, Z(2212 / 2)); plan.visible = false; plan.renderOrder = 8; scene.add(plan);
+new THREE.TextureLoader().load("plan1973.jpg", t => { t.colorSpace = THREE.SRGBColorSpace; plan.material.map = t; plan.material.needsUpdate = true; }, undefined, () => console.warn("plan image missing"));
+
+// labels -----------------------------------------------------------------------
+const labels = new THREE.Group(); labels.visible = false; scene.add(labels);
+function label(txt, x, y, z, s = 1) { const c = document.createElement("canvas"), g = c.getContext("2d"); g.font = "bold 44px Georgia"; const w = Math.ceil(g.measureText(txt).width) + 24; c.width = w; c.height = 60;
+  g.font = "bold 44px Georgia"; g.fillStyle = "rgba(250,246,236,.85)"; g.fillRect(0, 0, w, 60); g.fillStyle = "#5a2414"; g.fillText(txt, 12, 45); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false })); sp.scale.set(w / 60 * 0.36 * s, 0.36 * s, 1); sp.position.set(x, y, z); sp.renderOrder = 20; labels.add(sp); }
+const LY = FL + 2.2;
+[["kitchen", -1.8, -18.2], ["utility room / furnace", 1.25, -18.6], ["bathroom", 3.3, -18.3], ["kids bedroom", 5.4, -18.0], ["hall", 3.55, -16.1], ["living room", -0.3, -13.9], ["master bedroom", 4.8, -13.6],
+ ["BreezeWay", -5.3, -14.6], ["back bedroom", -5.3, -19.2], ["kids closet", -6.6, -15.6], ["garage", -9.0, -15.0]].forEach(([t, x, z]) => label(t, x, LY, z, 0.9));
+[["one step only porch", 2.05, -10.6], ["Driveway", -8.9, -4.0], ["Fireplug", X(675), Z(2095)], ["apricot tree", X(1375), Z(1015)], ["gooseberry bush", X(1400), Z(1225)], ["\"preak\" (peach) tree", X(1270), Z(715)],
+ ["screen", X(1215), Z(715)], ["clothes line post", X(1130), Z(245)], ["clothes line post", X(1130), Z(835)], ["trash area", X(1035), Z(170)], ["alley", 0, (AL0 + AL1) / 2], ["Rhodes Street", 0, SC],
+ ["batting box screen (1973)", X(338), Z(290)], ["basketball backboard (1973)", X(730), Z(160)], ["shelter on posts (1973)", X(552), Z(812)] ].forEach(([t, x, z]) => label(t, x, 1.9, z, 0.8));
+{ const [nx, nz] = toScene(0, 6); label("N ↑", 14 + nx, 2.5, -8 + nz, 1.2); cylAB([14, 2.0, -8], [14 + nx, 2.0, -8 + nz], 0.08, "hyd"); }
+// house number plate (1981 photo)
+{ const c = document.createElement("canvas"); c.width = 256; c.height = 96; const g = c.getContext("2d"); g.fillStyle = "#f2eee4"; g.fillRect(0, 0, 256, 96); g.strokeStyle = "#333"; g.lineWidth = 4; g.strokeRect(4, 4, 248, 88); g.fillStyle = "#222"; g.font = "bold 70px Georgia"; g.fillText("2021", 40, 74);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.15), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); m.position.set(5.55, FL + 0.95, H.z1 + 0.012); scene.add(m); }
+
+// ---------------------------------------------------------------------------
+// sky, sun, season
+const hemi = new THREE.HemisphereLight(0xcfe2ff, 0xa89c84, 1.1); scene.add(hemi);
+const amb = new THREE.AmbientLight(0xffffff, 0.25); scene.add(amb);
+const sun = new THREE.DirectionalLight(0xfff1d8, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 260 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun); scene.add(sun.target); sun.target.position.set(0, 0, -16);
+const ST = { hour: 10, snow: false, kid: false, plan: false, roofOff: false, x73: false, yaw: 0.0, pitch: -0.03, pos: new THREE.Vector3(-1.5, 0, 14.5), foot: 0, planH: 34, started: false };
+function sunVec(N, hour) { const d = 23.44 * Math.sin(2 * Math.PI * (284 + N) / 365) * Math.PI / 180, phi = LAT * Math.PI / 180, Hh = (hour - 12) * 15 * Math.PI / 180;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(d) + Math.cos(phi) * Math.cos(d) * Math.cos(Hh)); const az = Math.atan2(-Math.cos(d) * Math.sin(Hh), Math.sin(d) * Math.cos(phi) - Math.cos(d) * Math.cos(Hh) * Math.sin(phi));
+  const [x, z] = toScene(az, Math.cos(alt)); return { v: new THREE.Vector3(x, Math.sin(alt), z), alt }; }
+const skyCol = new THREE.Color(); let nightOn = false;
+function applyEnv() {
+  const N = ST.snow ? 70 : 169, { v, alt } = sunVec(N, ST.hour), a = alt * 180 / Math.PI;
+  sun.position.copy(sun.target.position).addScaledVector(v, 120);
+  const day = THREE.MathUtils.smoothstep(a, -4, 10), warm = 1 - THREE.MathUtils.smoothstep(a, 2, 25);
+  if (ST.snow) { sun.intensity = 0.35 * day; hemi.intensity = 1.5 * day + 0.08; skyCol.set(0xc4c8cc).multiplyScalar(0.25 + 0.75 * day); scene.fog.near = 30; scene.fog.far = 600; }
+  else { sun.intensity = 2.7 * day; sun.color.setRGB(1, 0.93 - warm * 0.25, 0.84 - warm * 0.45); hemi.intensity = 1.0 * day + 0.06; skyCol.setRGB(0.53 + warm * 0.3, 0.7 + warm * 0.05, 0.9 - warm * 0.25).multiplyScalar(0.15 + 0.85 * day); scene.fog.near = 80; scene.fog.far = 1500; }
+  amb.intensity = 0.06 + 0.22 * day; scene.background = skyCol; scene.fog.color.copy(skyCol).lerp(new THREE.Color(0xd0c8b8), ST.snow ? 0 : 0.15 * day);
+  nightOn = a < 1; for (const l of LAMPS) l.intensity = nightOn ? 25 : 0; M.lamp.emissive.set(nightOn ? 0xffd9a0 : 0x000000);
+  const hh = Math.floor(ST.hour), mm = Math.round((ST.hour - hh) * 60); $("tmv").textContent = `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, "0")} ${hh < 12 ? "a.m." : "p.m."}`;
+  $("when").textContent = (ST.snow ? "A snowy day in March 1956 (as in the family photo)" : "Saturday 18 June 1955") + ", " + $("tmv").textContent + " (sun for standard time)";
+  vrDirty = true;
+}
+function applySeason() {
+  const s = ST.snow; ground.material.map = s ? T.snow : T.grass; ground.material.needsUpdate = true;
+  M.roof.map = s ? T.snow : T.shingle; M.roof.color.set(s ? 0xffffff : 0xffffff); M.roof.needsUpdate = true;
+  M.shrub.color.set(s ? 0xc9d3cc : 0x3c5f2e); M.conifer.color.set(s ? 0x8fa595 : 0x2f4d2c); M.conc.color.set(s ? 0xf4f6f8 : 0xffffff); M.asph.map = s ? T.snow : T.asph; M.asph.color.set(s ? 0xd8dadc : 0xffffff); M.asph.needsUpdate = true; M.gravel.color.set(s ? 0xe6e8ea : 0xffffff);
+  syncFoliage(); setGroup("wash", !s); applyEnv();
+}
+
+// ---------------------------------------------------------------------------
+// where am I, and what do we know about it
+const SRC = {
+  plan73: "1973 lot plan (family; 1 ft = 2 mm)", p49: "1949 printed plan No. 3 and the 1949 pencil blueprint", snow56: "1956 snow photo", sheet81: "1981 sale sheet", guess: "my guess",
+};
+const ZONES = [
+  { n: "Kitchen", r: [H.x0, X(920), H.z0, Z(1155)], t: `About 10'6" × 11'3" on the 1949 blueprint (12 × 11 on the 1981 sheet). The 1949 plans put the stove and table here and a refrigerator ("R") on the west wall; the 1981 sheet says the range was electric. Counters, colours and the dinette set are my guesses for 1955.` },
+  { n: "Utility room", r: [X(920), X(1048), H.z0, Z(1155)], t: `"Utility room furnace" on the 1973 plan; 7'8" × 11' on the blueprint. The 1981 sheet: gas forced-air heat, gas water heater. The back door opens here onto the walk to the alley. Washer, tub and water heater placed by me.` },
+  { n: "Bathroom", r: [X(1048), X(1130), H.z0, Z(1100)], t: `5'0" × 7'6" on both 1949 plans, tub along the back wall. The only bath (1981 sheet).` },
+  { n: "Hall", r: [X(1048), X(1130), Z(1100), Z(1215)], t: `The carpet notes on the 1973 plan give the hall as 4'6" × 6'2". Linen closet on the west side, coats closet opposite, doors to the bath and both bedrooms.` },
+  { n: "Kids' bedroom", r: [X(1130), H.x1, H.z0, Z(1160)], t: `"kids bedroom" on the 1973 plan, 9' × 11'8" in its carpet note (9'6" × 11'9" on the blueprint). Twin beds are my stand-in.` },
+  { n: "Master bedroom", r: [X(1070), H.x1, Z(1215), H.z1], t: `"master bedroom", 12'6" × 9'10" in the carpet note. The round porthole window in its front wall and the window to its right are from the 1981 photo. The rectangle along the west wall on the 1973 plan is drawn as a low built-in chest (my reading; a full-height wardrobe there would cover the porthole window).` },
+  { n: "Living room", r: [H.x0, X(1070), Z(1155), H.z1], t: `13'3" × 21'2" on the blueprint (22 × 14 on the 1981 sheet). Front door with a one-step porch; the picture window is in the 1956 and 1981 photos. The furniture and the console television are stand-ins for 1955.` },
+  { n: "Breezeway", r: [W.x0, W.x1, Z(1115), W.z1], t: `"BreezeWay" on the 1973 plan; the 1981 sheet calls it a "sunny wood-paneled breezeway or family room" (13 × 11). Knotty pine is my guess at the panelling. Its front window has a louvred (jalousie) section in the 1981 photo. Doors to the living room and the garage; the "kids closet" is in its back corner.` },
+  { n: "Back bedroom", r: [W.x0, W.x1, W.z0, Z(1115)], t: `"back bedroom" on the 1973 plan, behind the breezeway. It is not on the 1949 plans, and the 1956 photo can't show it, so I don't know if it was there yet in 1955.` },
+  { n: "Garage", r: [G.x0, G.x1, G.z0, G.z1], t: `Attached garage "with attic" (1981 sheet). Front gable and overhead door with rows of small windows from the 1956 photo. The thick line along the back wall on the 1973 plan is drawn as a workbench; the back door opens onto a small stoop.` },
+  { n: "Front porch", r: [X(965), X(1085), Z(1385), Z(1460)], t: `"one step only porch" (1973 plan). The hood over the door is in the 1956 photo; the mailbox on its post is in the 1956 and 1981 photos.` },
+  { n: "Back yard", r: [X(360), X(1465), Z(135), Z(1165)], t: `From the 1973 plan: the walk from the back door to the alley gate and "trash area", two clothes-line posts, the "preak" (peach) tree with a screen beside it, the apricot tree, a screen along the east fence, and a tree marked x. The batting screen, basketball backboard and "shelter on posts" are on the 1973 plan too, but they are hidden for 1955 (button "1973 yard"). The east lawn ran to the fence beyond the apricot tree; part of it was sold to the neighbour after 1981 (family), which is why the lot is narrower today.` },
+  { n: "Front yard", r: [X(360), X(1465), Z(1165), Z(1980)], t: `From the 1973 plan: the driveway along the west side, the walk from the porch angled toward the street, the gooseberry bush and two trees marked x. The 1956 photo shows big rounded shrubs along the front of the house and a small evergreen near the drive. The 1981 sheet says the front and back yards were both fenced, but the 1956 snow photo shows no fence across the front, so the front-yard fence appears only with "1973 yard". When the back-yard chain-link went up is not known. The east lawn was wider than today's: part of it was sold to the neighbour after 1981 (family).` },
+  { n: "Sidewalk and parkway", r: [-300, 300, Z(1980), CURB], t: `Sidewalk and the grass strip with the fire plug (1973 plan; red in the 1956 photo). The trees along the parkway are placeholders, apart from the one marked on the plan.` },
+  { n: "Rhodes Street", r: [-300, 300, CURB, FAR], t: `Rhodes Street runs north-east toward the steel works (OpenStreetMap). House numbers rise toward the north-east: 2001 is the corner lot at Staunton St (Street View). The street's 1955 width and surface are assumptions, and the houses across the street are placeholders.` },
+  { n: "The alley", r: [-300, 300, AL1, AL0 + 0.2], t: `The 1973 plan shows a gate at the back of the lot; OpenStreetMap shows an alley about 43 m behind the street's centre line. Gravel and the wooden utility poles are my assumptions (the 1956 photo shows wires behind the house).` },
+];
+function zoneAt(x, z) { if (z > FAR + 0.15) return { n: "Across Rhodes Street", t: "The houses across the street are placeholders, not the real neighbours. From the far sidewalk the view of 2021 is close to the 1956 snow photo's." }; for (const q of ZONES) if (x >= q.r[0] && x <= q.r[1] && z >= q.r[2] && z <= q.r[3]) return q; return { n: "A neighbour's lot", t: "Most neighbouring houses are placeholders: generic houses of the 1910s–1950s, one to a 75-foot lot. The white cottage at 2001, the brick bungalow beside it and the green cottage north-east of 2021 are rough copies of houses seen in Street View today." }; }
+let lastZone = null;
+function showZone(force) { const z = ST.plan ? { n: "Bird's-eye view", t: "Roof and ceilings removed. Press O to lay the 1973 plan on the ground and compare. W/A/S/D pan; the mouse wheel zooms." } : zoneAt(ST.pos.x, ST.pos.z);
+  if (z === lastZone && !force) return; lastZone = z; $("where").textContent = z.n; $("note").innerHTML = z.t; vrDirty = true; }
+
+// ---------------------------------------------------------------------------
+// places
+const PLACES = [
+  ["Across Rhodes Street (the 1956 photo's view)", -1.5, ACROSS - 0.6, 0.0, -0.02],
+  ["Front walk", 3.0, -4.0, 0.18, -0.05], ["On the porch at the front door", 2.1, -10.75, 0.0, -0.05],
+  ["Living room from the front door", 2.1, -12.35, 0.95, -0.12], ["Kitchen", -0.6, -16.7, 0.75, -0.15], ["Utility room and back door", 1.3, -16.5, 0.25, -0.15],
+  ["Hall, looking into the bathroom", 3.55, -15.4, 0.0, -0.2], ["Kids' bedroom", 4.55, -16.5, -0.8, -0.15], ["Master bedroom", 3.5, -14.45, -2.3, -0.15],
+  ["Breezeway", -3.95, -13.9, 1.5, -0.12], ["Back bedroom", -5.1, -16.4, 0.15, -0.15], ["Garage", -7.6, -14.6, 1.25, -0.15], ["Driveway and the family car", -5.0, -1.2, 0.35, -0.08],
+  ["Back door, looking up the walk to the alley", 0.95, -20.5, 0.0, -0.05], ["Back yard by the clothes line", 2.4, -27.5, 3.0, -0.05], ["At the alley gate, looking back at the house", 3.0, -38.2, 3.14, -0.04],
+  ["East side gate and the apricot tree", 8.3, -14.6, 0.2, -0.05], ["Bird's-eye: the house and lot (roof off)", 0, -17, 0, 0, 34], ["Bird's-eye: the block", 0, -12, 0, 0, 110],
+];
+const sel = $("places"); PLACES.forEach((p, i) => { const o = document.createElement("option"); o.value = i; o.textContent = p[0]; sel.appendChild(o); });
+let placeI = 0;
+function goPlace(i) { placeI = (i + PLACES.length) % PLACES.length; const [, x, z, yaw, pitch, ph] = PLACES[placeI]; sel.value = placeI;
+  ST.pos.set(x, 0, z); ST.yaw = yaw; ST.pitch = pitch; if (ph) { ST.planH = ph; setPlan(true); } else setPlan(false); ST.foot = floorAt(x, z, 9); if (renderer.xr.isPresenting) vrFace(yaw); showZone(true); }
+sel.onchange = () => goPlace(+sel.value);
+
+// ---------------------------------------------------------------------------
+// movement
+function floorAt(x, z, cur) { let y = 0; for (const f of FLOORS) if (x >= f.x0 - 0.05 && x <= f.x1 + 0.05 && z >= f.z0 - 0.05 && z <= f.z1 + 0.05 && f.y <= cur + 0.45) y = Math.max(y, f.y); return y; }
+const RAD = 0.22;
+function moveTo(nx, nz) {
+  if (ST.plan) { ST.pos.x = nx; ST.pos.z = nz; return; }
+  let x = nx, z = nz; const fy = ST.foot;
+  for (let it = 0; it < 3; it++) {
+    for (const s of SEGS) { if (s.g && !(GROUPS[s.g] && GROUPS[s.g][0].visible)) continue; if (s.y1 < fy + 0.3 || s.y0 > fy + 1.5) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1e-9; let t = ((x - s.ax) * dx + (z - s.az) * dz) / L2; t = Math.max(0, Math.min(1, t));
+      const px = s.ax + dx * t, pz = s.az + dz * t, ex = x - px, ez = z - pz, d = Math.hypot(ex, ez); if (d < RAD) { if (d < 1e-6) continue; x = px + ex / d * RAD; z = pz + ez / d * RAD; } }
+    for (const [cx, cz, r] of CIRC) { const ex = x - cx, ez = z - cz, d = Math.hypot(ex, ez), m = r + RAD; if (d < m && d > 1e-6) { x = cx + ex / d * m; z = cz + ez / d * m; } }
+  }
+  const ny = floorAt(x, z, fy); if (ny - fy > 0.45) return; ST.pos.x = x; ST.pos.z = z;
+}
+const keys = {}; addEventListener("keydown", e => { if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return; keys[e.code] = true; const k = e.key.toLowerCase();
+  if (k === "p") goPlace(placeI + 1); if (k === "m") setPlan(!ST.plan); if (k === "r") setRoof(!ST.roofOff); if (k === "o") setOver(!plan.visible); if (k === "l") setLab(!labels.visible);
+  if (k === "n") setSnow(!ST.snow); if (k === "c") setKid(!ST.kid); if (k === "t") { ST.hour = ST.hour >= 20.5 ? 6 : ST.hour + 1.5; $("tm").value = ST.hour; applyEnv(); } if (k === "h") $("help").hidden = !$("help").hidden;
+  if (k.startsWith("arrow")) e.preventDefault(); });
+addEventListener("keyup", e => keys[e.code] = false);
+let drag = null; const cv = $("c");
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (ST.plan) { const c = Math.cos(ST.yaw), s = Math.sin(ST.yaw), k = ST.planH / innerHeight * 1.2; ST.pos.x -= (dx * c + dy * s) * k; ST.pos.z -= (-dx * s + dy * c) * k; return; }
+  ST.yaw -= dx * 0.0045; ST.pitch = Math.max(-1.45, Math.min(1.45, ST.pitch - dy * 0.0045)); });
+cv.addEventListener("pointerup", () => drag = null); cv.addEventListener("pointercancel", () => drag = null);
+cv.addEventListener("wheel", e => { if (ST.plan) { ST.planH = Math.max(8, Math.min(220, ST.planH * Math.exp(e.deltaY * 0.001))); syncFoliage(); } else camera.fov = Math.max(30, Math.min(90, camera.fov * Math.exp(e.deltaY * 0.0008))); camera.updateProjectionMatrix(); e.preventDefault(); }, { passive: false });
+const padState = { up: false, dn: false }; for (const [id, k] of [["pUp", "up"], ["pDn", "dn"]]) { const b = $(id); b.onpointerdown = e => { padState[k] = true; e.preventDefault(); }; b.onpointerup = b.onpointerleave = () => padState[k] = false; }
+if (matchMedia("(pointer: coarse)").matches) $("pad").style.display = "flex";
+
+// toggles
+const tog = (id, on) => $(id).classList.toggle("on", on);
+function setPlan(v) { ST.plan = v; camera.near = v ? 2 : 0.05; camera.updateProjectionMatrix(); tog("bPlan", v); setGroup("roof", !(v || ST.roofOff)); if (v) { setLab(true); } showZone(true); syncFoliage(); }
+function syncFoliage() { setGroup("foliage", !ST.snow && !(ST.plan && ST.planH < 60)); }
+function setRoof(v) { ST.roofOff = v; tog("bRoof", v); setGroup("roof", !(v || ST.plan)); }
+function setOver(v) { plan.visible = v; tog("bOver", v); }
+function setLab(v) { labels.visible = v; tog("bLab", v); }
+function setSnow(v) { ST.snow = v; tog("bSnow", v); applySeason(); }
+function setKid(v) { ST.kid = v; tog("bKid", v); }
+function set73(v) { ST.x73 = v; tog("b73", v); setGroup("x73", v); }
+$("bPlan").onclick = () => setPlan(!ST.plan); $("bRoof").onclick = () => setRoof(!ST.roofOff); $("bOver").onclick = () => setOver(!plan.visible); $("bLab").onclick = () => setLab(!labels.visible);
+$("bSnow").onclick = () => setSnow(!ST.snow); $("bKid").onclick = () => setKid(!ST.kid); $("b73").onclick = () => set73(!ST.x73);
+$("tm").oninput = e => { ST.hour = +e.target.value; applyEnv(); };
+$("go").onclick = () => { $("start").style.display = "none"; ST.started = true; };
+$("bSrc").onclick = () => { const s = $("src"); s.style.display = s.style.display === "block" ? "none" : "block"; };
+$("src").onclick = () => $("src").style.display = "none";
+$("src").innerHTML = `<h3 style="margin-top:0">Sources and guesses (click to close)</h3>
+<p><b>Placed from family documents</b></p><ul>
+<li><b>1973 lot plan</b> ("Lot at 2021 Rhodes St., Madison, Illinois; scale 1 foot = 2 millimeters; dated 21 March 1973"), with room and yard labels added later. Every wall, door, walk, fence, tree, post and screen in the lot was placed from this drawing, at the scale of its own 10-ft bar. Press O to see it laid on the ground, and M for a view from above.</li>
+<li><b>1949 printed plan ("Plan No. 3", 32' amended to 34' × 26') and 1949 pencil blueprint</b>: the original house; room sizes and the kitchen, bath and utility layout.</li>
+<li><b>1956 snow photo</b>: front-gabled garage with overhead door and small window lights, the breezeway, the hood over the front door, big foundation shrubs, a small evergreen by the drive, red fire plug, mailbox on a post, a chimney, wires behind the house.</li>
+<li><b>1981 sale sheet</b> (photo and particulars): brick ranch, lot 75 × 120 ft, round porthole window in a ring of brick beside the door, picture windows, gutters and downspouts, gas forced-air heat, electric range, "sunny wood-paneled breezeway or family room", "attached garage with attic", fenced front and back yards, room sizes.</li></ul>
+<p><b>Location</b> (family): north side of Rhodes Street between Staunton St / McNair Ave and Milan Ave. <b>OpenStreetMap</b> gives the streets and alleys around the block (Rhodes runs about 48° east of north here). <b>Google Street View</b> (recent years) put the house on the fourth lot from Staunton St (2001 at the corner, 2015 next door, now vacant) and shows the brick ranch with its white garage gable still standing; the small white cottage at 2001, the brown-brick bungalow next to it and the green cottage to the north-east are modelled roughly from those views, assuming they stood in 1955.</p>
+<p><b>Family</b>: the 1973 plan and its 10-ft scale bar are correct (the model uses the bar: 15.46 drawing pixels per foot); the east lawn was narrowed by a sale to the neighbour after 1981, so today's parcel is smaller. At the bar's scale the lot runs 119 ft from the sidewalk to the back fence, matching the 1981 sheet's 120 ft, and the alley in OpenStreetMap lands within about a metre of the plan's back gate. No Sanborn fire-insurance map of Madison is in the Library of Congress's online collection (Granite City is covered in 1907, 1921 and 1950).</p>
+<p><b>Guesses</b> (to be corrected): all furniture, wall colours and floor coverings; roof pitches; window heights; whether the back bedroom, the fences and the screens existed in 1955; the other neighbouring houses, street trees, cars, poles and the steel works (placeholders); the clock time is sun time without daylight saving.</p>
+<p>The batting screen, basketball backboard and shelter on posts from the 1973 plan are hidden for 1955; the button "1973 yard extras" shows them.</p>`;
+
+// ---------------------------------------------------------------------------
+// VR
+let vrYaw = 0, vrPrev = null, snapOK = true, vrDirty = true, vrPanelOn = true;
+const vrC = document.createElement("canvas"); vrC.width = 1024; vrC.height = 512; const vrT = new THREE.CanvasTexture(vrC); vrT.colorSpace = THREE.SRGBColorSpace;
+const vrPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ map: vrT, transparent: true, depthTest: false, toneMapped: false, fog: false }));
+vrPanel.renderOrder = 30; vrPanel.visible = false; vrPanel.position.set(0, 0.09, -0.06); vrPanel.rotation.x = -0.9;
+for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); rig.add(c); c.addEventListener("connected", e => { if (e.data.handedness === "left") c.add(vrPanel); }); }
+function drawVR() { vrDirty = false; const g = vrC.getContext("2d"), W2 = 1024, H2 = 512; g.clearRect(0, 0, W2, H2); g.fillStyle = "rgba(250,246,236,.93)"; g.beginPath(); g.roundRect(0, 0, W2, H2, 24); g.fill();
+  g.fillStyle = "#6b2d1a"; g.font = "bold 40px Georgia"; g.fillText(lastZone ? lastZone.n : "", 26, 56); g.fillStyle = "#333"; g.font = "26px Georgia"; g.fillText($("when").textContent.slice(0, 70), 26, 96);
+  g.font = "27px Georgia"; let y = 140, line = ""; const txt = (lastZone ? lastZone.t : "").replace(/<[^>]+>/g, ""); for (const w of txt.split(" ")) { if (g.measureText(line + w).width > W2 - 52) { g.fillText(line, 26, y); y += 34; line = ""; if (y > 430) break; } line += w + " "; } if (y <= 430) g.fillText(line, 26, y);
+  g.fillStyle = "#666"; g.font = "22px Arial"; g.fillText("L stick walk · R stick turn · A/B next/previous place · X winter · Y hide panel", 26, 490); vrT.needsUpdate = true; }
+async function enterVR() { let s; try { s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] }); }
+  catch (e) { $("start").style.display = "none"; $("where").textContent = "VR could not start here"; $("note").textContent = "An embedded page can be refused VR. Open the page directly in the headset's browser."; return; }
+  $("start").style.display = "none"; ST.started = true; if (ST.plan) setPlan(false);
+  renderer.xr.setReferenceSpaceType("local-floor"); renderer.xr.setFoveation(1); await renderer.xr.setSession(s); vrPrev = null; vrYaw = ST.yaw; vrPanel.visible = true; vrDirty = true;
+  s.addEventListener("end", () => { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); vrPanel.visible = false; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }); }
+if (navigator.xr) navigator.xr.isSessionSupported("immersive-vr").then(ok => { if (!ok) return; for (const id of ["bVR", "go2"]) { $(id).hidden = false; $(id).onclick = enterVR; } }).catch(() => {});
+const headYaw = () => new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y;
+function vrFace(yaw) { vrYaw = yaw - headYaw(); }
+const prevB = {}; const tap = (k, gp, i) => { const p = !!gp.buttons[i]?.pressed, was = prevB[k + i]; prevB[k + i] = p; return p && !was; };
+function vrStep(dt) {
+  let mv = 0, mx = 0; for (const src of renderer.xr.getSession()?.inputSources || []) { const gp = src.gamepad; if (!gp) continue; const ax = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0] || 0, ay = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1] || 0;
+    if (src.handedness === "right") { if (Math.abs(ax) > 0.7 && snapOK) { vrYaw -= Math.sign(ax) * Math.PI / 6; snapOK = false; } else if (Math.abs(ax) < 0.3) snapOK = true; if (tap("R", gp, 4)) goPlace(placeI + 1); if (tap("R", gp, 5)) goPlace(placeI - 1); }
+    else { if (Math.abs(ay) > 0.15) mv = -ay; if (Math.abs(ax) > 0.15) mx = ax; if (tap("L", gp, 4)) setSnow(!ST.snow); if (tap("L", gp, 5)) { vrPanelOn = !vrPanelOn; } } }
+  vrPanel.visible = vrPanelOn;
+  const lx = camera.position.x, lz = camera.position.z, c = Math.cos(vrYaw), s = Math.sin(vrYaw);
+  if (vrPrev) { const dx = lx - vrPrev.x, dz = lz - vrPrev.z; if (Math.abs(dx) + Math.abs(dz) < 0.5) moveTo(ST.pos.x + c * dx + s * dz, ST.pos.z - s * dx + c * dz); }
+  vrPrev = { x: lx, z: lz };
+  if (mv || mx) { const hy = vrYaw + headYaw(), sp = 1.5 * dt; moveTo(ST.pos.x + (-Math.sin(hy) * mv + Math.cos(hy) * mx) * sp, ST.pos.z + (-Math.cos(hy) * mv - Math.sin(hy) * mx) * sp); }
+  ST.foot += (floorAt(ST.pos.x, ST.pos.z, ST.foot) - ST.foot) * Math.min(1, dt * 10);
+  rig.rotation.y = vrYaw; rig.position.set(ST.pos.x - (c * lx + s * lz), ST.foot, ST.pos.z - (-s * lx + c * lz));
+}
+
+// ---------------------------------------------------------------------------
+const clk = new THREE.Clock(); let zoneT = 0;
+function frame() {
+  const dt = Math.min(clk.getDelta(), 0.1);
+  if (renderer.xr.isPresenting) { vrStep(dt); if (vrDirty) drawVR(); }
+  else {
+    let f = (keys.KeyW || keys.ArrowUp || padState.up ? 1 : 0) - (keys.KeyS || keys.ArrowDown || padState.dn ? 1 : 0), sd = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    if (!ST.plan) { if (keys.ArrowLeft) ST.yaw += 1.6 * dt; if (keys.ArrowRight) ST.yaw -= 1.6 * dt; } else { sd += (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); }
+    if (f || sd) { const sp = (ST.plan ? ST.planH * 0.5 : (keys.ShiftLeft || keys.ShiftRight ? 3.2 : 1.4)) * dt, c = Math.cos(ST.yaw), s = Math.sin(ST.yaw);
+      moveTo(ST.pos.x + (-s * f + c * sd) * sp, ST.pos.z + (-c * f - s * sd) * sp); }
+    if (ST.plan) { camera.position.set(ST.pos.x, ST.planH, ST.pos.z); camera.rotation.set(-Math.PI / 2 + 0.001, ST.yaw, 0, "YXZ"); }
+    else { ST.foot += (floorAt(ST.pos.x, ST.pos.z, ST.foot) - ST.foot) * Math.min(1, dt * 10); camera.position.set(ST.pos.x, ST.foot + (ST.kid ? 0.95 : 1.62), ST.pos.z); camera.rotation.set(ST.pitch, ST.yaw, 0, "YXZ"); }
+  }
+  zoneT += dt; if (zoneT > 0.25) { zoneT = 0; showZone(); }
+  renderer.render(scene, camera);
+}
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+applySeason(); goPlace(0);
+window.__R = { moveTo, floorAt, ST, goPlace, setPlan, setRoof, setOver, setLab, setSnow, set73, setKid, applyEnv, scene, camera, renderer, frame, X, Z, SEGS, FLOORS, M, GROUPS };
+if (!IS_REC) renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>
