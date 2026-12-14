@@ -103,9 +103,8 @@ const T = {
   lino: ctex(256, 256, 0.46, 0.46, (g, w, h, r) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { noise(g, w, h, r, "rgba(0,0,0,0)", 0, 0); g.fillStyle = (i + j) % 2 ? "#e8dfc4" : "#3f6f5b"; g.fillRect(i * w / 2, j * h / 2, w / 2, h / 2); } for (let k = 0; k < 2000; k++) { g.fillStyle = `rgba(255,255,255,${r() * .12})`; g.fillRect(r() * w, r() * h, 2, 2); } }),
   btile: ctex(256, 256, 0.5, 0.5, (g, w, h, r) => { g.fillStyle = "#f3f1ea"; g.fillRect(0, 0, w, h); g.strokeStyle = "#bdbab0"; g.lineWidth = 1.5; for (let i = 0; i <= 10; i++) { g.beginPath(); g.moveTo(i * w / 10, 0); g.lineTo(i * w / 10, h); g.stroke(); g.beginPath(); g.moveTo(0, i * h / 10); g.lineTo(w, i * h / 10); g.stroke(); } }),
   atile: ctex(256, 256, 0.92, 0.92, (g, w, h, r) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = new THREE.Color((i + j) % 2 ? "#8a7d6a" : "#6c5e4c").offsetHSL(0, 0, (r() - .5) * .05); g.fillStyle = "#" + c.getHexString(); g.fillRect(i * w / 4, j * h / 4, w / 4 - 1, h / 4 - 1); } for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(255,255,255,${r() * .1})`; g.fillRect(r() * w, r() * h, 2, 1); } }),
-  pine: ctex(256, 512, 1.2, 2.4, (g, w, h, r) => { const n = 8, bw = w / n; for (let i = 0; i < n; i++) { const c = new THREE.Color("#c58e4f").offsetHSL((r() - .5) * .02, 0, (r() - .5) * .08); g.fillStyle = "#" + c.getHexString(); g.fillRect(i * bw, 0, bw, h);
+  pine: ctex(256, 512, 1.2, 2.4, (g, w, h, r) => { const n = 8, bw = w / n; for (let i = 0; i < n; i++) { const c = new THREE.Color("#9c5a32").offsetHSL((r() - .5) * .015, 0, (r() - .5) * .05); g.fillStyle = "#" + c.getHexString(); g.fillRect(i * bw, 0, bw, h);
       for (let k = 0; k < 30; k++) { g.strokeStyle = `rgba(110,60,20,${0.1 + r() * 0.15})`; g.beginPath(); const x = i * bw + r() * bw; g.moveTo(x, 0); g.bezierCurveTo(x + (r() - .5) * 8, h / 3, x + (r() - .5) * 8, 2 * h / 3, x, h); g.stroke(); }
-      if (r() < 0.6) { const kx = i * bw + bw * (0.3 + r() * 0.4), ky = r() * h; g.fillStyle = "rgba(120,65,25,.55)"; g.beginPath(); g.ellipse(kx, ky, 2.5, 3.5, 0, 0, 7); g.fill(); g.strokeStyle = "rgba(120,65,25,.25)"; g.beginPath(); g.ellipse(kx, ky, 5, 8, 0, 0, 7); g.stroke(); }
       g.fillStyle = "rgba(60,30,10,.7)"; g.fillRect(i * bw, 0, 2, h); } }),
   plaster: ctex(128, 128, 2, 2, (g, w, h, r) => noise(g, w, h, r, "#ffffff", 0.05, 800, 2)),
   chain: ctex(64, 64, 0.06, 0.06, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = "rgba(150,155,155,1)"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.closePath(); g.stroke(); }),
@@ -116,7 +115,7 @@ const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.8
 const M = {
   brick: std({ map: T.brick, roughness: 0.92 }), brick2: std({ map: T.brick2, roughness: 0.92 }), buff: std({ map: T.buff, roughness: 0.92 }),
   plaster: std({ map: T.plaster, color: 0xf1ebdd }), kitwall: std({ map: T.plaster, color: 0xf3e6a8 }), bathwall: std({ map: T.plaster, color: 0xcfe3df }),
-  pine: std({ map: T.pine, roughness: 0.6 }), oak: std({ map: T.oak, roughness: 0.45 }), lino: std({ map: T.lino, roughness: 0.4 }), btile: std({ map: T.btile, roughness: 0.3 }), atile: std({ map: T.atile, roughness: 0.5 }),
+  pine: std({ map: T.pine, roughness: 0.22, metalness: 0.05 }), oak: std({ map: T.oak, roughness: 0.45 }), lino: std({ map: T.lino, roughness: 0.4 }), btile: std({ map: T.btile, roughness: 0.3 }), atile: std({ map: T.atile, roughness: 0.5 }),
   conc: std({ map: T.conc, roughness: 0.95 }), asph: std({ map: T.asph, roughness: 0.95 }), gravel: std({ map: T.gravel }),
   roof: std({ map: T.shingle, roughness: 0.95, side: THREE.DoubleSide }), siding: std({ map: T.siding, roughness: 0.7 }),
   sidY: std({ map: T.siding, color: 0xf1e3a6 }), sidG: std({ map: T.siding, color: 0xc9dcc0 }), sidB: std({ map: T.siding, color: 0xc2ccd6 }), sidGr: std({ map: T.siding, color: 0xb9b5ad }),
@@ -124,7 +123,7 @@ const M = {
   glass: std({ color: 0x9fb8c8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
   dglass: std({ color: 0x2b3440, roughness: 0.15, metalness: 0.3 }),
   door: std({ color: 0xf2efe6, roughness: 0.5 }), wood: std({ color: 0x8a5a33, roughness: 0.55 }), dwood: std({ color: 0x4d3020, roughness: 0.5 }), lwood: std({ color: 0xb98a58, roughness: 0.6 }),
-  sofa: std({ color: 0x5d7a63 }), chair: std({ color: 0xc89a3c }), rug: std({ color: 0x7a2e2e }), rug2: std({ color: 0x4c6075 }), spread: std({ color: 0xece5d2 }), spread2: std({ color: 0x8fb0c9 }), spread3: std({ color: 0xd99a94 }),
+  sofa: std({ color: 0x5d7a63 }), pink: std({ map: T.plaster, color: 0xe0aeb8, roughness: 0.9 }), sofa2: std({ color: 0x5a6b55, roughness: 0.95 }), piano: std({ color: 0x2b1810, roughness: 0.3 }), keys: std({ color: 0xf4efe2 }), chair2: std({ color: 0x4a5340, roughness: 0.95 }), dwood: std({ color: 0x3b2416, roughness: 0.5 }), photo: std({ color: 0xc9c3b4, roughness: 0.4 }), rugR: std({ color: 0xe6d6cf, roughness: 1 }), door2: std({ color: 0x3d2824, roughness: 0.45 }), fanlite: std({ color: 0xece6d8, emissive: 0x77705f, side: THREE.DoubleSide }), door3: std({ color: 0x241715, roughness: 0.45 }), butter: std({ color: 0xe8d9a8 }), chair: std({ color: 0xc89a3c }), rug: std({ color: 0x7a2e2e }), rug2: std({ color: 0x4c6075 }), spread: std({ color: 0xece5d2 }), spread2: std({ color: 0x8fb0c9 }), spread3: std({ color: 0xd99a94 }),
   enamel: std({ color: 0xf4f4f0, roughness: 0.25 }), chrome: std({ color: 0xe4e6ea, roughness: 0.25, metalness: 0.35 }), black: std({ color: 0x1b1b1b, roughness: 0.6 }),
   galv: std({ color: 0xb4b8b6, roughness: 0.45, metalness: 0.25 }), furnace: std({ color: 0x7d8a7a, roughness: 0.6 }), counter: std({ color: 0xe2c94e, roughness: 0.35 }), cab: std({ color: 0xf3f0e4, roughness: 0.5 }),
   bark: std({ color: 0x5a4a3c, roughness: 1 }), leaf: std({ color: 0x4f7a34, roughness: 0.9 }), leaf2: std({ color: 0x3f6a2c, roughness: 0.9 }), conifer: std({ color: 0x2f4d2c, roughness: 0.9 }), shrub: std({ color: 0x3c5f2e, roughness: 0.95 }),
@@ -299,7 +298,6 @@ for (const zz of [-16.3, -15.5]) box(X(610) + 0.06, X(610) + 0.075, FL + 0.9, FL
 // ceilings
 box(H.x0, H.x1, CEIL, CEIL + 0.04, H.z0, H.z1, "ceil", "roof"); box(W.x0, W.x1, CEIL, CEIL + 0.04, W.z0, W.z1, "ceil", "roof"); box(G.x0, G.x1, 2.55, 2.59, G.z0, G.z1, "ceil", "roof");
 // doors standing open
-leaf(X(1055) - 0.04, H.z1 - 0.25, 0, -1, 0.86, FL, 2.0);              // front door, inward
 leaf(X(990) - 0.04, H.z0 + 0.25, 0, 1, 0.82, FL, 1.98);               // back door, inward
 leaf(X(840), Z(1155) - 0.06, 0, -1, 0.75, FL, 2.0); leaf(3.9, Z(1100) + 0.06, 0, -1, 0.66, FL, 2.0); leaf(X(1130) + 0.06, -16.22, 1, 0, 0.7, FL, 2.0);
 leaf(3.98, Z(1215) + 0.06, 0, 1, 0.74, FL, 2.0); leaf(X(680), Z(1115) - 0.06, 0, -1, 0.75, FL, 2.0); leaf(H.x0 + 0.25, Z(1290), 1, 0, 0.75, FL, 2.0);
@@ -346,13 +344,46 @@ F(1.65, 2.4, 0.55, 0.9, -19.5, -19.0, "galv");
 F(X(1048) + 0.07, X(1130) - 0.07, 0, 0.42, -19.48, -18.74, "enamel"); F(X(1048) + 0.15, X(1130) - 0.15, 0.36, 0.425, -19.4, -18.82, "bathwall");
 F(2.57, 2.78, 0.38, 0.8, -18.15, -17.75, "enamel"); cyl(2.98, FL, -17.95, 0.17, 0.13, 0.4, "enamel", "main", 12);
 F(2.57, 3.0, 0.72, 0.88, -17.67, -17.28, "enamel"); F(2.565, 2.58, 1.1, 1.65, -17.65, -17.3, "chrome");
-// living room: sofa against the kitchen wall, armchairs, coffee table, console television, floor lamp, rug
-F(-1.3, 2.4, 0, 0.005, -15.4, -12.5, "rug");
-F(-1.1, 1.0, 0, 0.42, -16.0, -15.2, "sofa"); F(-1.1, 1.0, 0.42, 0.85, -16.0, -15.8, "sofa"); F(-1.2, -1.0, 0, 0.62, -16.0, -15.2, "sofa"); F(0.9, 1.1, 0, 0.62, -16.0, -15.2, "sofa");
-F(-0.6, 0.6, 0.38, 0.42, -14.9, -14.4, "wood"); for (const [a, b] of [[-0.55, -14.85], [0.55, -14.85], [-0.55, -14.45], [0.55, -14.45]]) F(a - 0.02, a + 0.02, 0, 0.38, b - 0.02, b + 0.02, "wood");
-F(2.25, 2.78, 0, 0.78, -14.3, -13.5, "tv"); F(2.24, 2.25, 0.4, 0.7, -14.2, -13.6, "screen");
-for (const [a, b] of [[-2.75, -12.45], [1.75, -15.0]]) { F(a - 0.38, a + 0.38, 0, 0.42, b - 0.36, b + 0.36, "chair"); F(a - 0.38, a + 0.38, 0.42, 0.9, b - 0.36, b - 0.22, "chair"); }
-cyl(-2.95, FL, -15.7, 0.12, 0.12, 0.03, "chrome"); cyl(-2.95, FL, -15.7, 0.015, 0.015, 1.4, "chrome", "main", 6); { const g = new THREE.CylinderGeometry(0.15, 0.24, 0.28, 14, 1, true); g.translate(-2.95, FL + 1.45, -15.7); add(g, "lamp"); }
+// living room, as the family remembers it: couch under the picture window (south wall), small TV on the east wall,
+// two chairs on the north wall with a small table between, small desk in the north-west corner, piano on the west wall in the south-west corner.
+// Wall colour, arched opening to the hall, TV on a wire stand, pictures, round rug and the dark front door with its fan light: 1967 photo looking east.
+{ const LW = -3.338, LE = 2.897, LN = -16.205, LS = -12.079, k = 0.006;   // inner faces of the living room
+  wall("x", LS - k, LW, LE, 0.01, FL, CEIL, "pink", [wn(-2.6, 0.45, 0.5, 2.05), dr(X(1000), X(1055))], false);
+  wall("x", LN + k, LW, X(1048), 0.01, FL, CEIL, "pink", [dr(X(790), X(840))], false);
+  wall("z", LW + k, LN, LS, 0.01, FL, CEIL, "pink", [dr(Z(1250), Z(1290))], false);
+  wall("z", LE - k, Z(1215), LS, 0.01, FL, CEIL, "pink", [], false);
+  // round-headed opening to the hall (left end of the east wall in the 1967 photo)
+  { const a = LN, b = Z(1215), r = (b - a) / 2, mid = (a + b) / 2, spring = FL + 1.78, n = 48;
+    for (let i = 0; i < n; i++) { const u0 = a + i * (b - a) / n, u1 = u0 + (b - a) / n, u = (u0 + u1) / 2 - mid, y = spring + Math.sqrt(Math.max(0, r * r - u * u));
+      box(X(1070) - 0.06, X(1070) + 0.06, y, CEIL, u0, u1, "plaster"); box(LE - k - 0.005, LE - k + 0.005, y, CEIL, u0, u1, "pink"); } }
+  // couch in front of the picture window
+  F(-1.85, 0.3, 0, 0.42, LS - 0.88, LS - 0.02, "sofa2"); F(-1.85, 0.3, 0.42, 0.82, LS - 0.25, LS - 0.02, "sofa2");
+  F(-2.0, -1.85, 0, 0.62, LS - 0.88, LS - 0.02, "sofa2"); F(0.3, 0.45, 0, 0.62, LS - 0.88, LS - 0.02, "sofa2"); rectSegs(-2.0, 0.45, LS - 0.88, LS);
+  // piano against the west wall, south-west corner, and its bench
+  F(LW, LW + 0.6, 0, 1.27, -13.55, -12.12, "piano"); F(LW + 0.6, LW + 0.82, 0.68, 0.76, -13.5, -12.17, "piano"); F(LW + 0.6, LW + 0.82, 0.76, 0.765, -13.45, -12.22, "keys");
+  F(LW + 0.62, LW + 0.66, 0, 0.68, -13.5, -13.46, "piano"); F(LW + 0.62, LW + 0.66, 0, 0.68, -12.21, -12.17, "piano"); rectSegs(LW, LW + 0.82, -13.55, -12.12);
+  F(LW + 1.0, LW + 1.36, 0, 0.5, -13.2, -12.5, "piano"); rectSegs(LW + 1.0, LW + 1.36, -13.2, -12.5);
+  // small desk in the north-west corner, with its chair
+  F(LW, LW + 0.75, 0.72, 0.76, LN, LN + 0.5, "wood"); F(LW, LW + 0.32, 0, 0.72, LN, LN + 0.5, "wood"); F(LW + 0.7, LW + 0.74, 0, 0.72, LN + 0.02, LN + 0.48, "wood"); rectSegs(LW, LW + 0.75, LN, LN + 0.5);
+  F(LW + 0.25, LW + 0.65, 0.44, 0.48, LN + 0.55, LN + 0.95, "wood"); F(LW + 0.25, LW + 0.65, 0.48, 0.9, LN + 0.91, LN + 0.95, "wood");
+  // two upholstered chairs on the north wall, small table between
+  for (const cx of [0.75, 2.3]) { F(cx - 0.42, cx + 0.42, 0, 0.44, LN, LN + 0.82, "chair2"); F(cx - 0.42, cx + 0.42, 0.44, 0.95, LN, LN + 0.2, "chair2"); F(cx - 0.42, cx - 0.3, 0.44, 0.65, LN, LN + 0.82, "chair2"); F(cx + 0.3, cx + 0.42, 0.44, 0.65, LN, LN + 0.82, "chair2"); rectSegs(cx - 0.42, cx + 0.42, LN, LN + 0.82); }
+  F(1.3, 1.75, 0.6, 0.63, LN + 0.05, LN + 0.5, "wood"); for (const [a, b] of [[1.33, LN + 0.08], [1.72, LN + 0.08], [1.33, LN + 0.47], [1.72, LN + 0.47]]) F(a - 0.015, a + 0.015, 0, 0.6, b - 0.015, b + 0.015, "wood");
+  // small table-model television on a wire stand against the east wall, rabbit ears on top
+  { const z0 = -14.1, z1 = -13.4, x1 = LE - 0.02, x0 = x1 - 0.42;
+    for (const [a, b] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) F(a - 0.01, a + 0.01, 0, 0.7, b - 0.01, b + 0.01, "chrome");
+    for (const y of [0.2, 0.68]) F(x0, x1, y, y + 0.02, z0, z1, "chrome");
+    F(x0 + 0.02, x1 - 0.02, 0.7, 1.12, z0 + 0.04, z1 - 0.04, "tv"); F(x0 + 0.015, x0 + 0.02, 0.76, 1.06, z0 + 0.08, z1 - 0.2, "screen");
+    cylAB([x1 - 0.2, FL + 1.12, -13.75], [x1 - 0.25, FL + 1.62, -14.0], 0.006, "chrome"); cylAB([x1 - 0.2, FL + 1.12, -13.75], [x1 - 0.15, FL + 1.6, -13.53], 0.006, "chrome"); rectSegs(x0, x1, z0, z1); }
+  // pictures on the east wall: a row of four small frames, a large one, and one more (1967 photo)
+  const pic = (zc, yc, w, h) => { F(LE - k - 0.03, LE - k, yc - h / 2, yc + h / 2, zc - w / 2, zc + w / 2, "dwood"); F(LE - k - 0.035, LE - k - 0.03, yc - h / 2 + 0.04, yc + h / 2 - 0.04, zc - w / 2 + 0.04, zc + w / 2 - 0.04, "photo"); };
+  for (let i = 0; i < 4; i++) pic(-14.92 + i * 0.28, 1.85, 0.22, 0.28); pic(-13.6, 1.85, 0.62, 0.48); pic(-13.0, 1.85, 0.28, 0.36);
+  // round braided rug
+  cyl(0.5, FL, -14.3, 0.7, 0.7, 0.006, "rugR", "main", 28);
+  // the front door: dark-stained, with a half-round fan light at the top (1967 photo); it stands wide open
+  { const hx = X(1055) - 0.04, hz = LS, w = 0.86; leaf(hx, hz, 0, -1, w, FL, 2.0, "door2");
+    for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(0.3, 16, 0, Math.PI); g.rotateY(s * Math.PI / 2); g.translate(hx + s * 0.026, FL + 1.55, hz - w / 2); add(g, "fanlite"); for (const ang of [0.6, 1.25, 1.9, 2.55]) box(hx + s * 0.027 - 0.003, hx + s * 0.027 + 0.003, FL + 1.55, FL + 1.55 + 0.28 * Math.sin(ang), hz - w / 2 + 0.28 * Math.cos(ang) - 0.012, hz - w / 2 + 0.28 * Math.cos(ang) + 0.012, "door3");
+      for (const [y0, y1, z0, z1] of [[0.25, 0.75, -0.1, -0.38], [0.25, 0.75, -0.48, -0.76], [0.9, 1.35, -0.1, -0.38], [0.9, 1.35, -0.48, -0.76]]) F(hx + s * 0.023 - 0.004, hx + s * 0.023 + 0.004, y0, y1, hz + z1, hz + z0, "door3"); } } }
 // master bedroom: the built-in on the west wall (rectangle on the 1973 plan), double bed, dresser
 F(X(1075), X(1105), 0, 0.85, Z(1270), Z(1370), "wood");
 F(4.15, 5.55, 0, 0.5, -14.9, -12.95, "wood"); F(4.18, 5.52, 0.5, 0.62, -14.85, -13.0, "spread"); F(4.15, 5.55, 0, 1.05, -14.92, -14.85, "wood");
@@ -360,7 +391,11 @@ F(6.1, 6.6, 0, 0.82, -13.0, -11.95, "wood"); F(6.58, 6.6, 0.95, 1.6, -12.85, -12
 // kids' bedroom: twin beds, dresser
 for (const x of [4.3, 5.5]) { F(x, x + 0.92, 0, 0.45, -19.55, -17.65, "wood"); F(x + 0.03, x + 0.89, 0.45, 0.58, -19.5, -17.7, "spread2"); F(x, x + 0.92, 0, 0.85, -19.58, -19.52, "wood"); }
 F(5.85, 6.45, 0, 1.1, -16.55, -16.09, "lwood");
-// breezeway: knotty pine family room; glider and chairs
+// breezeway: varnished plank panelling, beamed ceiling, framed butterfly collections and photographs (1960 photo looking west); glider and chairs
+for (const z of [-15.65, -14.25]) box(W.x0 + 0.27, W.x1, CEIL - 0.12, CEIL, z - 0.06, z + 0.06, "dwood", "roof");
+for (const x of [-5.95, -4.75]) box(x - 0.06, x + 0.06, CEIL - 0.12, CEIL, Z(1115) + 0.08, W.z1 - 0.25, "dwood", "roof");
+for (const [zc, yc, w, h] of [[-13.2, 1.75, 0.5, 0.33], [-13.25, 1.37, 0.36, 0.26], [-13.25, 1.05, 0.28, 0.22]]) { const x = W.x0 + 0.272; F(x, x + 0.03, yc - h / 2, yc + h / 2, zc - w / 2, zc + w / 2, "dwood"); F(x + 0.03, x + 0.034, yc - h / 2 + 0.03, yc + h / 2 - 0.03, zc - w / 2 + 0.03, zc + w / 2 - 0.03, "butter"); }
+for (const [yc, h] of [[1.65, 0.36], [1.2, 0.36]]) { const x = X(610) + 0.065; F(x, x + 0.03, yc - h / 2, yc + h / 2, -15.25, -14.8, "dwood"); F(x + 0.03, x + 0.034, yc - h / 2 + 0.03, yc + h / 2 - 0.03, -15.22, -14.83, "photo"); }
 F(-6.6, -4.6, 0, 0.005, -15.8, -13.2, "rug2");
 F(-6.3, -4.5, 0.15, 0.45, -13.4, -12.95, "chair"); F(-6.3, -4.5, 0.45, 0.85, -13.05, -12.95, "chair"); F(-6.35, -6.3, 0, 0.6, -13.4, -12.95, "galv"); F(-4.5, -4.45, 0, 0.6, -13.4, -12.95, "galv");
 F(-4.5, -3.9, 0, 0.5, -15.9, -15.3, "lwood"); for (const b of [-15.0, -16.3]) { F(-6.0, -5.5, 0, 0.42, b - 0.25, b + 0.25, "sofa"); F(-6.0, -5.88, 0.42, 0.8, b - 0.25, b + 0.25, "sofa"); }
@@ -621,8 +656,8 @@ const ZONES = [
   { n: "Hall", r: [X(1048), X(1130), Z(1100), Z(1215)], t: `The carpet notes on the 1973 plan give the hall as 4'6" × 6'2". Linen closet on the west side, coats closet opposite, doors to the bath and both bedrooms.` },
   { n: "Kids' bedroom", r: [X(1130), H.x1, H.z0, Z(1160)], t: `"kids bedroom" on the 1973 plan, 9' × 11'8" in its carpet note (9'6" × 11'9" on the blueprint). Twin beds are my stand-in.` },
   { n: "Master bedroom", r: [X(1070), H.x1, Z(1215), H.z1], t: `"master bedroom", 12'6" × 9'10" in the carpet note. The round porthole window in its front wall and the window to its right are from the 1981 photo. The rectangle along the west wall on the 1973 plan is drawn as a low built-in chest (my reading; a full-height wardrobe there would cover the porthole window).` },
-  { n: "Living room", r: [H.x0, X(1070), Z(1155), H.z1], t: `13'3" × 21'2" on the blueprint (22 × 14 on the 1981 sheet). Front door with a one-step porch; the picture window is in the 1956 and 1981 photos. The furniture and the console television are stand-ins for 1955.` },
-  { n: "Breezeway", r: [W.x0, W.x1, Z(1115), W.z1], t: `"BreezeWay" on the 1973 plan; the 1981 sheet calls it a "sunny wood-paneled breezeway or family room" (13 × 11). Knotty pine is my guess at the panelling. Its front window has a louvred (jalousie) section in the 1981 photo. Doors to the living room and the garage; the "kids closet" is in its back corner.` },
+  { n: "Living room", r: [H.x0, X(1070), Z(1155), H.z1], t: `13'3" × 21'2" on the blueprint (22 × 14 on the 1981 sheet). Front door with a one-step porch; the picture window is in the 1956 and 1981 photos. Furniture placement is from family memory: the couch under the picture window, the small TV on the east wall, two chairs on the north wall with a small table between, a small desk in the north-west corner and the piano against the west wall in the south-west corner. A 1967 photo looking east (front door wide open) shows the dusty-rose walls, the round-headed opening to the hall, the TV on a wire stand with rabbit ears, the row of pictures and the dark front door with its half-round fan light. Colours were taken from that 1967 photo, since no 1955 photo is known.` },
+  { n: "Breezeway", r: [W.x0, W.x1, Z(1115), W.z1], t: `"BreezeWay" on the 1973 plan; the 1981 sheet calls it a "sunny wood-paneled breezeway or family room" (13 × 11). A 1960 photo looking west shows glossy varnished plank panelling, a ceiling with dark beams, the door to the garage, framed butterfly collections and photographs. Its front window has a louvred (jalousie) section in the 1981 photo. Doors to the living room and the garage; the "kids closet" is in its back corner.` },
   { n: "Back bedroom", r: [W.x0, W.x1, W.z0, Z(1115)], t: `"back bedroom" on the 1973 plan, behind the breezeway. It is not on the 1949 plans, and the 1956 photo can't show it, so I don't know if it was there yet in 1955.` },
   { n: "Garage", r: [G.x0, G.x1, G.z0, G.z1], t: `Attached garage "with attic" (1981 sheet). Front gable and overhead door with rows of small windows from the 1956 photo. The thick line along the back wall on the 1973 plan is drawn as a workbench; the back door opens onto a small stoop.` },
   { n: "Front porch", r: [X(965), X(1085), Z(1385), Z(1460)], t: `"one step only porch" (1973 plan). The hood over the door is in the 1956 photo; the mailbox on its post is in the 1956 and 1981 photos.` },
@@ -642,7 +677,7 @@ function showZone(force) { const z = ST.plan ? { n: "Bird's-eye view", t: "Roof 
 const PLACES = [
   ["Across Rhodes Street (the 1956 photo's view)", -1.5, ACROSS - 0.6, 0.0, -0.02],
   ["Front walk", 3.0, -4.0, 0.18, -0.05], ["On the porch at the front door", 2.1, -10.75, 0.0, -0.05],
-  ["Living room from the front door", 2.1, -12.35, 0.95, -0.12], ["Kitchen", -0.6, -16.7, 0.75, -0.15], ["Utility room and back door", 1.3, -16.5, 0.25, -0.15],
+  ["Living room from the front door", 2.1, -12.35, 0.95, -0.12], ["Living room looking east, as in the 1967 photo", -2.2, -14.0, -1.5, -0.08], ["Breezeway looking west, as in the 1960 photo", -4.1, -14.2, 1.57, 0.02], ["Kitchen", -0.6, -16.7, 0.75, -0.15], ["Utility room and back door", 1.3, -16.5, 0.25, -0.15],
   ["Hall, looking into the bathroom", 3.55, -15.4, 0.0, -0.2], ["Kids' bedroom", 4.55, -16.5, -0.8, -0.15], ["Master bedroom", 3.5, -14.45, -2.3, -0.15],
   ["Breezeway", -3.95, -13.9, 1.5, -0.12], ["Back bedroom", -5.1, -16.4, 0.15, -0.15], ["Garage", -7.6, -14.6, 1.25, -0.15], ["Driveway and the family car", -5.0, -1.2, 0.35, -0.08],
   ["Back door, looking up the walk to the alley", 0.95, -20.5, 0.0, -0.05], ["Back yard by the clothes line", 2.4, -27.5, 3.0, -0.05], ["At the alley gate, looking back at the house", 3.0, -38.2, 3.14, -0.04],
