@@ -90,7 +90,7 @@ function brickTex(col, mortar, jit) {
       g.fillStyle = "#" + c.getHexString(); g.fillRect(x + 2, row * bh + 2, bw - 4, bh - 4); for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(0,0,0,${r() * 0.12})`; g.fillRect(x + 2 + r() * (bw - 6), row * bh + 2 + r() * (bh - 6), 3, 2); } } });
 }
 const T = {
-  brick: brickTex("#9c4430", "#cfc6b6", 0.09), brick2: brickTex("#7a4a34", "#bdb4a4", 0.07), buff: brickTex("#c9a878", "#e0d8c8", 0.06),
+  brick: brickTex("#9c4430", "#cfc6b6", 0.09), brick2: brickTex("#7a4a34", "#bdb4a4", 0.07), brick3: brickTex("#7d838b", "#c3c2bc", 0.07), awn: ctex(64, 64, 0.5, 0.5, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#f4f1e8" : "#3f7a5a"; g.fillRect(i * w / 8, 0, w / 8, h); } }), buff: brickTex("#c9a878", "#e0d8c8", 0.06),
   grass: ctex(256, 256, 2.2, 2.2, (g, w, h, r) => { noise(g, w, h, r, "#5f8a3a", 0.25, 9000, 2); for (let i = 0; i < 2500; i++) { g.fillStyle = r() < 0.5 ? "#6f9a44" : "#4d7630"; g.fillRect(r() * w, r() * h, 1, 3); } }),
   snow: ctex(256, 256, 3, 3, (g, w, h, r) => noise(g, w, h, r, "#eef2f6", 0.06, 3000, 3)),
   conc: ctex(256, 256, 1.52, 1.52, (g, w, h, r) => { noise(g, w, h, r, "#bdb8ad", 0.12, 6000, 2); g.fillStyle = "rgba(60,55,45,.5)"; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); }),
@@ -116,7 +116,7 @@ const M = {
   brick: std({ map: T.brick, roughness: 0.92 }), brick2: std({ map: T.brick2, roughness: 0.92 }), buff: std({ map: T.buff, roughness: 0.92 }),
   plaster: std({ map: T.plaster, color: 0xf1ebdd }), kitwall: std({ map: T.plaster, color: 0xf3e6a8 }), bathwall: std({ map: T.plaster, color: 0xcfe3df }),
   pine: std({ map: T.pine, roughness: 0.22, metalness: 0.05 }), oak: std({ map: T.oak, roughness: 0.45 }), lino: std({ map: T.lino, roughness: 0.4 }), btile: std({ map: T.btile, roughness: 0.3 }), atile: std({ map: T.atile, roughness: 0.5 }),
-  conc: std({ map: T.conc, roughness: 0.95 }), asph: std({ map: T.asph, roughness: 0.95 }), gravel: std({ map: T.gravel }), rockblk: std({ map: T.gravel, color: 0xffffff, roughness: 1 }),
+  conc: std({ map: T.conc, roughness: 0.95 }), asph: std({ map: T.asph, roughness: 0.95 }), gravel: std({ map: T.gravel }), rockblk: std({ map: T.gravel, color: 0xffffff, roughness: 1 }), brick3: std({ map: T.brick3, roughness: 0.92 }), awn: std({ map: T.awn, side: THREE.DoubleSide, roughness: 0.8 }), scrn: std({ color: 0x2a2c2c, roughness: 0.9, transparent: true, opacity: 0.55 }), scrnF: std({ color: 0xa9b8a8, roughness: 0.6 }), wire: std({ color: 0x8d918f, roughness: 0.6, metalness: 0.3, transparent: true, opacity: 0.3, depthWrite: false }), carG: std({ color: 0x8e979a, roughness: 0.35, metalness: 0.4 }),
   roof: std({ map: T.shingle, roughness: 0.95, side: THREE.DoubleSide }), siding: std({ map: T.siding, roughness: 0.7 }),
   sidY: std({ map: T.siding, color: 0xf1e3a6 }), sidG: std({ map: T.siding, color: 0xc9dcc0 }), sidB: std({ map: T.siding, color: 0xc2ccd6 }), sidGr: std({ map: T.siding, color: 0xb9b5ad }),
   trim: std({ color: 0xf6f4ee, roughness: 0.6 }), ceil: std({ color: 0xf7f4ec, side: THREE.DoubleSide }),
@@ -578,7 +578,7 @@ const SANB = [[0,1,1,1,"church",[[150.46,157.82,-163.29,-156.54],[149.84,153.54,
 const SB_X0 = -115, SB_X1 = 160;   // stretch of this side of Rhodes (and the Edwardsville Road lots behind) that the map covers
 const sbHit = (x, z, rad) => SANB.some(b => b[5].some(([a0, a1, b0, b1]) => x > a0 - rad && x < a1 + rad && z > b0 - rad && z < b1 + rad));
 function sbBuild([id, dw, colr, st, use, parts], face = 0) {
-  if (id === 83) return;   // 2051 is built in detail below
+  if (id === 83 || id === 90 || id === 86) return;   // 2051 and 2047 (with its garage) are built in detail below
   const r = rng(7000 + id), ar = p => (p[1] - p[0]) * (p[3] - p[2]);
   const bb = parts.reduce((a, p) => [Math.min(a[0], p[0]), Math.max(a[1], p[1]), Math.min(a[2], p[2]), Math.max(a[3], p[3])], [1e9, -1e9, 1e9, -1e9]);
   const fill = parts.reduce((s, p) => s + ar(p), 0) / ar(bb);
@@ -643,6 +643,82 @@ function sbBuild70([id, dw, colr, st, use, parts]) {
   XF = new THREE.Matrix4().makeRotationY(phi).setPosition(mainP[0], 0, mainP[1]);
   sbBuild([id, dw, colr, st, use, loc], 1); XF = null; }
 for (const b of SANB70) sbBuild70(b);
+// ---- 2047 Rhodes Street (the "2045-47" lot on Sanborn sheet 77): 1-storey grey-brick house, built on the map's outline ----
+// Outline read off the map in feet from its back-west corner (U east, V toward the street). Family's 1957 photos: grey brick, a kitchen door with a
+// transom and an iron-grilled screen door opening off a porch with white posts, a striped awning over a side window, the white gabled garage at the back
+// of the drive between 2047 and 2051, a grey 1950s Chevrolet. 1948 photo: woven-wire front fence with a looped top on a wooden frame, and an arbor.
+// Rooms (family): living room in the south-west, a bedroom north of it, the kitchen with doors on its south and north sides. The rest is my guess.
+{ const F = 0.3048, X7 = U => 103.56 + U * F, Z7 = V => -18.2 + V * F, fl = 0.5, ce = fl + 2.44, top = fl + 2.62;
+  const ext = (axis, c, a, b, inS, ops) => { wall(axis, c + inS * 0.05, a, b, 0.1, 0, top, "brick3", ops, false); wall(axis, c + inS * 0.175, a, b, 0.15, fl - 0.02, ce + 0.04, "plaster", ops, false);
+    wall(axis, c + inS * 0.125, a, b, 0.25, 0, top, "none", ops, true); for (const o of ops) { if (o.win) win(axis, c + inS * 0.125, o.a, o.b, o.s, o.h, -inS, o.win, 0.25); else if (o.door) doorFrame(axis, c + inS * 0.125, o.a, o.b, o.s, o.h, 0.27); } };
+  const W = (a, b, st = "dh") => ({ a, b, s: fl + (st === "small" ? 1.3 : 0.75), h: fl + 2.1, win: st }), D = (a, b, h = 2.05) => ({ a, b, s: fl, h: fl + h, door: true });
+  // foundations, floors, ceilings: living wing, main block (bedroom + kitchen), rear wing (back bedroom + bath)
+  for (const [u0, u1, v0, v1, fk] of [[0, 12, 30, 42, "oak"], [0, 12, 15, 30, "oak"], [12, 25, 15, 30, "lino"], [0, 15, 0, 15, "oak"]]) {
+    box(X7(u0), X7(u1), 0, fl - 0.03, Z7(v0), Z7(v1), "conc"); box(X7(u0), X7(u1), fl - 0.03, fl, Z7(v0), Z7(v1), fk); floorRect(X7(u0), X7(u1), Z7(v0), Z7(v1), fl);
+    box(X7(u0), X7(u1), ce, ce + 0.02, Z7(v0), Z7(v1), "ceil", "roof"); }
+  // exterior walls
+  ext("z", X7(0), Z7(0), Z7(42), 1, [W(Z7(5), Z7(8)), W(Z7(20), Z7(23.5)), W(Z7(34), Z7(38))]);
+  ext("x", Z7(42), X7(0), X7(12), -1, [W(X7(1.5), X7(5.5)), W(X7(6.5), X7(10.5))]);
+  ext("z", X7(12), Z7(30), Z7(42), -1, [D(Z7(33.5), Z7(36.5)), W(Z7(38.8), Z7(41))]);                 // living room: front door off the porch
+  ext("x", Z7(30), X7(12), X7(25), -1, [W(X7(13.5), X7(16.5)), D(X7(19), X7(21.8), 2.5)]);            // kitchen's south door (with transom) off the porch
+  ext("z", X7(25), Z7(15), Z7(30), -1, [W(Z7(21), Z7(25))]);                                          // kitchen window under the striped awning
+  ext("x", Z7(15), X7(15), X7(25), 1, [D(X7(18), X7(20.8)), W(X7(22), X7(24), "small")]);             // kitchen's north (back) door
+  ext("z", X7(15), Z7(0), Z7(15), -1, [W(Z7(4), Z7(7), "small")]);
+  ext("x", Z7(0), X7(0), X7(15), 1, [W(X7(3), X7(7)), W(X7(10), X7(12.5), "small")]);
+  // transom over the kitchen door, and its screen door standing open against the wall
+  box(X7(19) + 0.05, X7(21.8) - 0.05, fl + 2.05, fl + 2.1, Z7(30) - 0.2, Z7(30) + 0.02, "trim"); box(X7(19) + 0.05, X7(21.8) - 0.05, fl + 2.1, fl + 2.45, Z7(30) - 0.05, Z7(30) - 0.04, "glass");
+  box(X7(21.8), X7(21.8) + 0.85, fl, fl + 2.02, Z7(30) + 0.03, Z7(30) + 0.06, "scrn"); for (const y of [fl + 0.03, fl + 0.9, fl + 1.98]) box(X7(21.8), X7(21.8) + 0.85, y, y + 0.05, Z7(30) + 0.06, Z7(30) + 0.08, "scrnF");
+  for (let i = 0; i < 5; i++) cylAB([X7(21.8) + 0.12 + i * 0.15, fl + 0.12, Z7(30) + 0.08], [X7(21.8) + 0.12 + i * 0.15, fl + 0.85, Z7(30) + 0.08], 0.008, "black", "main", 4);   // the iron grille
+  leaf(X7(12) - 0.25, Z7(33.5), -1, 0, 0.85, fl, 2.0, "door2"); leaf(X7(18) + 0.02, Z7(15) + 0.25, 0, 1, 0.8, fl, 2.0, "door");
+  cyl(X7(18.6), 0, Z7(30) + 0.08, 0.04, 0.04, top - 0.1, "trim", "main", 8);   // downspout beside the kitchen door
+  // interior partitions
+  wall("x", Z7(30), X7(0) + 0.25, X7(12) - 0.25, 0.1, fl, ce, "plaster", [D(X7(8.5), X7(11))]);
+  wall("z", X7(12), Z7(15) + 0.25, Z7(30), 0.1, fl, ce, "plaster", [D(Z7(26), Z7(28.6))]);
+  wall("x", Z7(15), X7(0) + 0.25, X7(15) - 0.25, 0.1, fl, ce, "plaster", [D(X7(2), X7(4.6)), D(X7(12.3), X7(14.6))]);
+  wall("z", X7(9), Z7(0) + 0.25, Z7(15), 0.1, fl, ce, "plaster", [D(Z7(11.6), Z7(14.2))]);
+  // a few furnishings: settee in the living room, bed, kitchen counter, stove and table
+  box(X7(0) + 0.3, X7(0) + 1.1, fl, fl + 0.45, Z7(32), Z7(38.5), "sofa"); box(X7(0) + 0.25, X7(0) + 0.45, fl, fl + 0.9, Z7(32), Z7(38.5), "sofa");
+  box(X7(0) + 0.3, X7(6.5), fl, fl + 0.55, Z7(22), Z7(28.6), "spread3"); box(X7(0) + 0.25, X7(0) + 0.35, fl, fl + 1.1, Z7(22), Z7(28.6), "dwood");
+  box(X7(25) - 0.85, X7(25) - 0.25, fl, fl + 0.88, Z7(16.5), Z7(28.5), "cab"); box(X7(25) - 0.88, X7(25) - 0.25, fl + 0.88, fl + 0.92, Z7(16.5), Z7(28.5), "counter");
+  box(X7(12) + 0.35, X7(12) + 1.0, fl, fl + 0.92, Z7(16.2), Z7(18.4), "enamel");
+  box(X7(15.5), X7(19.5), fl + 0.72, fl + 0.76, Z7(20), Z7(24), "enamel"); for (const [a, b] of [[15.6, 20.1], [19.4, 20.1], [15.6, 23.9], [19.4, 23.9]]) box(X7(a) - 0.02, X7(a) + 0.02, fl, fl + 0.72, Z7(b) - 0.02, Z7(b) + 0.02, "chrome");
+  // roofs: hips over the living wing, the main block and the rear wing
+  hipRoof(X7(0), X7(12), Z7(30), Z7(42), top, 0.5, 0.35); hipRoof(X7(0), X7(25), Z7(15), Z7(30), top, 0.5, 0.35); hipRoof(X7(0), X7(15), Z7(0), Z7(15), top, 0.5, 0.35);
+  box(X7(4), X7(5.6), top, top + 2.2, Z7(24), Z7(25.6), "brick3");
+  // the porch: concrete slab and steps, white round posts, low roof
+  box(X7(12) + 0.13, X7(24), 0, fl - 0.05, Z7(30) + 0.13, Z7(38), "conc"); floorRect(X7(12), X7(24), Z7(30), Z7(38), fl - 0.05);
+  box(X7(15), X7(18.5), 0, (fl - 0.05) / 2, Z7(38), Z7(39.2), "conc"); floorRect(X7(15), X7(18.5), Z7(38), Z7(39.2), (fl - 0.05) / 2);
+  for (const [u, v] of [[13, 37.5], [23.5, 37.5], [23.5, 30.6]]) { cyl(X7(u), fl - 0.05, Z7(v), 0.1, 0.1, top - fl - 0.1, "trim", "main", 12); CIRC.push([X7(u), Z7(v), 0.12]); }
+  hipRoof(X7(12) - 0.1, X7(24), Z7(30), Z7(38), top - 0.05, 0.28, 0.3);
+  // striped awning over the kitchen's east window (1957 photos)
+  { const x = X7(25), a = Z7(21) - 0.15, b = Z7(25) + 0.15, y1 = fl + 2.35, y0 = fl + 1.9, o = 0.65;
+    tris([[x, y1, a], [x, y1, b], [x + o, y0, b], [x, y1, a], [x + o, y0, b], [x + o, y0, a], [x, y1, a], [x + o, y0, a], [x, y0, a], [x, y1, b], [x, y0, b], [x + o, y0, b]], "awn", "main", new THREE.Vector3(x - 2, fl, (a + b) / 2)); }
+  // back stoop and walk to the drive
+  box(X7(17.3), X7(21.5), 0, fl - 0.05, Z7(13.2), Z7(15), "conc"); floorRect(X7(17.3), X7(21.5), Z7(13.2), Z7(15), fl - 0.05);
+  box(X7(21.5), 113.2, 0, 0.03, Z7(13.2), Z7(14.8), "conc");
+  // the drive between 2047 and 2051, the white gabled garage at its end, and the family's grey Chevrolet
+  box(113.2, 116.4, 0, 0.025, -14.2, 0.05, "gravel");
+  { const g0 = 113.0, g1 = 116.6, gz0 = -20.0, gz1 = -14.2; box(g0, g1, 0, 2.3, gz0, gz1, "board"); rectSegs(g0, g1, gz0, gz1, 0, 2.3);
+    for (let x = g0 + 0.15; x < g1; x += 0.3) box(x - 0.025, x + 0.025, 0, 2.3, gz1, gz1 + 0.02, "board");
+    gableRoof(g0, g1, gz0, gz1, 2.3, 0.55, 0.25, 0.2, "z", "main", "roof", "board");
+    box(g0 + 0.3, g1 - 0.3, 0.02, 2.1, gz1 + 0.02, gz1 + 0.05, "door"); box((g0 + g1) / 2 - 0.02, (g0 + g1) / 2 + 0.02, 0.02, 2.1, gz1 + 0.05, gz1 + 0.07, "trim");
+    for (const [x, y] of [[g0 + 0.3, 2.06], [g0 + 0.3, 0.02]]) box(x, g1 - 0.3, y, y + 0.06, gz1 + 0.05, gz1 + 0.07, "trim");
+    cylAB([(g0 + g1) / 2 + 0.15, 1.05, gz1 + 0.09], [(g0 + g1) / 2 + 0.35, 1.05, gz1 + 0.09], 0.02, "chrome"); }
+  car(114.8, -9.0, 0, "carG", "carG");
+  // front fence: woven wire with a looped top on a white wooden frame, a gate under an arbor on the walk (1948 photo)
+  { const z = -0.25, runs = [[102.7, 107.9], [109.5, 113.1], [116.5, 117.2]];
+    for (const [a, b] of runs) { const n = Math.max(1, Math.round((b - a) / 2.4)); for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; box(x - 0.045, x + 0.045, 0, 1.08, z - 0.045, z + 0.045, "trim"); }
+      box(a, b, 0.98, 1.04, z - 0.03, z + 0.03, "trim"); box(a, b, 0.06, 0.97, z - 0.004, z + 0.004, "wire"); seg(a, z, b, z, 0, 1.1);
+      for (let x = a + 0.08; x < b - 0.05; x += 0.15) { const g = new THREE.TorusGeometry(0.075, 0.006, 4, 8, Math.PI); g.translate(x, 1.04, z); add(g, "galv"); } }
+    for (const x of [107.95, 109.45]) { box(x - 0.07, x + 0.07, 0, 2.35, z - 0.07, z + 0.07, "trim"); CIRC.push([x, z, 0.1]); }
+    for (const dz of [-0.25, 0.25]) box(107.6, 109.8, 2.27, 2.4, z + dz - 0.04, z + dz + 0.04, "trim");
+    for (let x = 107.8; x < 109.7; x += 0.3) box(x - 0.025, x + 0.025, 2.4, 2.46, z - 0.4, z + 0.4, "trim");
+    box(108.05, 108.7, 0.1, 1.0, z + 0.02, z + 0.04, "wire"); box(108.05, 108.7, 0.95, 1.0, z + 0.02, z + 0.05, "trim");   // the gate standing ajar
+    box(108.2, 109.2, 0, 0.03, Z7(39.2), 0.05, "conc"); }   // walk from the porch steps to the sidewalk
+  tree(105.2, -2.6, 9, 3.0); shrub(X7(13.5), Z7(38.8), 0.6, 0.6, 0.6); shrub(X7(1.5), Z7(42) + 0.7, 0.5, 0.55, 0.5); shrub(X7(9), Z7(42) + 0.7, 0.5, 0.55, 0.5);
+}
+
+
 
 
 // ---- 2051 Rhodes Street: 1½-storey brick bungalow on the Sanborn footprint (1950), from the family's photos (1943 back, 1948 front porch, 2012 and 2013 fronts) and the 2019 aerial ----
@@ -791,6 +867,7 @@ const ZONES = [
   { n: "Back yard", r: [X(360), X(1465), Z(135), Z(1165)], t: `From the 1973 plan: the walk from the back door to the alley gate and "trash area", two clothes-line posts, the "preak" (peach) tree with a screen beside it, the apricot tree, a screen along the east fence, and a tree marked x. The batting backstop and the homemade basketball backboard on its four welded steel posts are on the 1973 plan and shown for 1955 too (family). The "shelter on posts" and the front-yard fence appear only with the button "1973 yard". The east lawn ran to the fence beyond the apricot tree; part of it was sold to the neighbour after 1981 (family), which is why the lot is narrower today.` },
   { n: "Front yard", r: [X(360), X(1465), Z(1165), Z(1980)], t: `From the 1973 plan: the driveway along the west side, the walk from the porch angled toward the street, the gooseberry bush and two trees marked x. The 1956 photo shows big rounded shrubs along the front of the house and a small evergreen near the drive. The 1981 sheet says the front and back yards were both fenced, but the 1956 snow photo shows no fence across the front, so the front-yard fence appears only with "1973 yard". When the back-yard chain-link went up is not known. The east lawn was wider than today's: part of it was sold to the neighbour after 1981 (family).` },
   { n: "2051 Rhodes Street", r: [118.5, 131, -16, -1.5], t: `A 1½-storey brick house with a steep hip roof and dormers, on the footprint the 1950 Sanborn map gives it (marked 1½ storeys). The porch of rock-faced concrete block with square piers and a solid wall, the steps at its east end, the bay of three windows on the east side, and the back door under a little gabled hood come from the family's photos (1943 back, 1948 front, 2012 and 2013 fronts) and the 2019 aerial view. The house stood until at least 2020. No floor plan is known; family memory puts the kitchen near the front on the north side. Window sizes and the drive are my guesses.` },
+  { n: "2047 Rhodes Street", r: [102.5, 117.5, -21, -0.2], t: `A one-storey house of grey brick on the outline the 1950 Sanborn map gives the "2045-47" lot. From the family's 1957 photos: the kitchen door with its transom and iron-grilled screen door opening off a porch with white posts, the striped awning over a side window, the white gabled garage at the end of the drive between 2047 and 2051, and a grey Chevrolet. From the 1948 photo: the woven-wire front fence with its looped top and the arbor over the gate. Rooms (family): the living room in the south-west, a bedroom north of it, and the kitchen with doors on its south and north sides. The back bedroom and bath, the roofs, windows and furniture are my guesses. The house was later replaced by a trailer, which is left out.` },
   { n: "Sidewalk and parkway", r: [-300, 300, Z(1980), CURB], t: `Sidewalk and the grass strip with the fire plug (1973 plan; red in the 1956 photo). The trees along the parkway are placeholders, apart from the one marked on the plan.` },
   { n: "Rhodes Street", r: [-300, 300, CURB, FAR], t: `Rhodes Street runs north-east toward the steel works (OpenStreetMap). House numbers rise toward the north-east: 2001 is the corner lot at Staunton St (Street View). The street's 1955 width and surface are assumptions. The houses on both sides come from the 1950 Sanborn maps (sheets 77 and 70). The alley through the block across the street follows sheet 70, about 3 m from where OpenStreetMap has it today.` },
   { n: "The alley", r: [-300, 300, AL1, AL0 + 0.2], t: `The 1973 plan shows a gate at the back of the lot; OpenStreetMap shows an alley about 43 m behind the street's centre line. Gravel and the wooden utility poles are my assumptions (the 1956 photo shows wires behind the house).` },
@@ -809,7 +886,7 @@ const PLACES = [
   ["Hall, looking into the bathroom", 3.55, -15.4, 0.0, -0.2], ["Kids' bedroom", 4.55, -16.5, -0.8, -0.15], ["Master bedroom", 3.5, -14.45, -2.3, -0.15],
   ["Breezeway", -3.95, -13.9, 1.5, -0.12], ["Back bedroom", -5.1, -16.4, 0.15, -0.15], ["Garage", -7.6, -14.6, 1.25, -0.15], ["Driveway and the family car", -5.0, -1.2, 0.35, -0.08],
   ["Back door, looking up the walk to the alley", 0.95, -20.5, 0.0, -0.05], ["Back yard by the clothes line", 2.4, -27.5, 3.0, -0.05], ["At the alley gate, looking back at the house", 3.0, -38.2, 3.14, -0.04],
-  ["East side gate and the apricot tree", 8.3, -14.6, 0.2, -0.05], ["Bird's-eye: the house and lot (roof off)", 0, -17, 0, 0, 34], ["Bird's-eye: the block", 0, -12, 0, 0, 110], ["2051 Rhodes Street from the sidewalk", 117.5, 3.0, -0.4, 0.1], ["Looking up Rhodes from the front walk of 2021", 1.0, 1.0, -1.45, 0.0], ["Milan Avenue from Rhodes", 60, 12, -2.29, 0.02], ["The Free Methodist church across Rhodes", -42, 12.5, -2.55, 0.12],
+  ["East side gate and the apricot tree", 8.3, -14.6, 0.2, -0.05], ["Bird's-eye: the house and lot (roof off)", 0, -17, 0, 0, 34], ["Bird's-eye: the block", 0, -12, 0, 0, 110], ["2051 Rhodes Street from the sidewalk", 117.5, 3.0, -0.4, 0.1], ["Looking up Rhodes from the front walk of 2021", 1.0, 1.0, -1.45, 0.0], ["Milan Avenue from Rhodes", 60, 12, -2.29, 0.02], ["2047 Rhodes Street: porch and kitchen door", 109.2, -2.2, 0.12, 0.06], ["2047: the drive and garage, as in the 1957 photos", 114.2, -2.0, 0.12, 0.03], ["2047: in the kitchen", 109.0, -12.0, 2.8, -0.05], ["The Free Methodist church across Rhodes", -42, 12.5, -2.55, 0.12],
 ];
 const sel = $("places"); PLACES.forEach((p, i) => { const o = document.createElement("option"); o.value = i; o.textContent = p[0]; sel.appendChild(o); });
 let placeI = 0;
@@ -869,7 +946,7 @@ $("src").innerHTML = `<h3 style="margin-top:0">Sources and guesses (click to clo
 <li><b>1956 snow photo</b>: front-gabled garage with overhead door and small window lights, the breezeway, the hood over the front door, big foundation shrubs, a small evergreen by the drive, red fire plug, mailbox on a post, a chimney, wires behind the house.</li>
 <li><b>1981 sale sheet</b> (photo and particulars): brick ranch, lot 75 × 120 ft, round porthole window in a ring of brick beside the door, picture windows, gutters and downspouts, gas forced-air heat, electric range, "sunny wood-paneled breezeway or family room", "attached garage with attic", fenced front and back yards, room sizes.</li></ul>
 <p><b>Location</b> (family): north side of Rhodes Street between Staunton St / McNair Ave and Milan Ave. <b>OpenStreetMap</b> gives the streets and alleys around the block (Rhodes runs about 48° east of north here). <b>Google Street View</b> (recent years) put the house on the fourth lot from Staunton St (2001 at the corner, 2015 next door, now vacant) and shows the brick ranch with its white garage gable still standing; the small white cottage at 2001, the brown-brick bungalow next to it and the green cottage to the north-east are modelled roughly from those views, assuming they stood in 1955.</p>
-<p><b>Family</b>: the 1973 plan and its 10-ft scale bar are correct (the model uses the bar: 15.46 drawing pixels per foot); the east lawn was narrowed by a sale to the neighbour after 1981, so today's parcel is smaller. At the bar's scale the lot runs 119 ft from the sidewalk to the back fence, matching the 1981 sheet's 120 ft, and the alley in OpenStreetMap lands within about a metre of the plan's back gate. Sanborn Map Company, <i>Insurance Maps of Granite City, Madison, Nameoki, Newport and Venice, Illinois</i>, sheet 77 (1950 edition, corrected to October 1950), Library of Congress Geography and Map Division, public domain: it shows the north side of Rhodes as lots 64–95 of McKinley Place, with the Edwardsville Road lots behind the alley. The brick-faced concrete-block house it draws on lots 73–75 matches the main block of 2021 on the 1973 plan to within a metre, before the wing and garage were added. Every neighbouring house, garage and shed on this side of Rhodes and on the Edwardsville Road lots is placed and sized from that sheet (traced from its colour fills at 100 ft to the inch), with its storeys and use; their doors, windows, porches, roof shapes and colours are my guesses. Sheet 70 of the same set (drawn at 50 ft to the inch) gives the south side of Rhodes from Milan Avenue to past McNair, with Milan and McCasland Avenues: it is placed by the corner of Milan and Rhodes, which both sheets show, and scaled so that the corner at Staunton Street lands where sheet 77 and OpenStreetMap put it (its printed scale bar disagrees with that by about 6%). Those houses are built square to Milan and McCasland, and each faces the nearest street, which is my guess where the map does not say.</p>
+<p><b>Family</b>: the 1973 plan and its 10-ft scale bar are correct (the model uses the bar: 15.46 drawing pixels per foot); the east lawn was narrowed by a sale to the neighbour after 1981, so today's parcel is smaller. At the bar's scale the lot runs 119 ft from the sidewalk to the back fence, matching the 1981 sheet's 120 ft, and the alley in OpenStreetMap lands within about a metre of the plan's back gate. Sanborn Map Company, <i>Insurance Maps of Granite City, Madison, Nameoki, Newport and Venice, Illinois</i>, sheet 77 (1950 edition, corrected to October 1950), Library of Congress Geography and Map Division, public domain: it shows the north side of Rhodes as lots 64–95 of McKinley Place, with the Edwardsville Road lots behind the alley. The brick-faced concrete-block house it draws on lots 73–75 matches the main block of 2021 on the 1973 plan to within a metre, before the wing and garage were added. Every neighbouring house, garage and shed on this side of Rhodes and on the Edwardsville Road lots is placed and sized from that sheet (traced from its colour fills at 100 ft to the inch), with its storeys and use; their doors, windows, porches, roof shapes and colours are my guesses. Sheet 70 of the same set (drawn at 50 ft to the inch) gives the south side of Rhodes from Milan Avenue to past McNair, with Milan and McCasland Avenues: it is placed by the corner of Milan and Rhodes, which both sheets show, and scaled so that the corner at Staunton Street lands where sheet 77 and OpenStreetMap put it (its printed scale bar disagrees with that by about 6%). Those houses are built square to Milan and McCasland, and each faces the nearest street, which is my guess where the map does not say.</p><p><b>2047 Rhodes Street</b> stands on the outline sheet 77 gives the "2045-47" lot, with its garage where the map puts it. Family photos: 1948 (front yard, woven-wire fence with a looped top, arbor) and 1957 (grey brick, the kitchen door with a transom and an iron-grilled screen door off a porch with white posts, a striped awning, the white gabled garage, a grey Chevrolet). Family memory: the living room in the south-west, a bedroom north of it, and the kitchen with doors on its south and north sides. The back bedroom and bath, roofs, windows and furnishings are guesses; the trailer that later replaced the house is left out.</p>
 <p><b>Guesses</b> (to be corrected): all furniture, wall colours and floor coverings; roof pitches; window heights; whether the back bedroom, the fences and the screens existed in 1955; the other neighbouring houses, street trees, cars, poles and the steel works (placeholders); the clock time is sun time without daylight saving.</p>
 <p>The batting backstop (an L of 8-ft chain-link behind a home plate in the north-west corner), the homemade basketball backboard (welded to a square of four steel posts against the north fence, facing the house) and the shelter on posts are on the 1973 plan and described by the family. The family wants both shown in 1955, although the hoop is not in the 1960 back-yard photo. The shelter on posts appears only with the button "1973 yard".</p>`;
 
