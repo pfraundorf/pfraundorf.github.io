@@ -94,7 +94,8 @@ const desc=['A small (001) puddle: one layer of Si–O–Si bridges, nearly stra
 $('chips').innerHTML=D.names.map((n,i)=>`<button data-s="${i}" title="${n}">${i+1}</button>`).join('');
 
 // scene: crystal (x,y,z) -> three (x, z, -y), [001] up
-const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);R.xr.enabled=true;
+const HEADSET=/OculusBrowser|Quest|Pico|Wolvic|VR/i.test(navigator.userAgent);
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(HEADSET?1:Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);R.xr.enabled=true;
 $('stage').appendChild(R.domElement);
 const S=new THREE.Scene();S.background=new THREE.Color(0x0b0f12);
 const C=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.01,3000);C.position.set(62,42,84);
@@ -105,16 +106,23 @@ const mk=(n,r,col)=>{const m=new THREE.InstancedMesh(new THREE.SphereGeometry(r,
 const mO=mk(nO,0.65,0x38d27a),mL=mk(nL,0.8,0xf2b134),NB=6,mB=mk(NB,0.8,0xf2b134);
 
 // strain clouds: one point set per snapshot, sorted from most to least strained
+const PT=1.6;
 const sprite=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.4,'rgba(255,255,255,.5)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 const ramp=[[0x3b,0x1d,0x6e],[0xb2,0x30,0x7a],[0xff,0x6a,0x3d],[0xff,0xe9,0xa8]];
 const col=v=>{const x=Math.min(.999,v)*3,i=Math.floor(x),f=x-i,a=ramp[i],b=ramp[i+1];return a.map((q,k)=>(q+(b[k]-q)*f)/255)};
 const clouds=D.clouds.map(c=>{const p=i16(c.p),e=b64(c.e),n=c.n,pos=new Float32Array(3*n),cl=new Float32Array(3*n);
   for(let i=0;i<n;i++){pos[3*i]=p[3*i];pos[3*i+1]=p[3*i+2];pos[3*i+2]=-p[3*i+1];const q=col(e[i]/255);cl.set(q,3*i)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(cl,3));
-  const m=new THREE.PointsMaterial({size:1.9,map:sprite,vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true});
+  const m=new THREE.PointsMaterial({size:PT,map:sprite,vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:THREE.NormalBlending,sizeAttenuation:true});
   const pts=new THREE.Points(g,m);pts.frustumCulled=false;W.add(pts);return {pts,e,n}});
+// point size is not scaled with its parent group, so it follows the model scale by hand (VR shrinks the model ~55x)
+const setPointSize=()=>clouds.forEach(c=>c.pts.material.size=PT*W.scale.x);
+// headsets: fewer, strongest points only; desktop: all
+const cap=()=>(HEADSET||R.xr.isPresenting)?2500:16000;
+const thrFor=eV=>Math.log10(eV/E0)/DEC;
 function setThr(){const v=+$('thr').value,code=v*255,eV=E0*10**(v*DEC);$('thrv').textContent=(eV<0.01?eV.toFixed(3):eV.toFixed(2))+' eV';
-  for(const c of clouds){let lo=0,hi=c.n;while(lo<hi){const m=(lo+hi)>>1;if(c.e[m]>=code)lo=m+1;else hi=m}c.pts.geometry.setDrawRange(0,lo)}}
+  for(const c of clouds){let lo=0,hi=c.n;while(lo<hi){const m=(lo+hi)>>1;if(c.e[m]>=code)lo=m+1;else hi=m}c.pts.geometry.setDrawRange(0,Math.min(lo,cap()))}}
+if(HEADSET)$('thr').value=thrFor(0.05).toFixed(2);
 setThr();
 
 // axes
@@ -159,7 +167,7 @@ function draw(t){
   mL.instanceMatrix.needsUpdate=true;
   for(let i=0;i<NB;i++){const c=[0,1,2].map(k=>(hr(i,k+10)-.5)*60+6*Math.sin((.2+.3*hr(i,k+20))*t+6*hr(i,k+30)));put(mB,i,c[0],c[1],c[2],1)}
   mB.instanceMatrix.needsUpdate=true;
-  const on=$('tCl').checked;clouds.forEach((c,k)=>{let o=0;if(g.k==='h')o=k===g.s?1:0;else{if(k===to)o=u;if(k===to-1)o=1-u}c.pts.material.opacity=on?o*.9:0;c.pts.visible=on&&o>0});
+  const on=$('tCl').checked;clouds.forEach((c,k)=>{let o=0;if(g.k==='h')o=k===g.s?1:0;else{if(k===to)o=u;if(k===to-1)o=1-u}c.pts.material.opacity=on?o*.75:0;c.pts.visible=on&&o>0});
   $('nO').textContent=nOv;$('nsi').textContent=NB+nl;
   $('now').textContent=g.k==='h'?`${g.s+1}. ${desc[g.s]}`:(g.to===0?'Dispersed O diffuse together…':`Growing toward stage ${g.to+1}: ${D.names[g.to]}`);
   document.querySelectorAll('#chips button').forEach(bt=>bt.classList.toggle('on',g.k==='h'&&+bt.dataset.s===g.s));
@@ -176,8 +184,10 @@ addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){
 // VR: about 1.6 m across, floating in front; trigger toggles play
 const vb=VRButton.createButton(R);Object.assign(vb.style,{position:'static',left:'',bottom:'',width:'auto',padding:'0 12px',minHeight:'40px',font:'500 13px Inter,sans-serif',borderRadius:'8px'});$('vr').appendChild(vb);
 for(const k of [0,1]){const c=R.xr.getController(k);c.addEventListener('select',()=>setPlay(!playing));S.add(c)}
-R.xr.addEventListener('sessionstart',()=>{W.scale.setScalar(0.018);W.position.set(0,1.3,-1.2)});
-R.xr.addEventListener('sessionend',()=>{W.scale.setScalar(1);W.position.set(0,0,0);W.rotation.y=0});
+R.xr.setFoveation(1);
+R.xr.addEventListener('sessionstart',()=>{W.scale.setScalar(0.018);W.position.set(0,1.3,-1.2);setPointSize();
+  if(+$('thr').value<thrFor(0.05))$('thr').value=thrFor(0.05).toFixed(2);setThr();draw(t)});
+R.xr.addEventListener('sessionend',()=>{W.scale.setScalar(1);W.position.set(0,0,0);W.rotation.y=0;setPointSize();setThr();draw(t)});
 let spin=0;
 R.setAnimationLoop(now=>{const dt=Math.min(0.1,(now-last)/1000);last=now;
   if(playing){t=(t+dt*+$('speed').value)%TT;draw(t)}
