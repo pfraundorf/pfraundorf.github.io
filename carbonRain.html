@@ -57,7 +57,7 @@
   </fieldset>
 
   <fieldset><legend>Physics</legend>
-    <label>Edge line tension λ (eV/Å) <input id="lam" type="range" min="0.10" max="0.80" step="0.01" value="0.45"><span class="val" id="lamV"></span></label>
+    <label>Edge line tension λ (eV/Å) <input id="lam" type="range" min="0.10" max="0.80" step="0.01" value="0.25"><span class="val" id="lamV"></span></label>
     <label>Ambient gas
       <select id="env"><option value="1e4">Ar, 0.1 atm</option><option value="1e3">Ar, 0.01 atm</option><option value="0">vacuum</option></select></label>
     <label>Ambient gas and radiation T (K) <input id="Tamb" type="number" min="10" max="4000" step="50" value="300"></label>
@@ -90,7 +90,15 @@
       <select id="cmode"><option value="sheet">sheet / plate</option><option value="route">pent-first vs hex-first</option><option value="kind">core vs rim</option><option value="temp">T when attached</option></select></label>
     <label class="chk"><input id="showLiq" type="checkbox"> Show liquid surface (outline only)</label>
     <label class="chk"><input id="autorot" type="checkbox"> Auto-rotate</label>
-    <div class="row"><button id="resetView">Reset view</button><button id="xyz">Download sheet atoms (.xyz)</button></div>
+    <div class="row"><button id="resetView">Reset view</button></div>
+  </fieldset>
+
+  <fieldset><legend>Save atom positions</legend>
+    <label class="chk"><input id="fill" type="checkbox"> Fill the disordered residue with random atoms (view and files)</label>
+    <label>LAMMPS box padding (Å) <input id="pad" type="number" min="0" max="200" step="1" value="10"></label>
+    <div class="row"><button id="xyz">Download .xyz</button><button id="lmp">Download LAMMPS data</button></div>
+    <div class="note" id="fillNote"></div>
+    <div class="note">Saves the cluster as it is now; pause first for a clean snapshot. LAMMPS file: <code>units metal</code>, <code>atom_style atomic</code>, 4 types that are all carbon (1 flat core sheet, 2 cone sheet, 3 rim, 4 random fill). For one carbon potential, map every type to C, e.g. <code>pair_coeff * * C.lcbop C C C C</code>. Positions are unrelaxed: minimise and anneal before running dynamics.</div>
   </fieldset>
 
   <div id="stats"></div>
@@ -119,9 +127,9 @@ const PLATE0 = 1000000;    // owner ids >= PLATE0 are rim plates
 function simDefaults() {
   return { Nbefore: 20000, Nafter: 40000, tau: 1e-9,
     T0: 5000, Tm: 4800, Ttp: 4800, Ptp: 1e7, dHm: 105e3, dHsubC3: 820e3,
-    rhoL: 1800, rhoS: 2260, cp: 2500, gLV: 1.0, lam: 0.45, gB: 0.0,
+    rhoL: 1800, rhoS: 2260, cp: 2500, gLV: 1.0, lam: 0.25, gB: 0.0,
     J0: 1e41, v0: 100, Q: 1.0, epsA: 333, Trad: 300, Pg: 1e4, mg: 40, Tg: 300, aT: 0.5,
-    D0: 1e-7, Ea: 0.6, recal: false, template: true, tmax: 1e-3, seed: 1, maxSheets: 3000,
+    D0: 1e-7, Ea: 0.6, recal: false, template: true, tmax: 1e-3, seed: 1, maxSheets: 20000,
     pent: true, dEps: 0.5, g5: 1.0 };
 }
 const CONE_SIN = 5 / 6, CONE_COS = Math.sqrt(11) / 6;    // one-pentagon cone: 60° wedge removed
@@ -208,7 +216,7 @@ class DropletSim {
     this.pos = new Float32Array(3 * this.MAX);      // nm
     this.owner = new Int32Array(this.MAX); this.kind = new Uint8Array(this.MAX);
     this.Tatt = new Float32Array(this.MAX); this.n = 0;
-    this.grid = new Map(); this.sheets = []; this.nActive = 0; this.plates = []; this.shellPlates = [];
+    this.grid = new Map(); this.sheets = []; this.act = []; this.nActive = 0; this.plates = []; this.shellPlates = [];
     this.phase = 1; this.done = false; this.outcome = null; this.status = 'Cooling liquid droplet';
     this.hist = [[1e-13, this.T]]; this.lastLogT = -99; this.lastHistT = this.T;
     this.Lambda = NaN; this.vg = 0; this.Rstar = NaN; this.nTempl = 0; this.firstNuc = null;
@@ -286,7 +294,7 @@ class DropletSim {
     if (this.probe(c[0], c[1], c[2], -1) === 2) return null;
     const s = { id: this.sheets.length, c, u, v, n, cone, ptr: 0, R: Math.max(this.Rstar * 1e10, 2.9),
                 count: 0, lastD: 0, active: true, templ, born: this.t };
-    this.sheets.push(s); this.nActive++; if (templ) this.nTempl++; if (cone) this.nCone++;
+    this.sheets.push(s); this.act.push(s); this.nActive++; if (templ) this.nTempl++; if (cone) this.nCone++;
     if (!this.firstNuc) this.firstNuc = { t: this.t, T: this.T, pentShare: pentShare || 0 };
     return s;
   }
@@ -306,7 +314,8 @@ class DropletSim {
     return a;
   }
   _growAll(dRA, budget) {
-    const S = this.sheets, m = S.length; if (!m) return 0;
+    if (this.act.length > 2 * this.nActive + 64) this.act = this.act.filter(s => s.active);   // drop finished sheets
+    const S = this.act, m = S.length; if (!m) return 0;
     let added = 0; const off = Math.floor(this.rng() * m);
     for (let k = 0; k < m && added < budget; k++) {
       const s = S[(k + off) % m]; if (!s.active) continue; s.R += dRA; added += this._grow(s, budget - added);
@@ -436,6 +445,69 @@ class DropletSim {
     if (this.Ns + this.Nrim >= p.Nafter || this.n >= this.MAX - 1) { this.phase = 3; this.done = true; this.status = 'Finished: rim complete'; }
   }
   step2(nArr) { for (let k = 0; k < nArr && this.phase === 2; k++) this.arrival(); }
+
+  // Disordered residue: the liquid atoms the sheets never took up (count this.Nl), placed by random sequential
+  // addition inside the core sphere, at least dSheet Å from sheet atoms and dFill Å from each other.
+  // Not a structure model: a crude amorphous fill so exported particles have the right atom count and density.
+  makeFill(seed, dSheet = 1.6, dFill = 1.3) {
+    const N = Math.round(this.Nl), rc = this.radiusA() - 0.5;
+    const out = new Float32Array(3 * Math.max(N, 0)); if (N <= 0 || rc < 1) return { pos: out, n: 0, want: N, rc };
+    const rng = mulberry32((seed >>> 0) || 7), fg = new Map(), C2 = 2.0, P = this.pos;
+    const fkey = (x, y, z) => ((Math.floor(x / C2) + 700) * 1400 + (Math.floor(y / C2) + 700)) * 1400 + (Math.floor(z / C2) + 700);
+    let n = 0, tries = 0; const maxTries = 200 * N + 10000;
+    while (n < N && tries++ < maxTries) {
+      const x = (2 * rng() - 1) * rc, y = (2 * rng() - 1) * rc, z = (2 * rng() - 1) * rc;
+      if (x*x + y*y + z*z > rc * rc) continue;
+      // distance to sheet atoms (sheet grid has 2.6 Å cells, so the 27 neighbour cells cover dSheet)
+      let ok = true; const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), cz = Math.floor(z / CELL);
+      for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) for (let k = -1; k <= 1 && ok; k++) {
+        const a = this.grid.get(((cx + i + 700) * 1400 + (cy + j + 700)) * 1400 + (cz + k + 700)); if (!a) continue;
+        for (let m = 0; m < a.length; m++) { const q = a[m], dx = P[3*q]*10 - x, dy = P[3*q+1]*10 - y, dz = P[3*q+2]*10 - z;
+          if (dx*dx + dy*dy + dz*dz < dSheet * dSheet) { ok = false; break; } }
+      }
+      if (!ok) continue;
+      const fx = Math.floor(x / C2), fy = Math.floor(y / C2), fz = Math.floor(z / C2);
+      for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) for (let k = -1; k <= 1 && ok; k++) {
+        const a = fg.get(((fx + i + 700) * 1400 + (fy + j + 700)) * 1400 + (fz + k + 700)); if (!a) continue;
+        for (let m = 0; m < a.length; m++) { const q = a[m], dx = out[3*q] - x, dy = out[3*q+1] - y, dz = out[3*q+2] - z;
+          if (dx*dx + dy*dy + dz*dz < dFill * dFill) { ok = false; break; } }
+      }
+      if (!ok) continue;
+      out[3*n] = x; out[3*n+1] = y; out[3*n+2] = z;
+      const k = fkey(x, y, z); let a = fg.get(k); if (!a) { a = []; fg.set(k, a); } a.push(n); n++;
+    }
+    return { pos: out.subarray(0, 3 * n), n, want: N, rc };
+  }
+
+  // Export rows, Å: [x, y, z, type, sheet_id, rim, cone, T_attach]; type 1 flat core sheet, 2 cone, 3 rim, 4 fill
+  exportRows(fill) {
+    const rows = [];
+    for (let i = 0; i < this.n; i++) {
+      const rim = this.kind[i], cone = !rim && this.sheets[this.owner[i]].cone ? 1 : 0;
+      rows.push([this.pos[3*i]*10, this.pos[3*i+1]*10, this.pos[3*i+2]*10, rim ? 3 : (cone ? 2 : 1), this.owner[i], rim, cone, this.Tatt[i]]);
+    }
+    if (fill) for (let i = 0; i < fill.n; i++) rows.push([fill.pos[3*i], fill.pos[3*i+1], fill.pos[3*i+2], 4, -1, 0, 0, this.T]);
+    return rows;
+  }
+  toXYZ(fill) {
+    const r = this.exportRows(fill), out = [String(r.length),
+      `Properties=species:S:1:pos:R:3:sheet_id:I:1:rim:I:1:cone:I:1:T_attach:R:1 Comment="Angstrom; sheet_id -1 = random disordered fill; ${this.status}"`];
+    for (const a of r) out.push(`C ${a[0].toFixed(3)} ${a[1].toFixed(3)} ${a[2].toFixed(3)} ${a[4]} ${a[5]} ${a[6]} ${a[7].toFixed(0)}`);
+    return out.join('\n') + '\n';
+  }
+  toLAMMPS(fill, pad) {
+    const r = this.exportRows(fill); let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const a of r) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], a[k]); hi[k] = Math.max(hi[k], a[k]); }
+    if (!r.length) { lo = [0, 0, 0]; hi = [0, 0, 0]; }
+    const out = [`LAMMPS data file: carbon cluster from droplet model; units metal (Angstrom); ${this.status}`, '',
+      `${r.length} atoms`, '4 atom types', '',
+      `${(lo[0]-pad).toFixed(4)} ${(hi[0]+pad).toFixed(4)} xlo xhi`, `${(lo[1]-pad).toFixed(4)} ${(hi[1]+pad).toFixed(4)} ylo yhi`,
+      `${(lo[2]-pad).toFixed(4)} ${(hi[2]+pad).toFixed(4)} zlo zhi`, '',
+      'Masses', '', '1 12.011  # C, core flat sheet (hex-first)', '2 12.011  # C, core cone sheet (pent-first)',
+      '3 12.011  # C, rim plate', '4 12.011  # C, random disordered fill', '', 'Atoms  # atomic', ''];
+    r.forEach((a, i) => out.push(`${i + 1} ${a[3]} ${a[0].toFixed(4)} ${a[1].toFixed(4)} ${a[2].toFixed(4)}`));
+    return out.join('\n') + '\n';
+  }
 }
 if (typeof module !== 'undefined') module.exports = { DropletSim, simDefaults };
 // ==== SIM CORE END ====
@@ -491,6 +563,29 @@ for (let i = 0; i < 2; i++) {
 // ---------- simulation state ----------
 let sim = null, paused = false, frame = 0, fitNm = 4;
 
+// random fill of the disordered residue (computed on demand; recomputed when the cluster has changed)
+let fillCache = null, fillKey = '', fillPts = null;
+const fillMat = new THREE.PointsMaterial({ size: ATOM_NM * 0.8, map: sprTex, color: 0x8a8f96, alphaTest: 0.5, sizeAttenuation: true });
+function getFill() {
+  const key = sim.n + ':' + Math.round(sim.Nl) + ':' + sim.phase;
+  if (fillKey !== key || !fillCache) { fillCache = sim.makeFill(sim.p.seed * 7919 + 13); fillKey = key; }
+  const f = fillCache;
+  $('fillNote').textContent = f.want > 0 ? `Random fill: ${f.n.toLocaleString('en-US')} of ${f.want.toLocaleString('en-US')} residue atoms placed inside r = ${(f.rc / 10).toFixed(2)} nm` +
+    (f.n < f.want ? ' (no free space left for the rest)' : '') + (sim.phase === 1 ? '. Cooling is still running, so this residue is still liquid.' : '.')
+    : 'No disordered residue to fill.';
+  return f;
+}
+function updateFillView() {
+  if (fillPts) { world.remove(fillPts); fillPts.geometry.dispose(); fillPts = null; }
+  if (!$('fill').checked || !sim || sim.phase === 1) {
+    $('fillNote').textContent = $('fill').checked ? 'The fill is drawn once the core has finished; a download before then fills the current liquid.' : '';
+    return; }
+  const f = getFill(), g = new THREE.BufferGeometry(), a = new Float32Array(3 * f.n);
+  for (let i = 0; i < 3 * f.n; i++) a[i] = f.pos[i] / 10;
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  fillPts = new THREE.Points(g, fillMat); fillPts.frustumCulled = false; world.add(fillPts);
+}
+
 function readOpts() {
   const num = id => parseFloat($(id).value);
   return { Nbefore: Math.round(num('Nbefore')), Nafter: Math.round(num('Nafter')), tau: Math.pow(10, num('tau')),
@@ -510,6 +605,7 @@ function restart() {
   geom.setAttribute('position', posAttr); geom.setAttribute('color', colAttr); geom.setDrawRange(0, 0);
   points = new THREE.Points(geom, atomMat); points.frustumCulled = false; world.add(points);
   rendered = 0; fitNm = sim.rFitA / 10; paused = false; $('pause').textContent = 'Pause';
+  fillCache = null; fillKey = ''; lastPhase = 1; updateFillView();
   resetView(); applyXRScale(); updateLegend();
 }
 function resetView() {
@@ -519,6 +615,7 @@ function applyXRScale() {
   if (renderer.xr.isPresenting) {
     const s = 0.28 / fitNm; world.scale.setScalar(s); world.position.set(0, 1.3, -0.8); atomMat.size = ATOM_NM * s; hud.visible = true;
   } else { world.scale.setScalar(1); world.position.set(0, 0, 0); atomMat.size = ATOM_NM; hud.visible = false; }
+  fillMat.size = atomMat.size * 0.8;
 }
 renderer.xr.addEventListener('sessionstart', applyXRScale);
 renderer.xr.addEventListener('sessionend', applyXRScale);
@@ -555,6 +652,7 @@ function updateLegend() {
   else if (m === 'route') h = '<span style="color:#ed6654">●</span> pent-first cones &nbsp; <span style="color:#4ca8cc">●</span> hex-first sheets &nbsp; <span style="color:#73787f">●</span> rim';
   else if (m === 'temp') h = 'T when attached: <span style="color:#0d0833">●</span>300 K <span style="color:#d94550">●</span>2800 <span style="color:#fa9e26">●</span>3900 <span style="color:#fcfaa6">●</span>4800 K';
   else h = 'Core: one hue per sheet &nbsp; Rim: grey-blue plates';
+  if ($('fill').checked) h += ' &nbsp; <span style="color:#8a8f96">●</span> random fill (smaller dots)';
   $('legendbox').innerHTML = h;
 }
 function syncAtoms() {
@@ -631,17 +729,20 @@ function togglePause() { paused = !paused; $('pause').textContent = paused ? 'Re
 $('restart').onclick = restart; $('pause').onclick = togglePause; $('resetView').onclick = resetView;
 $('cmode').onchange = recolorAll;
 $('toggle').onclick = () => $('panel').classList.toggle('hidden');
-$('xyz').onclick = () => {
-  const n = sim.n, out = [String(n), `Properties=species:S:1:pos:R:3:sheet_id:I:1:rim:I:1:cone:I:1:T_attach:R:1 Comment="Angstrom; ${sim.status}"`];
-  for (let i = 0; i < n; i++) { const cone = !sim.kind[i] && sim.sheets[sim.owner[i]].cone ? 1 : 0;
-    out.push(`C ${(sim.pos[3*i]*10).toFixed(3)} ${(sim.pos[3*i+1]*10).toFixed(3)} ${(sim.pos[3*i+2]*10).toFixed(3)} ${sim.owner[i]} ${sim.kind[i]} ${cone} ${sim.Tatt[i].toFixed(0)}`); }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n') + '\n'], { type: 'text/plain' }));
-  a.download = 'carbon_cluster_sheet_atoms.xyz'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-};
+function download(text, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('xyz').onclick = () => download(sim.toXYZ($('fill').checked ? getFill() : null),
+  $('fill').checked ? 'carbon_cluster_with_fill.xyz' : 'carbon_cluster_sheet_atoms.xyz');
+$('lmp').onclick = () => download(sim.toLAMMPS($('fill').checked ? getFill() : null, Math.max(0, parseFloat($('pad').value) || 0)),
+  $('fill').checked ? 'carbon_cluster_with_fill.data' : 'carbon_cluster_sheet_atoms.data');
+$('fill').onchange = () => { updateFillView(); updateLegend(); };
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 // ---------- main loop ----------
 const clock = new THREE.Clock();
+let lastPhase = 1;
 renderer.setAnimationLoop(() => {
   const dtw = Math.min(clock.getDelta(), 0.1);
   if (sim && !paused && !sim.done) {
@@ -656,6 +757,7 @@ renderer.setAnimationLoop(() => {
   }
   if (sim) {
     syncAtoms();
+    if (sim.phase !== lastPhase) { lastPhase = sim.phase; updateFillView(); }   // core finished: show the fill
     liquid.visible = $('showLiq').checked && sim.phase === 1 && sim.Nl >= 1;
     if (liquid.visible) liquid.scale.setScalar(sim.radiusA() / 10);
     if ($('autorot').checked) world.rotation.y += 0.25 * dtw;
