@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pd nanocluster growth: icosahedral twins, one atom at a time</title>
+<style>
+  :root { --bg:#0b0d12; --panel:#141821; --line:#262c38; --text:#e6e7ea; --muted:#9aa1ad; --accent:#dba63c; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden; }
+  #app { display:flex; height:100%; }
+  #panel { width:330px; min-width:330px; height:100%; overflow-y:auto; background:var(--panel); border-right:1px solid var(--line); padding:14px 16px 24px; }
+  #view { position:relative; flex:1; }
+  canvas { display:block; }
+  h1 { font-size:17px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:12px; margin-bottom:12px; }
+  fieldset { border:1px solid var(--line); border-radius:8px; margin:0 0 12px; padding:8px 10px 10px; }
+  legend { color:var(--accent); font-size:12px; padding:0 4px; text-transform:uppercase; letter-spacing:.04em; }
+  label { display:block; margin:6px 0 2px; color:var(--muted); font-size:12px; }
+  .row { display:flex; gap:6px; align-items:center; }
+  input[type=number], select { width:100%; background:#0f131a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 7px; font-size:14px; }
+  input[type=range] { width:100%; }
+  .chips button { padding:3px 8px; font-size:12px; }
+  button { background:#1d2330; color:var(--text); border:1px solid #333b4b; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:13px; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#1a1405; border-color:var(--accent); font-weight:600; }
+  .check { display:flex; gap:8px; align-items:center; margin:6px 0; color:var(--text); font-size:13px; }
+  .stats { font-variant-numeric: tabular-nums; font-size:13px; }
+  .stats div { display:flex; justify-content:space-between; padding:1px 0; }
+  .stats span:first-child { color:var(--muted); }
+  .key { display:grid; grid-template-columns: 14px 1fr auto; gap:4px 8px; align-items:center; font-size:12.5px; }
+  .dot { width:12px; height:12px; border-radius:50%; }
+  .note { color:var(--muted); font-size:11.5px; margin-top:6px; }
+  #hud { position:absolute; left:14px; top:12px; pointer-events:none; font-size:13px; color:#cfd3da; text-shadow:0 1px 2px #000; }
+  #hud b { font-size:22px; color:#fff; }
+  #events { font-size:12px; color:var(--muted); max-height:120px; overflow-y:auto; }
+  #vrhint { position:absolute; right:14px; bottom:70px; font-size:12px; color:var(--muted); text-align:right; pointer-events:none; }
+  @media (max-width: 760px) { #app { flex-direction:column-reverse; } #panel { width:100%; min-width:0; height:46%; } #view { height:54%; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="panel">
+    <h1>Pd nanocluster growth</h1>
+    <div class="sub">Atoms arrive one at a time and the cluster relaxes between arrivals. Watch icosahedral packing turn into twinned fcc crystals.</div>
+
+    <fieldset>
+      <legend>Growth</legend>
+      <label for="target">Final number of atoms</label>
+      <input id="target" type="number" min="2" max="1000" step="1" value="147">
+      <div class="row chips" style="margin-top:6px">
+        <button data-n="13">13</button><button data-n="55">55</button><button data-n="147">147</button><button data-n="309">309</button><button data-n="561">561</button>
+      </div>
+      <div class="note">13, 55, 147, 309, 561 are closed-shell (Mackay icosahedron) sizes.</div>
+      <label for="relax">Relaxation time between arrivals: <b id="relaxv"></b></label>
+      <input id="relax" type="range" min="-1" max="2" step="0.05" value="0">
+      <label for="temp">Temperature: <b id="tempv"></b></label>
+      <input id="temp" type="range" min="50" max="1200" step="10" value="300">
+      <label for="mode">How atoms arrive</label>
+      <select id="mode">
+        <option value="hollow">Settle in the best surface hollow</option>
+        <option value="random">Random direction, stick on first contact</option>
+      </select>
+      <div class="check"><input type="checkbox" id="hop" checked><label for="hop" style="margin:0;color:var(--text)">Surface hop search (stand-in for long waits)</label></div>
+      <label for="hopit">Hop search rounds per arrival: <b id="hopitv"></b></label>
+      <input id="hopit" type="range" min="1" max="12" step="1" value="6">
+      <div class="check"><input type="checkbox" id="anneal"><label for="anneal" style="margin:0;color:var(--text)">Keep annealing after the final size</label></div>
+      <div class="row" style="margin-top:10px">
+        <button id="start" class="primary">Start</button>
+        <button id="pause">Pause</button>
+        <button id="reset">Reset</button>
+        <button id="quench" title="Remove thermal motion: relax to the nearest energy minimum">Quench</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Atom colours (local structure)</legend>
+      <div class="key" id="key"></div>
+      <div class="check"><input type="checkbox" id="showsurf" checked><label for="showsurf" style="margin:0;color:var(--text)">Show surface atoms</label></div>
+      <div class="check"><input type="checkbox" id="cq" checked><label for="cq" style="margin:0;color:var(--text)">Colour from a quick quench (clearer, slower)</label></div>
+      <div class="check"><input type="checkbox" id="spin" checked><label for="spin" style="margin:0;color:var(--text)">Slow auto-rotation</label></div>
+      <div class="note">Hide the surface to see the twin planes (white), five-fold axes (cyan) and centre (red) inside. Twinned fcc crystal interiors are gold.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Status</legend>
+      <div class="stats" id="stats"></div>
+      <label style="margin-top:8px">Quenched checkpoints</label>
+      <div id="events"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>About the model</legend>
+      <div class="note" style="margin-top:0">
+        Forces: SMATB (Gupta) many-body potential with Cleri &amp; Rosato (1993) Pd parameters, smooth cutoff 6.3–7.3 Å.
+        Between arrivals the cluster runs Langevin molecular dynamics (2 fs steps) at the chosen temperature.
+        The optional hop search lets low-coordinated surface atoms jump to better hollows. It stands in for the microseconds or more between real arrivals, which plain MD cannot reach.
+        Colours come from common-neighbour analysis of the current (thermal) positions.
+        Excess energy compares with the ideal Mackay icosahedron at closed-shell sizes after a quench.
+        Results vary from run to run.
+      </div>
+    </fieldset>
+  </div>
+  <div id="view">
+    <div id="hud"></div>
+    <div id="vrhint">VR: trigger = pause/resume · grip = show/hide surface</div>
+  </div>
+</div>
+
+<script id="worker-src" type="text/plain">'use strict';
+// ---------------------------------------------------------------------------
+// Pd cluster growth worker: SMATB (Gupta / second-moment tight-binding) potential,
+// Cleri & Rosato (1993) Pd parameters, smooth cosine cutoff 6.3-7.3 A.
+// Units: eV, Angstrom, amu; time unit = 10.1805 fs.
+// ---------------------------------------------------------------------------
+const A = 0.1746, XI = 1.718, PP = 10.867, QQ = 3.742, R0 = 2.7485, RS = 6.3, RC = 7.3, RC2 = RC * RC;
+const KB = 8.617333e-5, MASS = 106.42, TU_FS = 10.1805;
+const DT = 2.0 / TU_FS;               // 2 fs MD step
+const ECOH = -3.93640;                // bulk cohesive energy of this potential (eV/atom)
+const DNN = 2.7486;                   // bulk nearest-neighbour distance of this potential (A)
+const MAXN = 1200, MAXP = MAXN * 160;
+// ideal Mackay icosahedra relaxed with the same potential (eV)
+const MACKAY = { 13: -42.4646, 55: -193.8353, 147: -535.0601, 309: -1144.4697, 561: -2100.5658, 923: -3481.8159 };
+
+let n = 0;
+const X = new Float64Array(3 * MAXN), V = new Float64Array(3 * MAXN), Gr = new Float64Array(3 * MAXN);
+const RHO = new Float64Array(MAXN);
+const PI_ = new Int32Array(MAXP), PJ_ = new Int32Array(MAXP);
+const PDX = new Float64Array(MAXP), PDY = new Float64Array(MAXP), PDZ = new Float64Array(MAXP), PR = new Float64Array(MAXP);
+const PDPHI = new Float64Array(MAXP), PDG = new Float64Array(MAXP);
+
+function eg(x, g, nn) {            // energy; fills g with dE/dx
+  let np = 0, E = 0;
+  RHO.fill(0, 0, nn);
+  for (let i = 0; i < nn; i++) {
+    const xi = x[3 * i], yi = x[3 * i + 1], zi = x[3 * i + 2];
+    for (let j = i + 1; j < nn; j++) {
+      const dx = xi - x[3 * j], dy = yi - x[3 * j + 1], dz = zi - x[3 * j + 2];
+      const r2 = dx * dx + dy * dy + dz * dz;
+      if (r2 >= RC2) continue;
+      const r = Math.sqrt(r2);
+      let fc = 1, dfc = 0;
+      if (r > RS) { const a = Math.PI * (r - RS) / (RC - RS); fc = 0.5 * (1 + Math.cos(a)); dfc = -0.5 * Math.sin(a) * Math.PI / (RC - RS); }
+      const ep = Math.exp(-PP * (r / R0 - 1)), eq = Math.exp(-2 * QQ * (r / R0 - 1));
+      const gg = XI * XI * eq * fc;
+      RHO[i] += gg; RHO[j] += gg; E += 2 * A * ep * fc;
+      PI_[np] = i; PJ_[np] = j; PDX[np] = dx; PDY[np] = dy; PDZ[np] = dz; PR[np] = r;
+      PDPHI[np] = A * ep * (-PP / R0 * fc + dfc); PDG[np] = XI * XI * eq * (-2 * QQ / R0 * fc + dfc);
+      np++;
+    }
+  }
+  for (let i = 0; i < nn; i++) {
+    const s = Math.sqrt(RHO[i]); E -= s; RHO[i] = s > 0 ? -0.5 / s : 0;
+    g[3 * i] = 0; g[3 * i + 1] = 0; g[3 * i + 2] = 0;
+  }
+  for (let p = 0; p < np; p++) {
+    const i = PI_[p], j = PJ_[p];
+    const c = (2 * PDPHI[p] + PDG[p] * (RHO[i] + RHO[j])) / PR[p];
+    const fx = c * PDX[p], fy = c * PDY[p], fz = c * PDZ[p];
+    g[3 * i] += fx; g[3 * i + 1] += fy; g[3 * i + 2] += fz;
+    g[3 * j] -= fx; g[3 * j + 1] -= fy; g[3 * j + 2] -= fz;
+  }
+  return E;
+}
+function energy(x, nn) { return eg(x, new Float64Array(3 * nn), nn); }
+
+function gauss() { let u = 0; while (u === 0) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); }
+
+function thermalize(T) {
+  const s = Math.sqrt(KB * T / MASS);
+  for (let k = 0; k < 3 * n; k++) V[k] = s * gauss();
+  removeDrift();
+}
+function removeDrift() {
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < n; i++) { cx += V[3 * i]; cy += V[3 * i + 1]; cz += V[3 * i + 2]; }
+  cx /= n; cy /= n; cz /= n;
+  for (let i = 0; i < n; i++) { V[3 * i] -= cx; V[3 * i + 1] -= cy; V[3 * i + 2] -= cz; }
+}
+function recenter() {
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < n; i++) { cx += X[3 * i]; cy += X[3 * i + 1]; cz += X[3 * i + 2]; }
+  cx /= n; cy /= n; cz /= n;
+  for (let i = 0; i < n; i++) { X[3 * i] -= cx; X[3 * i + 1] -= cy; X[3 * i + 2] -= cz; }
+}
+
+let Epot = 0;
+// Langevin dynamics, BAOAB splitting, friction 0.5 per time unit (~0.05 /fs)
+function mdSteps(nsteps, T) {
+  const gamma = 0.5, c1 = Math.exp(-gamma * DT), c2 = Math.sqrt((1 - c1 * c1) * KB * T / MASS);
+  if (Epot === 0) Epot = eg(X, Gr, n);
+  for (let s = 0; s < nsteps; s++) {
+    for (let k = 0; k < 3 * n; k++) { V[k] -= 0.5 * DT * Gr[k] / MASS; X[k] += 0.5 * DT * V[k]; }
+    for (let k = 0; k < 3 * n; k++) V[k] = c1 * V[k] + c2 * gauss();
+    for (let k = 0; k < 3 * n; k++) X[k] += 0.5 * DT * V[k];
+    Epot = eg(X, Gr, n);
+    for (let k = 0; k < 3 * n; k++) V[k] -= 0.5 * DT * Gr[k] / MASS;
+  }
+  removeDrift();
+}
+function kineticT() {
+  let ke = 0; for (let k = 0; k < 3 * n; k++) ke += V[k] * V[k];
+  return n > 1 ? MASS * ke / (3 * (n - 1) * KB) : 0;
+}
+
+// FIRE minimiser (Bitzek et al. 2006) on a copy; returns energy
+function fire(x, nn, maxit = 4000, fmax = 2e-3) {
+  const v = new Float64Array(3 * nn), g = new Float64Array(3 * nn);
+  let dt = 0.05; const dtmax = 0.4; let alpha = 0.1, npos = 0;
+  let E = eg(x, g, nn);
+  for (let it = 0; it < maxit; it++) {
+    let P = 0, vv = 0, gg = 0, f2max = 0;
+    for (let k = 0; k < 3 * nn; k++) { P -= g[k] * v[k]; vv += v[k] * v[k]; gg += g[k] * g[k]; }
+    for (let i = 0; i < nn; i++) { const f2 = g[3 * i] ** 2 + g[3 * i + 1] ** 2 + g[3 * i + 2] ** 2; if (f2 > f2max) f2max = f2; }
+    if (Math.sqrt(f2max) < fmax) break;
+    if (P > 0) {
+      const sc = Math.sqrt(vv / Math.max(gg, 1e-30));
+      for (let k = 0; k < 3 * nn; k++) v[k] = (1 - alpha) * v[k] - alpha * sc * g[k];
+      if (npos++ > 5) { dt = Math.min(dt * 1.1, dtmax); alpha *= 0.99; }
+    } else { v.fill(0); dt *= 0.5; alpha = 0.1; npos = 0; }
+    for (let k = 0; k < 3 * nn; k++) { v[k] -= dt * g[k]; x[k] += dt * v[k]; }
+    E = eg(x, g, nn);
+  }
+  return E;
+}
+
+// ---------- geometry helpers ----------
+function neighbourCounts(x, nn, rc) {
+  const rc2 = rc * rc, cn = new Int32Array(nn);
+  for (let i = 0; i < nn; i++) for (let j = i + 1; j < nn; j++) {
+    const dx = x[3 * i] - x[3 * j], dy = x[3 * i + 1] - x[3 * j + 1], dz = x[3 * i + 2] - x[3 * j + 2];
+    if (dx * dx + dy * dy + dz * dz < rc2) { cn[i]++; cn[j]++; }
+  }
+  return cn;
+}
+// hollow (three-fold) sites on the surface; returns flat array of candidate positions
+function hollows(x, nn) {
+  const rc2 = (1.25 * DNN) ** 2, adj = new Uint8Array(nn * nn), cn = new Int32Array(nn), nb = [];
+  for (let i = 0; i < nn; i++) nb.push([]);
+  for (let i = 0; i < nn; i++) for (let j = i + 1; j < nn; j++) {
+    const dx = x[3 * i] - x[3 * j], dy = x[3 * i + 1] - x[3 * j + 1], dz = x[3 * i + 2] - x[3 * j + 2];
+    if (dx * dx + dy * dy + dz * dz < rc2) { adj[i * nn + j] = adj[j * nn + i] = 1; cn[i]++; cn[j]++; nb[i].push(j); nb[j].push(i); }
+  }
+  const out = [], seen = new Set();
+  for (let i = 0; i < nn; i++) {
+    if (cn[i] >= 12) continue;
+    const L = nb[i].filter(j => j > i && cn[j] < 12);
+    for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+      const j = L[a], k = L[b]; if (!adj[j * nn + k]) continue;
+      const Ax = x[3 * i], Ay = x[3 * i + 1], Az = x[3 * i + 2], Bx = x[3 * j], By = x[3 * j + 1], Bz = x[3 * j + 2], Cx = x[3 * k], Cy = x[3 * k + 1], Cz = x[3 * k + 2];
+      const cx = (Ax + Bx + Cx) / 3, cy = (Ay + By + Cy) / 3, cz = (Az + Bz + Cz) / 3;
+      const ux = Bx - Ax, uy = By - Ay, uz = Bz - Az, vx = Cx - Ax, vy = Cy - Ay, vz = Cz - Az;
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+      const R = (Math.hypot(Ax - cx, Ay - cy, Az - cz) + Math.hypot(Bx - cx, By - cy, Bz - cz) + Math.hypot(Cx - cx, Cy - cy, Cz - cz)) / 3;
+      const h = Math.sqrt(Math.max(DNN * DNN - R * R, 0.05));
+      for (const sg of [1, -1]) {
+        const px = cx + sg * h * nx, py = cy + sg * h * ny, pz = cz + sg * h * nz;
+        let dmin = 1e9;
+        for (let m = 0; m < nn; m++) { const d = Math.hypot(px - x[3 * m], py - x[3 * m + 1], pz - x[3 * m + 2]); if (d < dmin) dmin = d; }
+        if (dmin < 0.8 * DNN) continue;
+        const key = Math.round(px / 0.3) + ',' + Math.round(py / 0.3) + ',' + Math.round(pz / 0.3);
+        if (seen.has(key)) continue; seen.add(key); out.push(px, py, pz);
+      }
+    }
+  }
+  return out;
+}
+// unrelaxed energy change for adding one atom at each site (vectorised over sites)
+function evAdd(x, nn, sites) {
+  eg(x, Gr, nn);   // fills RHO with -0.5/sqrt(rho): recompute plain rho
+  const rho = new Float64Array(nn);
+  for (let i = 0; i < nn; i++) rho[i] = RHO[i] !== 0 ? 1 / (4 * RHO[i] * RHO[i]) : 0;
+  const ns = sites.length / 3, de = new Float64Array(ns);
+  for (let s = 0; s < ns; s++) {
+    const px = sites[3 * s], py = sites[3 * s + 1], pz = sites[3 * s + 2];
+    let phi = 0, gsum = 0, dEmb = 0;
+    for (let i = 0; i < nn; i++) {
+      const dx = px - x[3 * i], dy = py - x[3 * i + 1], dz = pz - x[3 * i + 2], r2 = dx * dx + dy * dy + dz * dz;
+      if (r2 >= RC2) continue;
+      const r = Math.sqrt(r2); let fc = 1; if (r > RS) fc = 0.5 * (1 + Math.cos(Math.PI * (r - RS) / (RC - RS)));
+      phi += A * Math.exp(-PP * (r / R0 - 1)) * fc;
+      const g = XI * XI * Math.exp(-2 * QQ * (r / R0 - 1)) * fc; gsum += g;
+      dEmb += Math.sqrt(rho[i] + g) - Math.sqrt(rho[i]);
+    }
+    de[s] = 2 * phi - Math.sqrt(gsum) - dEmb;
+  }
+  return de;
+}
+
+// ---------- adding atoms ----------
+function radiusMax() { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(X[3 * i], X[3 * i + 1], X[3 * i + 2])); return r; }
+function randomUnit() { const z = 2 * Math.random() - 1, t = 2 * Math.PI * Math.random(), s = Math.sqrt(1 - z * z); return [s * Math.cos(t), s * Math.sin(t), z]; }
+function landRandom() {          // atom arrives along a random straight line aimed at the centre, sticks on first contact
+  const u = randomUnit(), Rst = radiusMax() + 6;
+  const p0 = [u[0] * Rst, u[1] * Rst, u[2] * Rst];
+  // add a random impact parameter so arrivals are not all radial
+  const off = randomUnit(), dotu = off[0] * u[0] + off[1] * u[1] + off[2] * u[2];
+  const b = Math.random() * radiusMax() * 0.8;
+  const perp = [off[0] - dotu * u[0], off[1] - dotu * u[1], off[2] - dotu * u[2]], pl = Math.hypot(...perp) || 1;
+  for (let k = 0; k < 3; k++) p0[k] += b * perp[k] / pl;
+  let sBest = Infinity;
+  for (let i = 0; i < n; i++) {
+    const wx = p0[0] - X[3 * i], wy = p0[1] - X[3 * i + 1], wz = p0[2] - X[3 * i + 2];
+    const uw = u[0] * wx + u[1] * wy + u[2] * wz, w2 = wx * wx + wy * wy + wz * wz, disc = uw * uw - w2 + DNN * DNN;
+    if (disc < 0) continue;
+    const s = uw - Math.sqrt(disc); if (s >= 0 && s < sBest) sBest = s;
+  }
+  if (!isFinite(sBest)) return landRandom();
+  return [p0[0] - u[0] * sBest, p0[1] - u[1] * sBest, p0[2] - u[2] * sBest];
+}
+function landHollow() {
+  if (n < 3) return landRandom();
+  const S = hollows(X, n); if (S.length === 0) return landRandom();
+  const de = evAdd(X, n, S);
+  const idx = Array.from(de.keys()).sort((a, b) => de[a] - de[b]).slice(0, 5);
+  // relax the cluster with each of the five best sites and keep the lowest (positions of the others are kept)
+  let best = null;
+  for (const s of idx) {
+    const xt = new Float64Array(3 * (n + 1)); xt.set(X.subarray(0, 3 * n)); xt[3 * n] = S[3 * s]; xt[3 * n + 1] = S[3 * s + 1]; xt[3 * n + 2] = S[3 * s + 2];
+    const Et = fire(xt, n + 1, 1500, 5e-3);
+    if (!best || Et < best[0]) best = [Et, xt];
+  }
+  X.set(best[1].subarray(0, 3 * n));
+  return [best[1][3 * n], best[1][3 * n + 1], best[1][3 * n + 2]];
+}
+function addAtom(mode, T) {
+  let p;
+  if (n === 0) p = [0, 0, 0];
+  else if (n === 1) { const u = randomUnit(); p = [u[0] * DNN, u[1] * DNN, u[2] * DNN]; }
+  else p = mode === 'hollow' ? landHollow() : landRandom();
+  X[3 * n] = p[0]; X[3 * n + 1] = p[1]; X[3 * n + 2] = p[2];
+  const s = Math.sqrt(KB * T / MASS); V[3 * n] = s * gauss(); V[3 * n + 1] = s * gauss(); V[3 * n + 2] = s * gauss();
+  n++; Epot = 0; lastNew = n - 1; newAge = 0;
+}
+
+// ---------- surface hop search (stand-in for the long time between arrivals) ----------
+function hopSearch(iters) {
+  const x = X.slice(0, 3 * n); let E = fire(x, n); let moved = 0;
+  for (let it = 0; it < iters; it++) {
+    const cn = neighbourCounts(x, n, 1.2 * DNN);
+    const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => cn[a] - cn[b]).slice(0, Math.min(14, n));
+    const cands = [];
+    for (const i of order) {
+      const xo = new Float64Array(3 * (n - 1)); let q = 0;
+      for (let m = 0; m < n; m++) if (m !== i) { xo[3 * q] = x[3 * m]; xo[3 * q + 1] = x[3 * m + 1]; xo[3 * q + 2] = x[3 * m + 2]; q++; }
+      const S = hollows(xo, n - 1);          // sites on the cluster without atom i
+      const Si = []; for (let s = 0; s < S.length / 3; s++) if (Math.hypot(S[3 * s] - x[3 * i], S[3 * s + 1] - x[3 * i + 1], S[3 * s + 2] - x[3 * i + 2]) > 0.3) Si.push(S[3 * s], S[3 * s + 1], S[3 * s + 2]);
+      if (!Si.length) continue;
+      const de = evAdd(xo, n - 1, Si);
+      const idx = Array.from(de.keys()).sort((a, b) => de[a] - de[b]).slice(0, 2);
+      for (const b of idx) {
+        const xt = x.slice(); xt[3 * i] = Si[3 * b]; xt[3 * i + 1] = Si[3 * b + 1]; xt[3 * i + 2] = Si[3 * b + 2];
+        cands.push([energy(xt, n), i, xt]);
+      }
+    }
+    cands.sort((a, b) => a[0] - b[0]);
+    let best = null;
+    for (const c of cands.slice(0, 4)) { const xt = c[2]; const Et = fire(xt, n); if (Et < E - 0.01 && (!best || Et < best[0])) best = [Et, xt, c[1]]; }
+    if (!best) break;
+    E = best[0]; x.set(best[1]); moved++; lastHop = best[2]; hopAge = 0;
+  }
+  X.set(x); Epot = 0; hops += moved;
+  return E;
+}
+
+// ---------- local-structure classification (common-neighbour analysis) ----------
+// 0 surface / under-coordinated, 1 fcc, 2 hcp (twin plane), 3 icosahedral centre, 4 five-fold axis, 5 other
+function classify(x, nn) {
+  const rc = 1.21 * DNN, rc2 = rc * rc, adj = new Uint8Array(nn * nn), nb = []; for (let i = 0; i < nn; i++) nb.push([]);
+  for (let i = 0; i < nn; i++) for (let j = i + 1; j < nn; j++) {
+    const dx = x[3 * i] - x[3 * j], dy = x[3 * i + 1] - x[3 * j + 1], dz = x[3 * i + 2] - x[3 * j + 2];
+    if (dx * dx + dy * dy + dz * dz < rc2) { adj[i * nn + j] = adj[j * nn + i] = 1; nb[i].push(j); nb[j].push(i); }
+  }
+  const cls = new Uint8Array(nn);
+  for (let i = 0; i < nn; i++) {
+    const L = nb[i];
+    if (L.length < 12) { cls[i] = 0; continue; }
+    if (L.length > 12) { cls[i] = 5; continue; }
+    let c421 = 0, c422 = 0, c555 = 0;
+    for (const j of L) {
+      const com = L.filter(k => k !== j && adj[j * nn + k]);
+      const bonds = [];
+      for (let a = 0; a < com.length; a++) for (let b = a + 1; b < com.length; b++) if (adj[com[a] * nn + com[b]]) bonds.push([com[a], com[b]]);
+      if (com.length === 4 && bonds.length === 2) {
+        const sh = bonds[0][0] === bonds[1][0] || bonds[0][0] === bonds[1][1] || bonds[0][1] === bonds[1][0] || bonds[0][1] === bonds[1][1];
+        if (sh) c422++; else c421++;
+      } else if (com.length === 5 && bonds.length === 5) c555++;
+    }
+    if (c421 === 12) cls[i] = 1; else if (c421 === 6 && c422 === 6) cls[i] = 2;
+    else if (c555 === 12) cls[i] = 3; else if (c555 === 2 && c422 === 10) cls[i] = 4; else cls[i] = 5;
+  }
+  return cls;
+}
+
+// ---------- driver ----------
+let P = { target: 147, relax_ps: 1, T: 300, mode: 'hollow', hop: true, hopIters: 6, anneal: false, colourQuenched: true };
+let running = false, phase = 'idle', stepsLeft = 0, simTime = 0, hops = 0, evaporated = 0;
+let lastNew = -1, newAge = 99, lastHop = -1, hopAge = 99, lastQuench = null, events = [];
+
+function reset() {
+  n = 0; simTime = 0; hops = 0; evaporated = 0; Epot = 0; phase = 'idle'; lastQuench = null; events = [];
+}
+function removeEvaporated() {
+  if (n < 4) return;
+  const cn = neighbourCounts(X, n, 1.6 * DNN);
+  for (let i = n - 1; i >= 0; i--) if (cn[i] === 0) {
+    for (let k = 3 * i; k < 3 * (n - 1); k++) { X[k] = X[k + 3]; V[k] = V[k + 3]; }
+    n--; evaporated++; Epot = 0;
+  }
+}
+function quenchReport(tag) {
+  const x = X.slice(0, 3 * n); const Eq = fire(x, n);
+  const rec = { N: n, Eq, excess: (Eq - n * ECOH) / Math.pow(n, 2 / 3), ideal: MACKAY[n] ?? null, tag };
+  const cls = classify(x, n); const counts = [0, 0, 0, 0, 0, 0]; for (const c of cls) counts[c]++; rec.counts = counts;
+  lastQuench = rec; events.push(rec);
+  return { x, cls };
+}
+function startArrivalCycle() {
+  addAtom(P.mode, P.T);
+  stepsLeft = Math.max(1, Math.round(P.relax_ps * 1000 / 2));
+  phase = 'md';
+}
+let quenchView = null;
+function tick() {
+  if (!running) return;
+  const t0 = performance.now();
+  while (performance.now() - t0 < 30) {
+    if (phase === 'idle') { if (n < P.target) startArrivalCycle(); else { phase = P.anneal ? 'anneal' : 'done'; break; } }
+    if (phase === 'md' || phase === 'anneal') {
+      const k = Math.min(stepsLeft > 0 ? stepsLeft : 50, n > 400 ? 5 : n > 150 ? 10 : 25);
+      if (n >= 2) mdSteps(k, P.T);
+      simTime += k * 2e-3; newAge += k; hopAge += k;
+      if (phase === 'md') {
+        stepsLeft -= k;
+        if (stepsLeft <= 0) {
+          removeEvaporated();
+          if (P.hop && n >= 4) { hopSearch(P.hopIters); thermalize(P.T); }
+          recenter();
+          if (MACKAY[n] !== undefined || n === P.target) quenchReport(n === P.target ? 'final size' : 'magic size');
+          phase = n < P.target ? 'idle' : (P.anneal ? 'anneal' : 'done');
+          if (phase !== 'idle') break;
+        }
+      }
+    }
+    if (phase === 'done') break;
+  }
+  recenter(); post();
+  if (phase === 'done') { running = false; post(); return; }
+  setTimeout(tick, 0);
+}
+// colours come from a short quench of a copy (thermal jiggle hides the local structure), refreshed ~2x per second
+let clsCache = new Uint8Array(0), clsTime = 0, clsN = -1;
+function structureClasses(force) {
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (!force && clsN === n && now - clsTime < 500) return clsCache;
+  if (!n) { clsCache = new Uint8Array(0); }
+  else if (P.colourQuenched) { const x = X.slice(0, 3 * n); fire(x, n, 250, 2e-2); clsCache = classify(x, n); }
+  else clsCache = classify(X, n);
+  clsTime = now; clsN = n; return clsCache;
+}
+function post(extra) {
+  const pos = new Float32Array(3 * n); for (let k = 0; k < 3 * n; k++) pos[k] = X[k];
+  const cls = structureClasses(!running).slice();
+  const counts = [0, 0, 0, 0, 0, 0]; for (const c of cls) counts[c]++;
+  const msg = {
+    type: 'frame', n, pos, cls, running, phase,
+    stats: {
+      simTime, T: kineticT(), Epot: n ? (Epot || energy(X, n)) : 0, ecoh: ECOH, hops, evaporated, counts,
+      newIdx: newAge < 400 ? lastNew : -1, hopIdx: hopAge < 300 ? lastHop : -1, lastQuench, events: events.slice(-8)
+    }, ...extra
+  };
+  postMessage(msg, [pos.buffer, cls.buffer]);
+}
+self.onmessage = (e) => {
+  const m = e.data;
+  if (m.cmd === 'params') { Object.assign(P, m.params); clsN = -1; if (!running) post(); }
+  if (m.cmd === 'start') { Object.assign(P, m.params || {}); if (n >= P.target && phase !== 'anneal') { phase = P.anneal ? 'anneal' : 'done'; } if (phase === 'done' && n < P.target) phase = 'idle'; running = true; if (phase === 'done' && P.anneal) phase = 'anneal'; tick(); }
+  if (m.cmd === 'pause') { running = false; post(); }
+  if (m.cmd === 'reset') { running = false; reset(); post(); }
+  if (m.cmd === 'quench') {
+    if (!n) return; running = false; const { x } = quenchReport('quenched by user'); X.set(x); V.fill(0, 0, 3 * n); Epot = 0; recenter(); clsN = -1; post();
+  }
+};
+// node test hook
+if (typeof module !== 'undefined') module.exports = { eg, energy, fire, hollows, evAdd, classify, addAtom, mdSteps, hopSearch, thermalize, recenter, get n() { return n; }, X, setN(v) { n = v; }, MACKAY, ECOH, DNN };
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+// ---------- worker ----------
+const src = document.getElementById('worker-src').textContent;
+const worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const CLASSES = [
+  { name: 'surface / under-coordinated', color: '#8f9aab' },
+  { name: 'fcc crystal interior', color: '#dba63c' },
+  { name: 'hcp-like: twin plane', color: '#f3f3f6' },
+  { name: 'icosahedral centre', color: '#e0504a' },
+  { name: 'five-fold twin axis', color: '#3fc6d6' },
+  { name: 'other / defect', color: '#9b6be0' },
+];
+$('key').innerHTML = CLASSES.map((c, i) => `<span class="dot" style="background:${c.color}"></span><span>${c.name}</span><span id="cnt${i}">0</span>`).join('')
+  + `<span class="dot" style="background:#7dff5a"></span><span>newest atom</span><span></span><span class="dot" style="background:#ff7ad9"></span><span>last hop</span><span></span>`;
+const relaxPs = () => Math.pow(10, +$('relax').value);
+function fmtPs(v) { return v < 1 ? v.toFixed(2) + ' ps' : v < 10 ? v.toFixed(1) + ' ps' : v.toFixed(0) + ' ps'; }
+function refreshLabels() { $('relaxv').textContent = fmtPs(relaxPs()); $('tempv').textContent = $('temp').value + ' K'; $('hopitv').textContent = $('hopit').value; }
+['relax', 'temp', 'hopit'].forEach(id => $(id).addEventListener('input', () => { refreshLabels(); sendParams(); }));
+['mode', 'hop', 'anneal', 'target', 'cq'].forEach(id => $(id).addEventListener('change', sendParams));
+document.querySelectorAll('.chips button').forEach(b => b.addEventListener('click', () => { $('target').value = b.dataset.n; sendParams(); }));
+refreshLabels();
+$('showsurf').addEventListener('change', () => applyFrame());
+function params() {
+  return { target: Math.max(2, Math.min(1000, Math.round(+$('target').value || 147))), relax_ps: relaxPs(), T: +$('temp').value,
+           mode: $('mode').value, colourQuenched: $('cq').checked, hop: $('hop').checked, hopIters: +$('hopit').value, anneal: $('anneal').checked };
+}
+function sendParams() { worker.postMessage({ cmd: 'params', params: params() }); }
+let running = false;
+$('start').onclick = () => worker.postMessage({ cmd: 'start', params: params() });
+$('pause').onclick = () => worker.postMessage({ cmd: 'pause' });
+$('reset').onclick = () => worker.postMessage({ cmd: 'reset' });
+$('quench').onclick = () => worker.postMessage({ cmd: 'quench' });
+function togglePause() { worker.postMessage(running ? { cmd: 'pause' } : { cmd: 'start', params: params() }); }
+
+// ---------- three.js scene ----------
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.xr.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+view.appendChild(renderer.domElement);
+const vrBtn = VRButton.createButton(renderer); view.appendChild(vrBtn);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d12);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 50);
+const HOME = new THREE.Vector3(0, 1.4, -0.7);      // cluster centre, metres
+camera.position.set(0, 1.5, 0.0);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME); controls.enableDamping = true; controls.update();
+
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x20232b, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1, 3, 2); scene.add(key);
+const rim = new THREE.DirectionalLight(0x8fb4ff, 0.8); rim.position.set(-2, 1, -3); scene.add(rim);
+// floor grid for VR orientation
+const grid = new THREE.GridHelper(6, 24, 0x2a3140, 0x1a1f29); scene.add(grid);
+
+const SCALE = 0.01;                                // 1 Angstrom = 1 cm
+const cluster = new THREE.Group(); cluster.position.copy(HOME); cluster.scale.setScalar(SCALE); scene.add(cluster);
+const MAXN = 1200, RAD = 0.5 * 2.7486 * 0.97;
+const geo = new THREE.SphereGeometry(RAD, 20, 14);
+const mat = new THREE.MeshStandardMaterial({ metalness: 0.35, roughness: 0.38 });
+const atoms = new THREE.InstancedMesh(geo, mat, MAXN);
+atoms.instanceMatrix.setUsage(THREE.DynamicDrawUsage); atoms.count = 0; cluster.add(atoms);
+const palette = CLASSES.map(c => new THREE.Color(c.color));
+const colNew = new THREE.Color('#7dff5a'), colHop = new THREE.Color('#ff7ad9');
+for (let i = 0; i < MAXN; i++) atoms.setColorAt(i, palette[0]);
+
+// in-VR status panel
+const pcan = document.createElement('canvas'); pcan.width = 512; pcan.height = 256;
+const pctx = pcan.getContext('2d'); const ptex = new THREE.CanvasTexture(pcan); ptex.colorSpace = THREE.SRGBColorSpace;
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.18), new THREE.MeshBasicMaterial({ map: ptex, transparent: true }));
+panel.position.set(HOME.x - 0.38, HOME.y + 0.05, HOME.z + 0.08); panel.rotation.y = 0.45; panel.visible = false; scene.add(panel);
+function drawPanel(s, n, ph) {
+  pctx.clearRect(0, 0, 512, 256); pctx.fillStyle = 'rgba(15,18,26,0.85)'; pctx.fillRect(0, 0, 512, 256);
+  pctx.fillStyle = '#dba63c'; pctx.font = 'bold 30px system-ui'; pctx.fillText('Pd cluster growth', 18, 42);
+  pctx.fillStyle = '#ffffff'; pctx.font = 'bold 54px system-ui'; pctx.fillText('N = ' + n, 18, 110);
+  pctx.font = '24px system-ui'; pctx.fillStyle = '#c9ced8';
+  pctx.fillText(`time ${s.simTime.toFixed(1)} ps · T ${s.T.toFixed(0)} K`, 18, 150);
+  pctx.fillText(`${ph}${running ? '' : ' (paused)'}`, 18, 185);
+  const q = s.lastQuench; if (q && q.ideal !== null) pctx.fillText(`N=${q.N}: ${(q.Eq - q.ideal).toFixed(2)} eV above ideal`, 18, 220);
+  ptex.needsUpdate = true;
+}
+
+// VR controllers: trigger = pause/resume, grip = toggle surface
+for (let k = 0; k < 2; k++) {
+  const c = renderer.xr.getController(k);
+  c.addEventListener('selectstart', togglePause);
+  c.addEventListener('squeezestart', () => { $('showsurf').checked = !$('showsurf').checked; applyFrame(); });
+  scene.add(c);
+}
+renderer.xr.addEventListener('sessionstart', () => { $('spin').checked = true; panel.visible = true; });
+renderer.xr.addEventListener('sessionend', () => { panel.visible = false; });
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+
+// ---------- frames from the worker ----------
+let last = null;
+const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), s0 = new THREE.Vector3(0, 0, 0), p = new THREE.Vector3();
+function applyFrame() {
+  if (!last) return;
+  const { n, pos, cls, stats } = last; const showSurf = $('showsurf').checked;
+  for (let i = 0; i < n; i++) {
+    p.set(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
+    const hide = !showSurf && cls[i] === 0 && i !== stats.newIdx;
+    m4.compose(p, q0, hide ? s0 : s1); atoms.setMatrixAt(i, m4);
+    atoms.setColorAt(i, i === stats.newIdx ? colNew : i === stats.hopIdx ? colHop : palette[cls[i]]);
+  }
+  atoms.count = n; atoms.instanceMatrix.needsUpdate = true; if (atoms.instanceColor) atoms.instanceColor.needsUpdate = true;
+}
+let panelClock = 0;
+worker.onmessage = (e) => {
+  const m = e.data; if (m.type !== 'frame') return;
+  last = m; running = m.running; applyFrame();
+  const s = m.stats, n = m.n;
+  const phaseTxt = { idle: 'growing', md: 'relaxing after an arrival', anneal: 'annealing', done: 'finished' }[m.phase] || m.phase;
+  s.counts.forEach((c, i) => { $('cnt' + i).textContent = c; });
+  const exc = n > 1 ? (s.Epot - n * s.ecoh) / Math.pow(n, 2 / 3) : 0;
+  $('stats').innerHTML = [
+    ['Atoms', `${n} / ${params().target}`], ['State', phaseTxt + (running || m.phase === 'done' ? '' : ' (paused)')],
+    ['Simulated time', s.simTime.toFixed(1) + ' ps'], ['Temperature (kinetic)', n > 1 ? s.T.toFixed(0) + ' K' : '–'],
+    ['Excess energy (E − N·Ecoh)/N^⅔', n > 1 ? exc.toFixed(3) + ' eV' : '–'],
+    ['Accepted surface hops', s.hops], ['Atoms evaporated', s.evaporated],
+  ].map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
+  $('events').innerHTML = s.events.slice().reverse().map(q =>
+    `<div>N=${q.N}: E<sub>q</sub>=${q.Eq.toFixed(2)} eV${q.ideal !== null ? `, <b style="color:${q.Eq - q.ideal < 0.05 ? '#7dff5a' : '#e6e7ea'}">${(q.Eq - q.ideal).toFixed(2)} eV</b> above ideal Mackay` : ''} · twin-plane ${q.counts[2]}, axis ${q.counts[4]}, fcc ${q.counts[1]}</div>`).join('') || '<div>None yet. A quench is recorded at each closed-shell size.</div>';
+  $('hud').innerHTML = `<b>N = ${n}</b><br>${s.simTime.toFixed(1)} ps · ${phaseTxt}${running || m.phase === 'done' ? '' : ' (paused)'}`;
+  $('start').textContent = running ? 'Running' : (n && n < params().target ? 'Resume' : 'Start');
+  const now = performance.now(); if (now - panelClock > 400) { drawPanel(s, n, phaseTxt); panelClock = now; }
+};
+worker.postMessage({ cmd: 'reset' });
+
+// ---------- render loop ----------
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if ($('spin').checked) cluster.rotation.y += dt * 0.15;
+  if (!renderer.xr.isPresenting) controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
