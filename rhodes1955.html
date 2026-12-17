@@ -174,7 +174,7 @@ function flat(pts, y, key, grp) { const sh = new THREE.Shape(pts.map(([x, z]) =>
 
 // ---------------------------------------------------------------------------
 // collision and floors
-const SEGS = [], CIRC = [], FLOORS = [];
+const SEGS = [], CIRC = [], FLOORS = [], RADL = 0.23;
 const seg = (ax, az, bx, bz, y0 = 0, y1 = 3) => { if (XF) [ax, az, bx, bz] = [...wpt(ax, az), ...wpt(bx, bz)]; SEGS.push({ ax, az, bx, bz, y0, y1, g: SEG_GRP }); };
 const wpt = (x, z) => { if (!XF) return [x, z]; const e = XF.elements; return [e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]]; };
 const rectSegs = (x0, x1, z0, z1, y0 = 0, y1 = 3) => { seg(x0, z0, x1, z0, y0, y1); seg(x1, z0, x1, z1, y0, y1); seg(x1, z1, x0, z1, y0, y1); seg(x0, z1, x0, z0, y0, y1); };
@@ -351,7 +351,7 @@ wall("z", W.x0 + 0.26, Z(1115), W.z1, 0.02, FL, CEIL, "pine", [{ a: Z(1240), b: 
 P("z", X(610), Z(1120), Z(1240), [], "pine"); P("x", Z(1240), W.x0 + 0.25, X(610), [], "pine");       // "kids closet" in the breezeway
 for (const zz of [-16.3, -15.5]) box(X(610) + 0.06, X(610) + 0.075, FL + 0.9, FL + 0.95, zz, zz + 0.08, "chrome");
 // ceilings
-box(H.x0, H.x1, CEIL, CEIL + 0.04, H.z0, H.z1, "ceil", "roof"); box(W.x0, W.x1, CEIL, CEIL + 0.04, BN, W.z1, "ceil", "roof"); box(G.x0, G.x1, 2.55, 2.59, G.z0, G.z1, "ceil", "roof");
+box(H.x0, H.x1, CEIL, CEIL + 0.04, H.z0, H.z1, "ceil", "roof"); box(W.x0, W.x1, CEIL, CEIL + 0.04, BN, W.z1, "ceil", "roof");
 // doors standing open
 leaf(X(990) - 0.04, H.z0 + 0.25, 0, 1, 0.82, UFL, 1.98);               // back door, inward
 leaf(X(840), Z(1155) - 0.06, 0, -1, 0.75, FL, 2.0); leaf(3.9, Z(1100) + 0.06, 0, -1, 0.66, FL, 2.0); leaf(X(1130) + 0.06, -16.22, 1, 0, 0.7, FL, 2.0);
@@ -491,6 +491,48 @@ year("x73", () => { F(-5.65, -3.68, 0, 0.45, -19.8, -18.92, "wood"); F(-5.6, -3.
   T(-5.3, -3.85, 1.15, 1.85, n - 0.02, n, "lwood"); for (const [x, y, w, l, k] of [[-5.15, 1.75, 0.03, 0.3, "wood"], [-4.95, 1.75, 0.05, 0.25, "galv"], [-4.7, 1.7, 0.3, 0.12, "galv"], [-4.25, 1.75, 0.03, 0.35, "wood"], [-4.05, 1.75, 0.04, 0.28, "black"]]) T(x, x + w, y - l, y, n - 0.045, n - 0.02, k);
   for (const y of [1.2, 1.6]) T(-6.95, -5.75, y, y + 0.025, n - 0.25, n, "lwood"); for (const [x, k] of [[-6.8, "enamel"], [-6.55, "galv"], [-6.3, "porchred"], [-6.05, "galv"]]) cyl(x, TFL + 1.225, n - 0.13, 0.07, 0.07, 0.17, k);
   cylAB([-5.9, TFL, n - 0.12], [-5.9, TFL + 1.1, n - 0.03], 0.014, "wood"); cylAB([-3.85, TFL, W.z0 + 0.25], [-3.76, TFL + 1.4, W.z0 + 0.2], 0.014, "wood"); });
+// garage loft (family memory): a wood and plywood storage platform above the garage door, running along the east, south and west sides, open in the middle;
+// a lift panel on its east side opened into the breezeway attic. No ceiling: rafters and ties are open. The ladder leans south against the platform; you can climb it partway.
+M.cardb = std({ color: 0xa8845a, roughness: 0.95 }); M.ply = std({ color: 0xc9a46e, roughness: 0.8 });
+const GL = { x0: G.x0 + 0.25, x1: G.x1, z0: G.z0 + 0.25, z1: G.z1 - 0.25, deck: 2.34, side: 0.9, front: 1.22 };
+GL.ix0 = GL.x0 + GL.side; GL.ix1 = GL.x1 - GL.side; GL.iz = GL.z1 - GL.front; GL.lx = (GL.ix0 + GL.ix1) / 2;
+{ const { x0, x1, z0, z1, deck, ix0, ix1, iz } = GL, jy = deck - 0.16, gcx = (G.x0 + G.x1) / 2, rise = 0.55, ridge = 2.75 + rise * (G.x1 - G.x0) / 2;
+  const deckPart = (a0, a1, b0, b1, along) => { box(a0, a1, deck - 0.02, deck, b0, b1, "ply");
+    if (along === "x") for (let z = b0 + 0.05; z < b1; z += 0.41) box(a0, a1, jy, deck - 0.02, z - 0.025, z + 0.025, "lwood");
+    else for (let x = a0 + 0.05; x < a1; x += 0.41) box(x - 0.025, x + 0.025, jy, deck - 0.02, b0, b1, "lwood"); };
+  deckPart(x0, x1, iz, z1, "z");                       // over the garage door: joists run front to back, wall to the edge beam
+  deckPart(x0, ix0, z0, iz, "x"); deckPart(ix1, x1, z0, iz, "x");   // the two sides: joists run across, from the wall to an edge beam
+  box(x0, x1, jy - 0.04, deck - 0.02, iz - 0.05, iz, "lwood"); box(ix0, ix0 + 0.05, jy - 0.04, deck - 0.02, z0, iz, "lwood"); box(ix1 - 0.05, ix1, jy - 0.04, deck - 0.02, z0, iz, "lwood");
+  // ceiling ties across at the eaves, hangers down to the edge beams, rafters
+  for (let z = z0 + 0.3; z < z1; z += 1.22) { box(x0, x1, 2.72, 2.79, z - 0.025, z + 0.025, "lwood");
+    if (z < iz - 0.1) for (const x of [ix0 + 0.025, ix1 - 0.025]) box(x - 0.02, x + 0.02, deck, 2.72, z - 0.045, z - 0.005, "lwood"); }
+  for (let z = z0 + 0.05; z < z1 + 0.1; z += 0.61) for (const s of [-1, 1]) { const xe = s < 0 ? G.x0 + 0.1 : G.x1 - 0.1; cylAB([xe, 2.75 + rise * 0.1 - 0.06, z], [gcx, ridge - 0.07, z], 0.035, "lwood", "main", 4); }
+  box(gcx - 0.02, gcx + 0.02, ridge - 0.2, ridge - 0.04, z0, z1, "lwood");
+  for (const xe of [G.x0, G.x1]) tris([[xe, 2.72, z0 - 0.25], [xe, 2.72, z1 + 0.25], [gcx, ridge - 0.03, z1 + 0.25], [xe, 2.72, z0 - 0.25], [gcx, ridge - 0.03, z1 + 0.25], [gcx, ridge - 0.03, z0 - 0.25]], "lwood", "main", new THREE.Vector3(gcx, 12, (z0 + z1) / 2));   // board sheathing under the shingles
+  // board sheathing on the inside of both gables
+  for (const [zz, o] of [[z1, 1], [z0, -1]]) tris([[G.x0, 2.75, zz], [G.x1, 2.75, zz], [gcx, ridge - 0.02, zz]], "lwood", "main", new THREE.Vector3(gcx, 3, zz + o * 5));
+  { const g = new THREE.CircleGeometry(0.2, 20); g.rotateY(Math.PI); g.translate(gcx, 3.2, z1 - 0.005); add(g, "dglass"); }   // the round louvre, from inside
+  // the lift panel on the east side, into the breezeway attic (a plywood door in a frame, with a pull)
+  { const zc = -16.0, a = zc - 0.32, b = zc + 0.32, y0 = deck + 0.03, y1 = 2.7; box(x1 - 0.015, x1, y0, y1, a, b, "ply");
+    for (const [p, q, r, s] of [[y0, y1, a - 0.05, a], [y0, y1, b, b + 0.05], [y1 - 0.05, y1, a, b], [y0, y0 + 0.04, a, b]]) box(x1 - 0.03, x1, p, q, r, s, "trim"); box(x1 - 0.045, x1 - 0.015, 2.5, 2.54, zc - 0.07, zc + 0.07, "black"); }
+  // what was kept up there (stand-ins): cartons, a trunk, a suitcase, window screens, a rolled rug, a sled, Christmas boxes
+  const B = (a0, a1, hh, b0, b1, key = "cardb") => box(a0, a1, deck, deck + hh, b0, b1, key);
+  B(x0 + 0.05, x0 + 0.6, 0.4, -17.9, -17.4); B(x0 + 0.08, x0 + 0.5, 0.3, -17.3, -16.9); B(x0 + 0.1, x0 + 0.55, 0.25, -17.85, -17.45 + 0.05 - 0.05 + 0.0, "cardb");
+  B(x0 + 0.05, x0 + 0.8, 0.45, -15.6, -14.7, "wood"); for (const z of [-15.4, -14.9]) box(x0 + 0.04, x0 + 0.81, deck, deck + 0.46, z - 0.03, z + 0.03, "black"); B(x0 + 0.1, x0 + 0.7, 0.2, -14.3, -13.6, "drape");
+  B(x0 + 0.3, x0 + 0.75, 0.35, -16.6, -16.1); B(-9.6, -9.1, 0.3, -12.9, -12.4); B(-9.0, -8.3, 0.42, -12.95, -12.2); B(-8.2, -7.7, 0.25, -12.8, -12.3, "porchred");
+  for (let i = 0; i < 4; i++) { const xx = -10.45 + i * 0.03; box(xx, xx + 0.02, deck, deck + 0.75, -12.9, -12.05, "trim"); box(xx + 0.004, xx + 0.016, deck + 0.04, deck + 0.71, -12.86, -12.09, "netM"); }
+  cylAB([-7.5, deck + 0.1, -18.4], [-7.5, deck + 0.1, -15.9], 0.1, "rug2", "main", 10);
+  B(x1 - 0.65, x1 - 0.1, 0.32, -15.2, -14.6, "drape"); B(x1 - 0.7, x1 - 0.15, 0.22, -14.4, -13.7); B(x1 - 0.6, x1 - 0.12, 0.18, -13.6, -13.25, "porchred");
+  box(x1 - 0.85, x1 - 0.5, deck + 0.02, deck + 0.1, -17.6, -16.75, "wood"); for (const xx of [x1 - 0.82, x1 - 0.55]) box(xx, xx + 0.03, deck, deck + 0.03, -17.65, -16.7, "porchred");
+  // the ladder: two rails and rungs, its feet on the floor north of the platform, its top resting on the platform's edge beam
+  const ly0 = GFL, ytop = deck + 0.62, zr = iz - 0.01, run = (deck - ly0) / Math.tan(75 * Math.PI / 180), zf = zr - run, lz = y => zf + (y - ly0) / (deck - ly0) * run;
+  for (const s of [-1, 1]) cylAB([GL.lx + s * 0.22, ly0, zf], [GL.lx + s * 0.22, ytop, lz(ytop)], 0.03, "lwood", "main", 4);
+  for (let y = ly0 + 0.3; y < ytop - 0.1; y += 0.3) cylAB([GL.lx - 0.22, y, lz(y)], [GL.lx + 0.22, y, lz(y)], 0.018, "lwood", "main", 6);
+  // climbing: each rung you step onto is a floor band a little further south; a stop beyond the last one you are allowed to use
+  GL.zf = zf; GL.steps = 5;
+  for (let k = 1; k <= GL.steps; k++) FLOORS.push({ x0: GL.lx - 0.3, x1: GL.lx + 0.3, z0: zf - 0.42 + (k - 1) * 0.07, z1: zf - 0.42 + k * 0.07, y: ly0 + 0.3 * k });
+  seg(GL.lx - 0.32, zf - 0.42 + GL.steps * 0.07 + RADL, GL.lx + 0.32, zf - 0.42 + GL.steps * 0.07 + RADL, 0, 4);
+  seg(GL.lx - 0.32, zf + 0.02, GL.lx + 0.32, zf + 0.02, 0, 0.5); }
 // garage: workbench along the back wall (thick line on the 1973 plan), shelves, reel mower
 box(-10.55, X(500), GFL, GFL + 0.9, G.z0 + 0.25, G.z0 + 0.85, "lwood"); box(-10.55, X(500), GFL + 1.3, GFL + 1.33, G.z0 + 0.25, G.z0 + 0.5, "lwood"); box(-10.55, X(500), GFL + 1.7, GFL + 1.73, G.z0 + 0.25, G.z0 + 0.5, "lwood");
 cyl(-8.0, GFL + 0.13, -17.2, 0.13, 0.13, 0.04, "black"); cylAB([-8.0, GFL + 0.15, -17.2], [-8.0, GFL + 1.0, -16.5], 0.015, "lwood", "main");
@@ -898,7 +940,7 @@ function label(txt, x, y, z, s = 1) { const c = document.createElement("canvas")
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false })); sp.scale.set(w / 60 * 0.36 * s, 0.36 * s, 1); sp.position.set(x, y, z); sp.renderOrder = 20; labels.add(sp); return sp; }
 const LY = FL + 2.2;
 [["kitchen", -1.8, -18.2], ["utility room / furnace", 1.25, -18.6], ["bathroom", 3.3, -18.3], ["kids bedroom", 5.4, -18.0], ["hall", 3.55, -16.1], ["living room", -0.3, -13.9], ["master bedroom", 4.8, -13.6],
- ["BreezeWay", -5.3, -14.6], ["kids closet", -6.6, -15.6], ["garage", -9.0, -15.0]].forEach(([t, x, z]) => label(t, x, LY, z, 0.9));
+ ["BreezeWay", -5.3, -14.6], ["kids closet", -6.6, -15.6], ["garage", -9.0, -15.6], ["storage platform", -8.94, -12.6], ["lift panel to the breezeway attic", -7.5, -16.0]].forEach(([t, x, z]) => label(t, x, LY, z, 0.9));
 const LAB73 = [["back bedroom (1960s addition)", -5.3, -18.6], ["tool room", -5.3, -20.6]].map(([t, x, z]) => { const s = label(t, x, LY, z, 0.9); s.visible = false; return s; });
 [["one step only porch", 2.05, -10.6], ["Driveway", -8.9, -4.0], ["Fireplug", X(675), Z(2095)], ["apricot tree", X(1375), Z(1015)], ["gooseberry bush", X(1400), Z(1225)], ["\"preak\" (peach) tree", X(1270), Z(715)],
  ["screen", X(1215), Z(715)], ["clothes line post", X(1130), Z(245)], ["clothes line post", X(1130), Z(835)], ["trash area", X(1035), Z(170)], ["alley", 0, (AL0 + AL1) / 2], ["Rhodes Street", 0, SC],
@@ -962,7 +1004,7 @@ const ZONES = [
   { n: "Breezeway", r: [W.x0, W.x1, Z(1115), W.z1], t: `"BreezeWay" on the 1973 plan; the 1981 sheet calls it a "sunny wood-paneled breezeway or family room" (13 × 11). A 1960 photo looking west shows glossy varnished plank panelling, a ceiling with dark beams, the door to the garage, framed butterfly collections and photographs. Its front window has a louvred (jalousie) section in the 1981 photo. Doors to the living room and the garage; the "kids closet" is in its back corner. In 1955 its north wall was solid brick, panelled on this side (family memory); the door in it came with the 1960s bedroom addition, which appears with the button "1973 house and yard".` },
   { n: "Back bedroom (1973)", y73: true, r: [W.x0, W.x1, TW, BN], t: `"back bedroom" on the 1973 plan. Family memory: a wood addition of the 1960s to the brick house, reached by a door cut through the breezeway's old outside wall, which the plan still draws extra thick. The plan shows the kitchen's window, over the sink, opening into this room. Its size and closet are from the plan; the wall that cuts off the tool room is from family memory, and its position, in line with the back wall of the brick house, is my guess. The furniture is a stand-in.` },
   { n: "Tool room (1973)", y73: true, r: [W.x0, W.x1, W.z0, TW], t: `Family memory: a narrow tool room across the back of the 1960s addition, walled off from the bedroom, with its own outside door west of the window. The white walls, the two-pane window and the low roof are drawn from today's back-yard photo. Its depth, the bench and the tools are my guesses.` },
-  { n: "Garage", r: [G.x0, G.x1, G.z0, G.z1], t: `Attached garage "with attic" (1981 sheet). Front gable and overhead door with rows of small windows from the 1956 photo. The thick line along the back wall on the 1973 plan is drawn as a workbench; the back door opens onto a small stoop.` },
+  { n: "Garage", r: [G.x0, G.x1, G.z0, G.z1], t: `Attached garage "with attic" (1981 sheet). Front gable and overhead door with rows of small windows from the 1956 photo. The thick line along the back wall on the 1973 plan is drawn as a workbench; the back door opens onto a small stoop. Family memory: a wood and plywood storage platform ran above the garage door along the east, south and west sides, open in the middle, and a lift panel on its east side opened into the breezeway attic (the main house attic was reached only through the ceiling of the master bedroom's east closet, the one with the crawl-space opening). The ladder is a stand-in: walk up it from the north side to look over the platform. Its height, the open rafters and what is stored up there are my guesses.` },
   { n: "Front porch", r: [X(965), X(1085), Z(1385), Z(1460)], t: `"one step only porch" (1973 plan). The hood over the door is in the 1956 photo; the mailbox on its post is in the 1956 and 1981 photos.` },
   { n: "Back yard", r: [X(360), X(1465), Z(135), Z(1165)], t: `From the 1973 plan: the walk from the back door to the alley gate and "trash area", two clothes-line posts, the "preak" (peach) tree with a screen beside it, the apricot tree, a screen along the east fence, and a tree marked x. The batting backstop and the homemade basketball backboard on its four welded steel posts are on the 1973 plan and shown for 1955 too (family). The "shelter on posts" and the front-yard fence appear only with the button "1973 house and yard". The east lawn ran to the fence beyond the apricot tree; part of it was sold to the neighbour after 1981 (family), which is why the lot is narrower today.` },
   { n: "Front yard", r: [X(360), X(1465), Z(1165), Z(1980)], t: `From the 1973 plan: the driveway along the west side, the walk from the porch angled toward the street, the gooseberry bush and two trees marked x. The 1956 photo shows big rounded shrubs along the front of the house and a small evergreen near the drive. The 1981 sheet says the front and back yards were both fenced, but the 1956 snow photo shows no fence across the front, so the front-yard fence appears only with "1973 house and yard". When the back-yard chain-link went up is not known. The east lawn was wider than today's: part of it was sold to the neighbour after 1981 (family).` },
@@ -985,7 +1027,7 @@ const PLACES = [
   ["Front walk", 3.0, -4.0, 0.18, -0.05], ["On the porch at the front door", 2.1, -10.75, 0.0, -0.05],
   ["Living room from the front door", 2.1, -12.35, 0.95, -0.12], ["Living room looking east, as in the 1967 photo", -2.2, -14.0, -1.5, -0.08], ["Breezeway looking west, as in the 1960 photo", -4.1, -14.2, 1.57, 0.02], ["Kitchen", -0.4, -16.6, 0.85, -0.12], ["The crawl-space hatch in the master bedroom closet", 6.2, -14.75, 0.0, -0.75], ["In the crawl space, looking west under the house", 5.4, -16.9, 1.57, 0.05, -0.45], ["Utility room and back door", 1.3, -16.5, 0.25, -0.15],
   ["Hall, looking into the bathroom", 3.55, -15.4, 0.0, -0.2], ["Kids' bedroom", 4.55, -16.5, -0.8, -0.15], ["Master bedroom", 3.5, -14.45, -2.3, -0.15],
-  ["Breezeway", -3.95, -13.9, 1.5, -0.12], ["1973: the back bedroom, added in the 1960s", -6.35, -18.65, -1.45, -0.18, 0, true], ["1973: the tool room", -6.45, -20.85, -1.45, -0.12, 0, true], ["1973: the wood addition, as in today's back-yard photo", -2.6, -29.0, 2.95, 0.0, 0, true], ["1955: the same corner, before the addition", -2.6, -29.0, 2.95, 0.0, 0, false], ["Garage", -7.6, -14.6, 1.25, -0.15], ["Driveway and the family car", -5.0, -1.2, 0.35, -0.08],
+  ["Breezeway", -3.95, -13.9, 1.5, -0.12], ["1973: the back bedroom, added in the 1960s", -6.35, -18.65, -1.45, -0.18, 0, true], ["1973: the tool room", -6.45, -20.85, -1.45, -0.12, 0, true], ["1973: the wood addition, as in today's back-yard photo", -2.6, -29.0, 2.95, 0.0, 0, true], ["1955: the same corner, before the addition", -2.6, -29.0, 2.95, 0.0, 0, false], ["Garage", -7.6, -14.6, 1.25, -0.15], ["Garage: partway up the ladder, looking over the storage platform", -8.94, -13.92, 3.14, -0.25], ["Driveway and the family car", -5.0, -1.2, 0.35, -0.08],
   ["Back door, looking up the walk to the alley", 0.95, -20.5, 0.0, -0.05], ["Back yard by the clothes line", 2.4, -27.5, 3.0, -0.05], ["At the alley gate, looking back at the house", 3.0, -38.2, 3.14, -0.04],
   ["East side gate and the apricot tree", 8.3, -14.6, 0.2, -0.05], ["Bird's-eye: the house and lot (roof off)", 0, -17, 0, 0, 34], ["Bird's-eye: the block", 0, -12, 0, 0, 110], ["2051 Rhodes Street from the sidewalk", 117.5, 3.0, -0.4, 0.1], ["Looking up Rhodes from the front walk of 2021", 1.0, 1.0, -1.45, 0.0], ["Milan Avenue from Rhodes", 60, 12, -2.29, 0.02], ["Down Rhodes toward McNair: the bread and candy store (turn Labels on)", -70, 8, 1.35, 0.08], ["2047 Rhodes Street: porch and kitchen door", 109.2, -2.2, 0.12, 0.06], ["2047: the drive and garage, as in the 1957 photos", 114.2, -2.0, 0.12, 0.03], ["2047: in the kitchen", 109.0, -12.0, 2.8, -0.05], ["The Free Methodist church across Rhodes", -42, 12.5, -2.55, 0.12],
 ];
