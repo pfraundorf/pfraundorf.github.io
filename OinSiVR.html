@@ -39,7 +39,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <p id="now">A small (001) oxygen puddle forms.</p>
   <div class="key"><span><span class="dot" style="background:var(--o)"></span>O: <b id="nO">0</b></span><span><span class="dot" style="background:var(--si)"></span>interstitial Si: <b id="nsi">6</b></span><span><span class="ramp"></span>lattice strain</span></div>
   <div id="chips"></div>
-  <small>Conceptual: each snapshot is a relaxed structure (valence force field, non-periodic Si ball 112 Å across, outer shell held fixed). The defect only grows: earlier O keep their bonds and new O attach. Paths between snapshots are interpolated. Sizes and temperatures are not to scale; lattice Si is hidden except where strained.</small>
+  <small>Conceptual: each snapshot is a relaxed structure (valence force field, non-periodic Si ball 112 Å across, outer shell held fixed). The defect only grows: earlier O keep their bonds and new O attach. Paths between snapshots are interpolated. Sizes and temperatures are not to scale; lattice Si is hidden except where strained. Experiments show no strain around the flat puddles (stages 1–2), so none is drawn there unless you ask for the model's.</small>
+  <small><b>In VR:</b> trigger play/pause · grip to grab and move the model · both grips to scale it · left stick to fly · right stick to turn it (left/right) and raise or lower it · A or X to reset.</small>
 </section>
 
 <style>
@@ -61,6 +62,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
   <label><input id="tCl" type="checkbox" checked>Strain</label>
   <label>above <input id="thr" type="range" min="0" max="1" step="0.01" value="0.25" aria-label="Strain threshold"><span id="thrv"></span></label>
+  <label title="Experiments show no strain around flat puddles; the force field puts some there"><input id="tPud" type="checkbox">Model strain on puddles</label>
   <label><input id="tAx" type="checkbox" checked>Axes</label>
   <span id="vr"></span>
 </div>
@@ -167,7 +169,7 @@ function draw(t){
   mL.instanceMatrix.needsUpdate=true;
   for(let i=0;i<NB;i++){const c=[0,1,2].map(k=>(hr(i,k+10)-.5)*60+6*Math.sin((.2+.3*hr(i,k+20))*t+6*hr(i,k+30)));put(mB,i,c[0],c[1],c[2],1)}
   mB.instanceMatrix.needsUpdate=true;
-  const on=$('tCl').checked;clouds.forEach((c,k)=>{let o=0;if(g.k==='h')o=k===g.s?1:0;else{if(k===to)o=u;if(k===to-1)o=1-u}c.pts.material.opacity=on?o*.75:0;c.pts.visible=on&&o>0});
+  const on=$('tCl').checked;clouds.forEach((c,k)=>{let o=0;if(g.k==='h')o=k===g.s?1:0;else{if(k===to)o=u;if(k===to-1)o=1-u}if(k<2&&!$('tPud').checked)o=0;c.pts.material.opacity=on?o*.75:0;c.pts.visible=on&&o>0});
   $('nO').textContent=nOv;$('nsi').textContent=NB+nl;
   $('now').textContent=g.k==='h'?`${g.s+1}. ${desc[g.s]}`:(g.to===0?'Dispersed O diffuse together…':`Growing toward stage ${g.to+1}: ${D.names[g.to]}`);
   document.querySelectorAll('#chips button').forEach(bt=>bt.classList.toggle('on',g.k==='h'&&+bt.dataset.s===g.s));
@@ -178,20 +180,43 @@ const setPlay=v=>{playing=v;$('play').textContent=v?'❚❚':'▶';$('play').ari
 $('play').onclick=()=>setPlay(!playing);
 $('scrub').oninput=e=>{t=+e.target.value;setPlay(false);draw(t)};
 $('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;const h=segs.find(q=>q.k==='h'&&q.s===+b.dataset.s);t=h.t0+0.01;draw(t)};
-$('thr').oninput=()=>{setThr();draw(t)};$('tCl').onchange=()=>draw(t);$('tAx').onchange=e=>ax.visible=e.target.checked;
+$('thr').oninput=()=>{setThr();draw(t)};$('tCl').onchange=()=>draw(t);$('tPud').onchange=()=>draw(t);$('tAx').onchange=e=>ax.visible=e.target.checked;
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();setPlay(!playing)}});
 
 // VR: about 1.6 m across, floating in front; trigger toggles play
 const vb=VRButton.createButton(R);Object.assign(vb.style,{position:'static',left:'',bottom:'',width:'auto',padding:'0 12px',minHeight:'40px',font:'500 13px Inter,sans-serif',borderRadius:'8px'});$('vr').appendChild(vb);
-for(const k of [0,1]){const c=R.xr.getController(k);c.addEventListener('select',()=>setPlay(!playing));S.add(c)}
+let held=[],d0=1,s0=0.018,touched=false;
+const ctrl=[0,1].map(k=>{const c=R.xr.getController(k);
+  c.addEventListener('select',()=>setPlay(!playing));
+  c.addEventListener('squeezestart',()=>grab(c));c.addEventListener('squeezeend',()=>release(c));
+  const ray=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-0.12)]),new THREE.LineBasicMaterial({color:0x9aa7ad}));c.add(ray);
+  S.add(c);return c});
+const hands=()=>ctrl[0].position.distanceTo(ctrl[1].position);
+function grab(c){touched=true;if(!held.includes(c))held.push(c);
+  if(held.length===1)c.attach(W);else{S.attach(W);d0=Math.max(hands(),0.02);s0=W.scale.x}}
+function release(c){held=held.filter(h=>h!==c);if(W.parent!==S)S.attach(W);if(held.length===1)held[0].attach(W)}
+function resetVR(){if(W.parent!==S)S.attach(W);held=[];W.scale.setScalar(0.018);W.position.set(0,1.3,-1.2);W.rotation.set(0,0,0);setPointSize();touched=false}
+const FWD=new THREE.Vector3(),RIGHT=new THREE.Vector3(),UPV=new THREE.Vector3(0,1,0);let resetDown=false;
+function navigate(dt){const ses=R.xr.getSession();if(!ses)return;
+  if(held.length===2){W.scale.setScalar(Math.min(0.3,Math.max(0.003,s0*hands()/d0)));setPointSize()}
+  R.xr.getCamera().getWorldDirection(FWD);FWD.y=0;if(FWD.lengthSq()<1e-6)return;FWD.normalize();RIGHT.crossVectors(FWD,UPV).normalize();
+  let anyReset=false;
+  for(const src of ses.inputSources){const gp=src.gamepad;if(!gp)continue;
+    const x=gp.axes.length>=4?gp.axes[2]:0,y=gp.axes.length>=4?gp.axes[3]:0,dz=v=>Math.abs(v)<0.15?0:v,X=dz(x),Y=dz(y),sp=0.6*dt;
+    if(gp.buttons[4]?.pressed)anyReset=true;
+    if(!X&&!Y)continue;touched=true;
+    if(W.parent!==S)continue;
+    if(src.handedness==='left'){W.position.addScaledVector(FWD,Y*sp);W.position.addScaledVector(RIGHT,-X*sp)}   // fly: the world moves past you
+    else{W.rotateOnWorldAxis(UPV,X*1.4*dt);W.position.y-=Y*sp}}
+  if(anyReset&&!resetDown)resetVR();resetDown=anyReset}
 R.xr.setFoveation(1);
-R.xr.addEventListener('sessionstart',()=>{W.scale.setScalar(0.018);W.position.set(0,1.3,-1.2);setPointSize();
+R.xr.addEventListener('sessionstart',()=>{resetVR();
   if(+$('thr').value<thrFor(0.05))$('thr').value=thrFor(0.05).toFixed(2);setThr();draw(t)});
-R.xr.addEventListener('sessionend',()=>{W.scale.setScalar(1);W.position.set(0,0,0);W.rotation.y=0;setPointSize();setThr();draw(t)});
+R.xr.addEventListener('sessionend',()=>{if(W.parent!==S)S.attach(W);held=[];W.scale.setScalar(1);W.rotation.set(0,0,0);W.position.set(0,0,0);W.rotation.y=0;setPointSize();setThr();draw(t)});
 let spin=0;
 R.setAnimationLoop(now=>{const dt=Math.min(0.1,(now-last)/1000);last=now;
   if(playing){t=(t+dt*+$('speed').value)%TT;draw(t)}
-  if(R.xr.isPresenting){spin+=dt*0.12;W.rotation.y=spin}else OC.update();
+  if(R.xr.isPresenting){navigate(dt);if(!touched&&W.parent===S)W.rotateOnWorldAxis(UPV,dt*0.12)}else OC.update();
   R.render(S,C)});
 addEventListener('resize',()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
 draw(0);$('load').remove();
