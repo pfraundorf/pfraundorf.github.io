@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid carbon droplet → graphene sheets → graphite rim (3D / VR)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; color: #e6edf3;
+    font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #panel { position: absolute; top: 0; left: 0; width: 330px; height: 100%; overflow-y: auto;
+    background: rgba(13,17,23,0.94); border-right: 1px solid #30363d; padding: 10px 12px 40px;
+    box-sizing: border-box; z-index: 2; transition: transform .2s; }
+  #panel.hidden { transform: translateX(-100%); }
+  #toggle { position: absolute; top: 8px; left: 338px; z-index: 3; transition: left .2s; }
+  #panel.hidden + #toggle { left: 8px; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  .sub { color: #8b949e; font-size: 11.5px; margin-bottom: 6px; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 5px 0; }
+  label.chk { justify-content: flex-start; }
+  input[type=number], select { width: 104px; background: #0d1117; color: #e6edf3; border: 1px solid #30363d;
+    border-radius: 4px; padding: 2px 4px; font: inherit; }
+  input[type=range] { width: 120px; }
+  .val { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; color: #9fb3c8; }
+  fieldset { border: 1px solid #30363d; border-radius: 6px; margin: 8px 0; padding: 2px 8px 6px; }
+  legend { color: #9fb3c8; padding: 0 4px; }
+  button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px;
+    padding: 5px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: #30363d; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  #stats { white-space: pre; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+    background: #161b22; padding: 6px 8px; border-radius: 6px; line-height: 1.45; }
+  #plot { width: 100%; height: 150px; background: #161b22; border-radius: 6px; display: block; margin-top: 6px; }
+  .note { color: #8b949e; font-size: 11.5px; }
+  details summary { cursor: pointer; color: #9fb3c8; margin: 6px 0; }
+  #legendbox { position: absolute; right: 10px; bottom: 70px; z-index: 2; background: rgba(13,17,23,0.85);
+    border: 1px solid #30363d; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+  #warn { color: #f0b72f; font-size: 12px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Liquid carbon droplet → sheets → rim</h1>
+  <div class="sub">Stage A classical model, driven live. Only atoms that are in graphene sheets are drawn; the liquid and the vapour are not.</div>
+
+  <fieldset><legend>Atoms and arrivals</legend>
+    <label>Atoms before solidification <input id="Nbefore" type="number" min="500" max="400000" step="500" value="20000"></label>
+    <label>Total sheet atoms after rim growth <input id="Nafter" type="number" min="500" max="400000" step="500" value="40000"></label>
+    <label>Relax time between arrivals <input id="tau" type="range" min="-12" max="-3" step="0.1" value="-9"><span class="val" id="tauV"></span></label>
+    <div id="warn"></div>
+  </fieldset>
+
+  <fieldset><legend>Physics</legend>
+    <label>Edge line tension λ (eV/Å) <input id="lam" type="range" min="0.10" max="0.80" step="0.01" value="0.45"><span class="val" id="lamV"></span></label>
+    <label>Ambient gas
+      <select id="env"><option value="1e4">Ar, 0.1 atm</option><option value="1e3">Ar, 0.01 atm</option><option value="0">vacuum</option></select></label>
+    <label>Ambient gas and radiation T (K) <input id="Tamb" type="number" min="10" max="4000" step="50" value="300"></label>
+    <label class="chk"><input id="pent" type="checkbox" checked> Pent-first cones compete with flat sheets</label>
+    <label>Pentagon bias Δε (eV) <input id="dEps" type="range" min="-0.5" max="2.0" step="0.05" value="0.5"><span class="val" id="dEpsV"></span></label>
+    <label class="chk"><input id="recal" type="checkbox"> Latent heat release (recalescence; not in stage A v1)</label>
+    <label class="chk"><input id="templ" type="checkbox" checked> Stack new sheets on old ones with probability 1/(1+Λ)</label>
+    <details><summary>Advanced (assumed values)</summary>
+      <label>Initial T (K) <input id="T0" type="number" value="5000" step="50"></label>
+      <label>Nucleation prefactor J0 (m⁻³s⁻¹) <input id="J0" type="number" value="1e41"></label>
+      <label>Edge growth prefactor v0 (m/s) <input id="v0" type="number" value="100"></label>
+      <label>Kinetic activation Q (eV) <input id="Q" type="number" value="1.0" step="0.1"></label>
+      <label>Basal face energy γ_b (J/m²) <input id="gB" type="number" value="0" step="0.05"></label>
+      <label>Pentagon site multiplicity g5 <input id="g5" type="number" value="1" step="0.1"></label>
+      <label>Surface diffusion D0 (m²/s) <input id="D0" type="number" value="1e-7"></label>
+      <label>Surface diffusion E_a (eV) <input id="Ea" type="number" value="0.6" step="0.05"></label>
+      <label>Random seed <input id="seed" type="number" value="1" step="1"></label>
+    </details>
+  </fieldset>
+
+  <div class="row">
+    <button class="primary" id="restart">Restart with these settings</button>
+    <button id="pause">Pause</button>
+  </div>
+
+  <fieldset><legend>Playback and view</legend>
+    <label>Cooling speed (decades of time per s) <input id="dec" type="range" min="0.2" max="4" step="0.1" value="1.2"><span class="val" id="decV"></span></label>
+    <label>Rim arrivals per frame <input id="apf" type="range" min="1" max="1000" step="1" value="60"><span class="val" id="apfV"></span></label>
+    <label>Colour atoms by
+      <select id="cmode"><option value="sheet">sheet / plate</option><option value="route">pent-first vs hex-first</option><option value="kind">core vs rim</option><option value="temp">T when attached</option></select></label>
+    <label class="chk"><input id="showLiq" type="checkbox"> Show liquid surface (outline only)</label>
+    <label class="chk"><input id="autorot" type="checkbox"> Auto-rotate</label>
+    <div class="row"><button id="resetView">Reset view</button><button id="xyz">Download sheet atoms (.xyz)</button></div>
+  </fieldset>
+
+  <div id="stats"></div>
+  <canvas id="plot"></canvas>
+  <p class="note">
+    <b>How this is computed.</b> Droplet T(t) and r(t) come from the stage A energy and mass balance: C₃ evaporation with a Kelvin term, free-molecular gas conduction and small-particle radiation. Sheets nucleate as a Poisson process at the 2D classical-nucleation rate, and their edges advance at v_g(T). Atoms go onto ideal honeycomb sites in each sheet's plane. A site is skipped if it lies outside the droplet, within 2.6 Å of another sheet's atom, or has no neighbour already in its own sheet. This is <i>not</i> molecular dynamics.<br>
+    <b>Rim.</b> After the core has solidified, carbon atoms arrive one at a time. Between arrivals the cluster cools by gas conduction and radiation for the relax time τ, and each arriving atom deposits its condensation heat. The atom diffuses L = √(4Dτ) over the surface. It joins the edge of a graphene plate on the current shell if one lies within L; otherwise it starts a new plate. Shells are 3.35 Å apart.<br>
+    <b>Pent-first cones.</b> A competing nucleus is a cone with one pentagon at its apex: a disk with a 60° wedge removed, so its barrier is (5/6)ΔG* + Δε, with the same critical radius. Δε lumps the pentagon's core energy and the cone's bending energy; g5 weights how often pentagon sites occur. Each new nucleus is a cone with probability J_cone/(J_cone + J_flat). A cone stacks only on a cone, nested along the same axis. See stageA_pent.py.<br>
+    All material constants are assumptions; see stage A's stageA_model.py.<br>
+    <b>VR:</b> trigger pauses or resumes; grip toggles auto-rotate.
+  </p>
+</div>
+<button id="toggle">☰</button>
+<div id="legendbox"></div>
+
+<script>
+// ==== SIM CORE BEGIN ====  (plain JS, no DOM; testable in Node)
+const PC = { kB: 1.380649e-23, NA: 6.02214076e23, Rg: 8.314462618, SIG: 5.670374e-8,
+             amu: 1.66053907e-27, eV: 1.602176634e-19 };
+PC.mC = 12.011 * PC.amu;
+const NA_M2 = 3.82e19;     // graphene atoms per m^2
+const NA_A2 = 0.382;       // graphene atoms per Å^2
+const BOND = 1.42, LAYER = 3.35, EXCL = 2.6, CONN = 1.6, CELL = 2.6;   // Å
+const PLATE0 = 1000000;    // owner ids >= PLATE0 are rim plates
+
+function simDefaults() {
+  return { Nbefore: 20000, Nafter: 40000, tau: 1e-9,
+    T0: 5000, Tm: 4800, Ttp: 4800, Ptp: 1e7, dHm: 105e3, dHsubC3: 820e3,
+    rhoL: 1800, rhoS: 2260, cp: 2500, gLV: 1.0, lam: 0.45, gB: 0.0,
+    J0: 1e41, v0: 100, Q: 1.0, epsA: 333, Trad: 300, Pg: 1e4, mg: 40, Tg: 300, aT: 0.5,
+    D0: 1e-7, Ea: 0.6, recal: false, template: true, tmax: 1e-3, seed: 1, maxSheets: 3000,
+    pent: true, dEps: 0.5, g5: 1.0 };
+}
+const CONE_SIN = 5 / 6, CONE_COS = Math.sqrt(11) / 6;    // one-pentagon cone: 60° wedge removed
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function randUnit(rng) { const z = 2 * rng() - 1, ph = 2 * Math.PI * rng(), s = Math.sqrt(1 - z * z);
+  return [s * Math.cos(ph), s * Math.sin(ph), z]; }
+function cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function normz(a) { const n = Math.hypot(a[0], a[1], a[2]); return [a[0]/n, a[1]/n, a[2]/n]; }
+function tangentBasis(n, rng) {
+  const a = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  let u = normz(cross(n, a)), v = cross(n, u);
+  const th = 2 * Math.PI * rng(), c = Math.cos(th), s = Math.sin(th);
+  return [[u[0]*c+v[0]*s, u[1]*c+v[1]*s, u[2]*c+v[2]*s], [-u[0]*s+v[0]*c, -u[1]*s+v[1]*c, -u[2]*s+v[2]*c]];
+}
+function poisson(mu, rng) {
+  if (mu <= 0) return 0;
+  if (mu > 30) { const g = Math.sqrt(-2 * Math.log(rng() + 1e-300)) * Math.cos(2 * Math.PI * rng());
+    return Math.max(0, Math.round(mu + Math.sqrt(mu) * g)); }
+  const L = Math.exp(-mu); let k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return k - 1;
+}
+
+// Honeycomb sites in a plane, sorted by distance from a central atom (Å).
+function buildLattice(Rmax) {
+  const a1x = 2.46, a2x = 1.23, a2y = 2.130422, n = Math.ceil(Rmax / 2.13) + 3, pts = [];
+  for (let j = -n; j <= n; j++) for (let i = -2 * n; i <= 2 * n; i++) {
+    const bx = i * a1x + j * a2x, by = j * a2y;
+    for (let b = 0; b < 2; b++) {
+      const x = bx + (b ? 1.23 : 0), y = by + (b ? 0.710141 : 0), d = Math.hypot(x, y);
+      if (d <= Rmax) pts.push([d, Math.atan2(y, x), x, y]);
+    }
+  }
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const m = pts.length, L = { n: m, d: new Float64Array(m), x: new Float64Array(m), y: new Float64Array(m) };
+  for (let i = 0; i < m; i++) { L.d[i] = pts[i][0]; L.x[i] = pts[i][2]; L.y[i] = pts[i][3]; }
+  return L;
+}
+
+// One-pentagon cone: honeycomb centred on a hexagon, 60° wedge removed, folded (phi = 6θ/5).
+// Local coordinates (x, y in the base plane, z along the cone axis); apex at the origin.
+function buildConeLattice(Rmax) {
+  const a1x = 2.46, a2x = 1.23, a2y = 2.130422, n = Math.ceil(Rmax / 2.13) + 3, pts = [], cut = 5 * Math.PI / 3;
+  for (let j = -n; j <= n; j++) for (let i = -2 * n; i <= 2 * n; i++) {
+    const bx = i * a1x + j * a2x, by = j * a2y;
+    for (let b = 0; b < 2; b++) {
+      const x = bx + (b ? 1.23 : 0), y = by + (b ? 0.710141 : 0) - 1.42, s = Math.hypot(x, y);   // origin at a hexagon centre
+      if (s > Rmax || s < 1e-6) continue;
+      let th = Math.atan2(y, x); if (th < 0) th += 2 * Math.PI;
+      if (th >= cut - 1e-9) continue;
+      const ph = th * 6 / 5;
+      pts.push([s, th, s * CONE_SIN * Math.cos(ph), s * CONE_SIN * Math.sin(ph), s * CONE_COS]);
+    }
+  }
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const m = pts.length, L = { n: m, d: new Float64Array(m), x: new Float64Array(m), y: new Float64Array(m), z: new Float64Array(m) };
+  for (let i = 0; i < m; i++) { L.d[i] = pts[i][0]; L.x[i] = pts[i][2]; L.y[i] = pts[i][3]; L.z[i] = pts[i][4]; }
+  return L;
+}
+
+class DropletSim {
+  constructor(opts) { this.p = Object.assign(simDefaults(), opts || {}); this.reset(); }
+
+  reset() {
+    const p = this.p; this.rng = mulberry32((p.seed >>> 0) || 1);
+    const d = {};
+    d.dHvap = p.dHsubC3 - 3 * p.dHm;            // J/mol C3, liquid -> C3(g)
+    d.Lmass = d.dHvap / (3 * 12.011e-3);        // J/kg
+    d.mv = 3 * PC.mC; d.vl = PC.mC / p.rhoL; d.vs = PC.mC / p.rhoS;
+    d.lamJ = p.lam * PC.eV / 1e-10;
+    d.Zg = p.Pg > 0 ? p.Pg / Math.sqrt(2 * Math.PI * p.mg * PC.amu * PC.kB * p.Tg) : 0;
+    d.Qdep = p.dHsubC3 / 3 / PC.NA;             // heat released per arriving C atom (J)
+    this.d = d;
+    this.Nl = p.Nbefore; this.Ns = 0; this.Nrim = 0; this.T = p.T0; this.t = 0;
+    this.r0A = this.radiusA();
+    const rf = Math.cbrt(3 * Math.max(p.Nafter, p.Nbefore) * d.vs * 1e30 / (4 * Math.PI));
+    this.rFitA = Math.max(this.r0A, rf * 1.25);
+    this.lat = buildLattice(Math.max(2 * this.r0A, 1.35 * rf) + 12);
+    this.latC = buildConeLattice(2 * this.r0A + 12);
+    this.nCone = 0; this.pentShare = NaN;
+    this.MAX = Math.max(p.Nbefore, p.Nafter) + 16;
+    this.pos = new Float32Array(3 * this.MAX);      // nm
+    this.owner = new Int32Array(this.MAX); this.kind = new Uint8Array(this.MAX);
+    this.Tatt = new Float32Array(this.MAX); this.n = 0;
+    this.grid = new Map(); this.sheets = []; this.nActive = 0; this.plates = []; this.shellPlates = [];
+    this.phase = 1; this.done = false; this.outcome = null; this.status = 'Cooling liquid droplet';
+    this.hist = [[1e-13, this.T]]; this.lastLogT = -99; this.lastHistT = this.T;
+    this.Lambda = NaN; this.vg = 0; this.Rstar = NaN; this.nTempl = 0; this.firstNuc = null;
+    this.shellK = 0; this.shellR = 0; this.shellCount = 0; this.fail = 0; this.Ldiff = 0; this.coreN = 0;
+  }
+
+  radiusA() { const V = this.Nl * this.d.vl + this.Ns * this.d.vs; return Math.cbrt(3 * V / (4 * Math.PI)) * 1e10; }
+
+  fluxes(r, T) {
+    const p = this.p, d = this.d;
+    const Pv = p.Ptp * Math.exp(-d.dHvap / PC.Rg * (1 / T - 1 / p.Ttp)) * Math.exp(2 * p.gLV * 3 * d.vl / (r * PC.kB * T));
+    const mflux = Pv * Math.sqrt(d.mv / (2 * Math.PI * PC.kB * T));
+    const h = this.heatLoss(r, T);
+    return { mflux, qe: mflux * d.Lmass, qg: h.qg, qr: h.qr };
+  }
+  heatLoss(r, T) {
+    const p = this.p;
+    const qg = p.aT * this.d.Zg * 2 * PC.kB * (T - p.Tg);
+    const eps = Math.min(1, p.epsA * r * T);
+    return { qg, qr: eps * PC.SIG * (T ** 4 - p.Trad ** 4) };
+  }
+  nucleation(r, T) {
+    const p = this.p, d = this.d;
+    const dmu = p.dHm / PC.NA * (p.Tm - T) / p.Tm + (2 * p.gLV / r) * (d.vl - d.vs) - 2 * p.gB / NA_M2;
+    const kin = Math.exp(-p.Q * PC.eV / PC.kB * (1 / T - 1 / p.Tm));
+    if (dmu <= 0) return { J: 0, Rstar: Infinity, vg: 0, dmu };
+    const Rstar = d.lamJ / (NA_M2 * dmu), dG = Math.PI * d.lamJ * d.lamJ / (NA_M2 * dmu);
+    const ok = Rstar < r;
+    const Jf = ok ? p.J0 * kin * Math.exp(-dG / (PC.kB * T)) : 0;
+    // pent-first cone route: barrier (5/6) dG* + dEps, same R*, site multiplicity g5
+    const Jp = ok && p.pent ? p.J0 * kin * p.g5 * Math.exp(-(dG * 5 / 6 + p.dEps * PC.eV) / (PC.kB * T)) : 0;
+    const vg = p.v0 * kin * (1 - Math.exp(-dmu / (PC.kB * T)));
+    return { J: Jf + Jp, Jp, Rstar, vg, dmu, dG };
+  }
+
+  _key(x, y, z) { return ((Math.floor(x / CELL) + 700) * 1400 + (Math.floor(y / CELL) + 700)) * 1400 + (Math.floor(z / CELL) + 700); }
+  addAtom(x, y, z, own, kind) {           // x,y,z in Å
+    const i = this.n++; this.pos[3*i] = x / 10; this.pos[3*i+1] = y / 10; this.pos[3*i+2] = z / 10;
+    this.owner[i] = own; this.kind[i] = kind; this.Tatt[i] = this.T;
+    const k = this._key(x, y, z); let a = this.grid.get(k); if (!a) { a = []; this.grid.set(k, a); } a.push(i);
+    return i;
+  }
+  // 2: within EXCL of another owner's atom; 1: free and next to an own atom (within CONN); 0: free, no own neighbour
+  probe(x, y, z, own) {
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), cz = Math.floor(z / CELL);
+    let conn = false; const P = this.pos, O = this.owner;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+      const a = this.grid.get(((cx + i + 700) * 1400 + (cy + j + 700)) * 1400 + (cz + k + 700)); if (!a) continue;
+      for (let m = 0; m < a.length; m++) {
+        const q = a[m], dx = P[3*q]*10 - x, dy = P[3*q+1]*10 - y, dz = P[3*q+2]*10 - z, d2 = dx*dx + dy*dy + dz*dz;
+        if (O[q] !== own) { if (d2 < EXCL * EXCL) return 2; } else if (d2 < CONN * CONN) conn = true;
+      }
+    }
+    return conn ? 1 : 0;
+  }
+
+  // ---------- phase 1: cooling droplet, sheet nucleation and growth ----------
+  newSheet(pentShare) {
+    const p = this.p, rng = this.rng, rc = this.radiusA() - 3;
+    if (this.sheets.length >= p.maxSheets || rc < 2) return null;
+    let c, u, v, n, templ = false, cone = false;
+    if (p.template && this.n > 0 && rng() < 1 / (1 + (isFinite(this.Lambda) ? this.Lambda : 1e9))) {
+      const par = this.sheets[this.owner[Math.floor(rng() * this.n)]];
+      if (par) { const s = rng() < 0.5 ? -1 : 1; n = par.n; u = par.u; v = par.v; cone = par.cone;
+        // flat: next layer 3.35 Å away with an AB shift; cone: nested cone, apex moved along the axis
+        c = cone ? [0, 1, 2].map(k => par.c[k] + n[k] * s * LAYER / CONE_SIN)
+                 : [0, 1, 2].map(k => par.c[k] + n[k] * s * LAYER + u[k] * BOND);
+        templ = Math.hypot(c[0], c[1], c[2]) < rc; }
+    }
+    if (!templ) {
+      do { c = [(2*rng()-1)*rc, (2*rng()-1)*rc, (2*rng()-1)*rc]; } while (Math.hypot(c[0], c[1], c[2]) > rc);
+      n = randUnit(rng); [u, v] = tangentBasis(n, rng);
+      cone = rng() < (pentShare || 0);
+    }
+    if (this.probe(c[0], c[1], c[2], -1) === 2) return null;
+    const s = { id: this.sheets.length, c, u, v, n, cone, ptr: 0, R: Math.max(this.Rstar * 1e10, 2.9),
+                count: 0, lastD: 0, active: true, templ, born: this.t };
+    this.sheets.push(s); this.nActive++; if (templ) this.nTempl++; if (cone) this.nCone++;
+    if (!this.firstNuc) this.firstNuc = { t: this.t, T: this.T, pentShare: pentShare || 0 };
+    return s;
+  }
+  _grow(s, budget) {
+    const L = s.cone ? this.latC : this.lat, rc = this.radiusA() - 0.5, rc2 = rc * rc; let a = 0;
+    while (a < budget && s.ptr < L.n && L.d[s.ptr] <= s.R) {
+      const i = s.ptr++, x = L.x[i], y = L.y[i], z = L.z ? L.z[i] : 0;
+      const px = s.c[0] + s.u[0]*x + s.v[0]*y + s.n[0]*z, py = s.c[1] + s.u[1]*x + s.v[1]*y + s.n[1]*z,
+            pz = s.c[2] + s.u[2]*x + s.v[2]*y + s.n[2]*z;
+      if (px*px + py*py + pz*pz > rc2) continue;
+      const pr = this.probe(px, py, pz, s.id);
+      if (pr === 2 || (s.count > 0 && pr === 0)) continue;
+      this.addAtom(px, py, pz, s.id, 0); s.count++; s.lastD = L.d[i]; a++;
+    }
+    const dead = s.ptr >= L.n || (s.count === 0 && s.ptr > 0) || (s.count > 0 && L.d[s.ptr] - s.lastD > 3.0);
+    if (dead && s.active) { s.active = false; this.nActive--; }
+    return a;
+  }
+  _growAll(dRA, budget) {
+    const S = this.sheets, m = S.length; if (!m) return 0;
+    let added = 0; const off = Math.floor(this.rng() * m);
+    for (let k = 0; k < m && added < budget; k++) {
+      const s = S[(k + off) % m]; if (!s.active) continue; s.R += dRA; added += this._grow(s, budget - added);
+    }
+    return added;
+  }
+  _consume(a, Ctot) { if (!a) return; this.Nl = Math.max(0, this.Nl - a); this.Ns += a;
+    if (this.p.recal) this.T += a * this.p.dHm / PC.NA / Ctot; }
+  _hist() { const lt = Math.log10(Math.max(this.t, 1e-13));
+    if (lt - this.lastLogT > 0.01 || Math.abs(this.T - this.lastHistT) > 15) {
+      this.hist.push([Math.max(this.t, 1e-13), this.T]); this.lastLogT = lt; this.lastHistT = this.T; } }
+
+  step1(dtTarget) {
+    const p = this.p, d = this.d, tEnd = this.t + dtTarget; let it = 0;
+    while (this.phase === 1 && this.t < tEnd && it++ < 4000) {
+      const rA = this.radiusA(), r = rA * 1e-10, A = 4 * Math.PI * r * r, N = this.Nl + this.Ns, fl = this.Nl / N;
+      const f = this.fluxes(r, this.T), nu = this.nucleation(r, this.T);
+      this.vg = nu.vg; this.Rstar = nu.Rstar;
+      const Ctot = N * PC.mC * p.cp, evap = A * f.mflux / PC.mC * fl;
+      const dTdt = -A * (f.qe * fl + f.qg + f.qr) / Ctot;
+      const rateN = nu.J * this.Nl * d.vl;
+      this.Lambda = nu.J > 0 && nu.vg > 0 ? rateN * 2 * r / nu.vg : NaN;
+      this.pentShare = nu.J > 0 ? nu.Jp / nu.J : this.pentShare;
+      let dt = tEnd - this.t;
+      if (dTdt !== 0) dt = Math.min(dt, 2 / Math.abs(dTdt));
+      if (evap > 0) dt = Math.min(dt, 0.002 * this.Nl / evap);
+      if (this.nActive > 0 && nu.vg > 0) dt = Math.min(dt, 1.5e-10 / nu.vg);
+      const canNuc = this.sheets.length < p.maxSheets;
+      if (rateN > 0 && canNuc) dt = Math.min(dt, 0.5 / rateN);
+      dt = Math.max(dt, 1e-16);
+      this.T += dTdt * dt; this.Nl = Math.max(0, this.Nl - evap * dt); this.t += dt;
+      if (rateN > 0 && canNuc && this.Nl >= 1) {
+        const k = Math.min(poisson(rateN * dt, this.rng), 20);
+        for (let j = 0; j < k; j++) { const s = this.newSheet(this.pentShare); if (s) this._consume(this._grow(s, Math.floor(this.Nl)), Ctot); }
+      }
+      if (nu.vg > 0 && this.Nl >= 1 && this.nActive > 0) this._consume(this._growAll(nu.vg * dt * 1e10, Math.floor(this.Nl)), Ctot);
+      this._hist();
+      const left = () => `core solid; ${Math.round(this.Nl).toLocaleString('en-US')} atoms left disordered (not drawn)`;
+      if (this.Nl < 1) this.endPhase1(this.Ns > 0 ? 'core solidified, all liquid in sheets' : 'droplet evaporated');
+      else if (rA < 4 && this.Ns === 0) this.endPhase1('droplet evaporated');
+      else if (this.Ns > 0 && this.nActive === 0 && rateN * Math.max(this.t, 1e-12) < 1e-3 &&
+               this.firstNuc && this.T < this.firstNuc.T - 300) this.endPhase1(left());
+      else if (this.t >= p.tmax) this.endPhase1(this.Ns > 0 ? left() : 'no nucleation within 1 ms');
+      else if (this.Ns === 0 && this.T < Math.max(p.Pg > 0 ? p.Tg : 0, p.Trad) + 25) this.endPhase1('quenched without nucleation');
+    }
+  }
+  endPhase1(reason) {
+    this.outcome = reason; this.coreN = this.Ns;
+    let rm = 0; for (let i = 0; i < this.n; i++) rm = Math.max(rm, 10 * Math.hypot(this.pos[3*i], this.pos[3*i+1], this.pos[3*i+2]));
+    this.shellK = 0; this.shellR = (this.n ? rm : this.radiusA()) + LAYER; this.shellCount = 0; this.shellPlates = []; this.fail = 0;
+    if (this.Ns > 0 && this.p.Nafter > this.Ns) { this.phase = 2; this.status = 'Rim growth by vapour arrival'; }
+    else { this.phase = 3; this.done = true;
+      this.status = this.Ns === 0 ? 'Finished: ' + reason : 'Finished: N_after ≤ core atoms, so no rim was added'; }
+  }
+
+  // ---------- phase 2: rim growth, one arriving atom at a time ----------
+  coolSolid(tau) {
+    const p = this.p, r = this.shellR * 1e-10, A = 4 * Math.PI * r * r;
+    const Ctot = (this.Ns + this.Nrim + this.Nl) * PC.mC * p.cp; let t = 0, it = 0;
+    const d = this.d, Lsub = p.dHsubC3 / (3 * 12.011e-3);
+    while (t < tau && it++ < 5000) {
+      // solid sublimation (C3) cools a hot cluster; the atoms it would remove are not tracked
+      const Ps = p.Ptp * Math.exp(-p.dHsubC3 / PC.Rg * (1 / this.T - 1 / p.Ttp));
+      const qs = Ps * Math.sqrt(d.mv / (2 * Math.PI * PC.kB * this.T)) * Lsub;
+      const h = this.heatLoss(r, this.T), dTdt = -A * (h.qg + h.qr + qs) / Ctot;
+      let dt = tau - t; if (dTdt !== 0) dt = Math.min(dt, 2 / Math.abs(dTdt));
+      this.T += dTdt * dt; t += dt;
+    }
+  }
+  _growPlate(pl) {
+    const L = this.lat, R = this.shellR, maxR = 0.9 * R;
+    while (pl.ptr < L.n) {
+      const dd = L.d[pl.ptr];
+      if (dd > maxR || (pl.count > 0 && dd - pl.lastD > 3.0)) { pl.active = false; return false; }
+      const i = pl.ptr++, x = L.x[i], y = L.y[i];
+      let px = R*pl.c[0] + pl.u[0]*x + pl.v[0]*y, py = R*pl.c[1] + pl.u[1]*x + pl.v[1]*y, pz = R*pl.c[2] + pl.u[2]*x + pl.v[2]*y;
+      const s = R / Math.hypot(px, py, pz); px *= s; py *= s; pz *= s;     // project onto the shell sphere
+      const pr = this.probe(px, py, pz, pl.id);
+      if (pr === 2 || (pl.count > 0 && pr === 0)) continue;
+      this.addAtom(px, py, pz, pl.id, 1); pl.count++; pl.lastD = dd; pl.R = dd; return true;
+    }
+    pl.active = false; return false;
+  }
+  _newPlate(q) {
+    const R = this.shellR;
+    if (this.probe(R*q[0], R*q[1], R*q[2], -1) === 2) return false;
+    const [u, v] = tangentBasis(q, this.rng);
+    const pl = { id: PLATE0 + this.plates.length, c: q, u, v, ptr: 0, R: 0, count: 0, lastD: 0, active: true, shell: this.shellK };
+    if (!this._growPlate(pl)) return false;
+    this.plates.push(pl); this.shellPlates.push(pl); return true;
+  }
+  arrival() {
+    const p = this.p;
+    this.coolSolid(p.tau); this.t += p.tau;
+    const D = p.D0 * Math.exp(-p.Ea * PC.eV / (PC.kB * this.T));
+    this.Ldiff = Math.sqrt(4 * D * p.tau) * 1e10;                                   // Å
+    this.T += this.d.Qdep / ((this.Ns + this.Nrim + this.Nl + 1) * PC.mC * p.cp);
+    const q = randUnit(this.rng), R = this.shellR; let best = null, bg = Infinity;
+    if (this.Ldiff < 15) {
+      // short diffusion: look for the nearest rim atom of this shell in the spatial hash
+      const x = R*q[0], y = R*q[1], z = R*q[2], rad = this.Ldiff + BOND, nc = Math.ceil(rad / CELL);
+      const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), cz = Math.floor(z / CELL), P = this.pos;
+      for (let i = -nc; i <= nc; i++) for (let j = -nc; j <= nc; j++) for (let k = -nc; k <= nc; k++) {
+        const a = this.grid.get(((cx + i + 700) * 1400 + (cy + j + 700)) * 1400 + (cz + k + 700)); if (!a) continue;
+        for (let m = 0; m < a.length; m++) {
+          const o = this.owner[a[m]]; if (o < PLATE0) continue;
+          const pl = this.plates[o - PLATE0]; if (pl.shell !== this.shellK || !pl.active) continue;
+          const dx = P[3*a[m]]*10 - x, dy = P[3*a[m]+1]*10 - y, dz = P[3*a[m]+2]*10 - z, g = Math.sqrt(dx*dx + dy*dy + dz*dz);
+          if (g <= rad && g < bg) { bg = g; best = pl; }
+        }
+      }
+    } else {
+      for (const pl of this.shellPlates) {
+        if (!pl.active) continue;
+        const dot = Math.max(-1, Math.min(1, pl.c[0]*q[0] + pl.c[1]*q[1] + pl.c[2]*q[2]));
+        const g = R * Math.acos(dot) - pl.R;
+        if (g <= this.Ldiff && g < bg) { bg = g; best = pl; }
+      }
+    }
+    let ok = best ? this._growPlate(best) : false;
+    if (!ok) ok = this._newPlate(q);
+    if (ok) { this.Nrim++; this.shellCount++; this.fail = 0; } else this.fail++;
+    this._hist();
+    if (this.shellCount >= 0.9 * 4 * Math.PI * R * R * NA_A2 || this.fail > 60) {
+      this.shellK++; this.shellR += LAYER; this.shellCount = 0; this.shellPlates = []; this.fail = 0;
+    }
+    if (this.Ns + this.Nrim >= p.Nafter || this.n >= this.MAX - 1) { this.phase = 3; this.done = true; this.status = 'Finished: rim complete'; }
+  }
+  step2(nArr) { for (let k = 0; k < nArr && this.phase === 2; k++) this.arrival(); }
+}
+if (typeof module !== 'undefined') module.exports = { DropletSim, simDefaults };
+// ==== SIM CORE END ====
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+const $ = id => document.getElementById(id);
+const ATOM_NM = 0.16;
+
+// ---------- renderer, scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer));
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0d1117);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 5000);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+const world = new THREE.Group(); scene.add(world);
+
+// shaded-sphere sprite for atoms
+const spr = document.createElement('canvas'); spr.width = spr.height = 64;
+{ const g = spr.getContext('2d'), gr = g.createRadialGradient(24, 22, 2, 32, 32, 30);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#cfcfcf'); gr.addColorStop(1, '#4a4a4a');
+  g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 30, 0, 2 * Math.PI); g.fill(); }
+const sprTex = new THREE.CanvasTexture(spr); sprTex.colorSpace = THREE.SRGBColorSpace;
+const atomMat = new THREE.PointsMaterial({ size: ATOM_NM, map: sprTex, vertexColors: true, alphaTest: 0.5, sizeAttenuation: true });
+
+let geom = null, points = null, posAttr = null, colAttr = null, rendered = 0;
+const liquid = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16),
+  new THREE.MeshBasicMaterial({ color: 0xff8a4c, wireframe: true, transparent: true, opacity: 0.18, depthWrite: false }));
+world.add(liquid);
+
+// VR status panel
+const hudCv = document.createElement('canvas'); hudCv.width = 1024; hudCv.height = 400;
+const hudTex = new THREE.CanvasTexture(hudCv); hudTex.colorSpace = THREE.SRGBColorSpace;
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.25), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
+hud.position.set(0, 1.78, -0.9); hud.visible = false; scene.add(hud);
+
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  c.addEventListener('selectstart', () => togglePause());
+  c.addEventListener('squeezestart', () => { $('autorot').checked = !$('autorot').checked; });
+  scene.add(c);
+}
+
+// ---------- simulation state ----------
+let sim = null, paused = false, frame = 0, fitNm = 4;
+
+function readOpts() {
+  const num = id => parseFloat($(id).value);
+  return { Nbefore: Math.round(num('Nbefore')), Nafter: Math.round(num('Nafter')), tau: Math.pow(10, num('tau')),
+    lam: num('lam'), Pg: num('env'), Tg: num('Tamb'), Trad: num('Tamb'), recal: $('recal').checked, template: $('templ').checked,
+    T0: num('T0'), J0: num('J0'), v0: num('v0'), Q: num('Q'), gB: num('gB'), D0: num('D0'), Ea: num('Ea'),
+    seed: Math.round(num('seed')), pent: $('pent').checked, dEps: num('dEps'), g5: num('g5') };
+}
+function restart() {
+  const o = readOpts();
+  o.Nbefore = Math.min(400000, Math.max(500, o.Nbefore || 20000));
+  o.Nafter = Math.min(400000, Math.max(500, o.Nafter || o.Nbefore));
+  sim = new DropletSim(o);
+  if (points) { world.remove(points); geom.dispose(); }
+  geom = new THREE.BufferGeometry();
+  posAttr = new THREE.BufferAttribute(new Float32Array(3 * sim.MAX), 3); posAttr.setUsage(THREE.DynamicDrawUsage);
+  colAttr = new THREE.BufferAttribute(new Float32Array(3 * sim.MAX), 3); colAttr.setUsage(THREE.DynamicDrawUsage);
+  geom.setAttribute('position', posAttr); geom.setAttribute('color', colAttr); geom.setDrawRange(0, 0);
+  points = new THREE.Points(geom, atomMat); points.frustumCulled = false; world.add(points);
+  rendered = 0; fitNm = sim.rFitA / 10; paused = false; $('pause').textContent = 'Pause';
+  resetView(); applyXRScale(); updateLegend();
+}
+function resetView() {
+  camera.position.set(0, 0.25 * fitNm, 3.4 * fitNm); controls.target.set(0, 0, 0); controls.update();
+}
+function applyXRScale() {
+  if (renderer.xr.isPresenting) {
+    const s = 0.28 / fitNm; world.scale.setScalar(s); world.position.set(0, 1.3, -0.8); atomMat.size = ATOM_NM * s; hud.visible = true;
+  } else { world.scale.setScalar(1); world.position.set(0, 0, 0); atomMat.size = ATOM_NM; hud.visible = false; }
+}
+renderer.xr.addEventListener('sessionstart', applyXRScale);
+renderer.xr.addEventListener('sessionend', applyXRScale);
+
+// ---------- colours ----------
+const tmp = new THREE.Color();
+const TSTOPS = [[300, [0.05, 0.03, 0.20]], [1500, [0.45, 0.10, 0.55]], [2800, [0.85, 0.27, 0.30]], [3900, [0.98, 0.62, 0.15]], [4800, [0.99, 0.98, 0.65]]];
+function tColor(T) {
+  if (T <= TSTOPS[0][0]) return TSTOPS[0][1];
+  for (let k = 1; k < TSTOPS.length; k++) if (T <= TSTOPS[k][0]) {
+    const [t0, c0] = TSTOPS[k-1], [t1, c1] = TSTOPS[k], f = (T - t0) / (t1 - t0);
+    return [0, 1, 2].map(j => c0[j] + f * (c1[j] - c0[j]));
+  }
+  return TSTOPS[TSTOPS.length - 1][1];
+}
+function atomColor(i, mode) {
+  const own = sim.owner[i];
+  if (mode === 'kind') return sim.kind[i] ? [0.36, 0.66, 0.90] : [0.88, 0.48, 0.22];
+  if (mode === 'route') return sim.kind[i] ? [0.45, 0.47, 0.50] : (sim.sheets[own].cone ? [0.93, 0.40, 0.33] : [0.30, 0.66, 0.80]);
+  if (mode === 'temp') return tColor(sim.Tatt[i]);
+  if (own < 1000000) { tmp.setHSL((own * 0.618034) % 1, 0.70, 0.56); }
+  else { const pl = sim.plates[own - 1000000]; tmp.setHSL(0.55 + 0.05 * ((pl ? pl.shell : 0) % 3), 0.35, 0.50 + 0.12 * (((own * 0.618034) % 1) - 0.5)); }
+  return [tmp.r, tmp.g, tmp.b];
+}
+function recolorAll() {
+  const mode = $('cmode').value, ca = colAttr.array;
+  for (let i = 0; i < rendered; i++) { const c = atomColor(i, mode); ca[3*i] = c[0]; ca[3*i+1] = c[1]; ca[3*i+2] = c[2]; }
+  colAttr.clearUpdateRanges && colAttr.clearUpdateRanges(); colAttr.needsUpdate = true; fullColor = true; updateLegend();
+}
+let fullColor = false;   // a full colour upload is pending; don't narrow it to new atoms this frame
+function updateLegend() {
+  const m = $('cmode').value; let h = '';
+  if (m === 'kind') h = '<span style="color:#e07a38">●</span> core sheets &nbsp; <span style="color:#5ca8e6">●</span> rim plates';
+  else if (m === 'route') h = '<span style="color:#ed6654">●</span> pent-first cones &nbsp; <span style="color:#4ca8cc">●</span> hex-first sheets &nbsp; <span style="color:#73787f">●</span> rim';
+  else if (m === 'temp') h = 'T when attached: <span style="color:#0d0833">●</span>300 K <span style="color:#d94550">●</span>2800 <span style="color:#fa9e26">●</span>3900 <span style="color:#fcfaa6">●</span>4800 K';
+  else h = 'Core: one hue per sheet &nbsp; Rim: grey-blue plates';
+  $('legendbox').innerHTML = h;
+}
+function syncAtoms() {
+  const n = sim.n; if (n === rendered) return;
+  const pa = posAttr.array, ca = colAttr.array, mode = $('cmode').value;
+  for (let i = rendered; i < n; i++) {
+    pa[3*i] = sim.pos[3*i]; pa[3*i+1] = sim.pos[3*i+1]; pa[3*i+2] = sim.pos[3*i+2];
+    const c = atomColor(i, mode); ca[3*i] = c[0]; ca[3*i+1] = c[1]; ca[3*i+2] = c[2];
+  }
+  if (posAttr.addUpdateRange) { posAttr.clearUpdateRanges(); posAttr.addUpdateRange(3 * rendered, 3 * (n - rendered));
+    if (!fullColor) { colAttr.clearUpdateRanges(); colAttr.addUpdateRange(3 * rendered, 3 * (n - rendered)); } }
+  posAttr.needsUpdate = true; colAttr.needsUpdate = true; geom.setDrawRange(0, n); rendered = n;
+}
+
+// ---------- readouts ----------
+const fmtT = t => t <= 0 ? '0 s' : t < 1e-9 ? (t * 1e12).toPrecision(3) + ' ps' : t < 1e-6 ? (t * 1e9).toPrecision(3) + ' ns'
+  : t < 1e-3 ? (t * 1e6).toPrecision(3) + ' µs' : (t * 1e3).toPrecision(3) + ' ms';
+const fmtN = x => Math.round(x).toLocaleString('en-US');
+function statsText() {
+  const s = sim, p = s.p, L = s.Lambda;
+  const lines = [
+    `Phase      ${s.status}`,
+    `Time       ${fmtT(s.t)}`,
+    `T          ${s.T.toFixed(0)} K  (${(p.Tm - s.T).toFixed(0)} K below T_m)`,
+    `Liquid     ${fmtN(s.Nl)} atoms`,
+    `Core       ${fmtN(s.Ns)} sheet atoms in ${s.sheets.length} sheets (${s.nTempl} stacked)`,
+    `           ${s.nCone} pent-first cones, ${s.sheets.length - s.nCone} hex-first flat` +
+      (s.firstNuc ? `; cones ${(100 * s.firstNuc.pentShare).toFixed(0)}% of rate at first sheet` : ''),
+    `Rim        ${fmtN(s.Nrim)} atoms, ${s.plates.length} plates, shell ${s.phase >= 2 ? s.shellK + 1 : '–'}`,
+    `Radius     ${(s.phase === 1 ? s.radiusA() / 10 : s.shellR / 10).toFixed(2)} nm  (start ${(s.r0A / 10).toFixed(2)} nm)`,
+  ];
+  if (s.phase === 1) lines.push(`R* ${isFinite(s.Rstar) ? (s.Rstar * 1e9).toFixed(2) + ' nm' : '–'}   v_g ${s.vg.toFixed(1)} m/s   Λ ${isFinite(L) ? L.toPrecision(2) : '–'}`);
+  else lines.push(`Diffusion length per arrival  ${s.Ldiff >= 10 ? (s.Ldiff / 10).toPrecision(3) + ' nm' : s.Ldiff.toPrecision(2) + ' Å'}`);
+  if (s.phase === 2 && s.T > 3000) lines.push(`! Arrivals heat the cluster faster than it cools (sublimation not tracked)`);
+  if (s.firstNuc) lines.push(`First sheet at ${fmtT(s.firstNuc.t)}, ${(p.Tm - s.firstNuc.T).toFixed(0)} K undercooling`);
+  if (s.outcome) lines.push(`Core outcome: ${s.outcome}`);
+  return lines.join('\n');
+}
+function drawPlot() {
+  const cv = $('plot'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const l = 36, r = 8, t = 8, b = 22, x0 = -13, x1 = Math.max(-3, Math.ceil(Math.log10(Math.max(sim.t, 1e-13)))), y1 = 5500;
+  const X = lt => l + (lt - x0) / (x1 - x0) * (W - l - r), Y = T => t + (1 - T / y1) * (H - t - b);
+  g.strokeStyle = '#30363d'; g.fillStyle = '#8b949e'; g.font = '10px system-ui'; g.lineWidth = 1;
+  for (let e = x0; e <= x1; e += (x1 - x0 > 12 ? 3 : 2)) { g.beginPath(); g.moveTo(X(e), t); g.lineTo(X(e), H - b); g.stroke(); g.fillText('1e' + e, X(e) - 10, H - 8); }
+  for (let T = 0; T <= 5000; T += 1000) { g.beginPath(); g.moveTo(l, Y(T)); g.lineTo(W - r, Y(T)); g.stroke(); g.fillText(T, 4, Y(T) + 3); }
+  g.setLineDash([3, 3]); g.strokeStyle = '#8b949e'; g.beginPath(); g.moveTo(l, Y(sim.p.Tm)); g.lineTo(W - r, Y(sim.p.Tm)); g.stroke(); g.setLineDash([]);
+  g.fillText('T_m', W - r - 22, Y(sim.p.Tm) - 3);
+  g.strokeStyle = '#f0883e'; g.lineWidth = 1.6; g.beginPath();
+  sim.hist.forEach(([tt, T], k) => { const x = X(Math.log10(tt)), y = Y(T); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  if (sim.firstNuc) { g.fillStyle = '#58a6ff'; g.beginPath(); g.arc(X(Math.log10(sim.firstNuc.t)), Y(sim.firstNuc.T), 3.5, 0, 7); g.fill(); }
+  g.fillStyle = '#8b949e'; g.fillText('T (K) vs time (s); blue dot = first sheet', l + 4, t + 10);
+}
+function drawHUD() {
+  const g = hudCv.getContext('2d'); g.fillStyle = 'rgba(13,17,23,0.88)'; g.fillRect(0, 0, 1024, 400);
+  g.fillStyle = '#e6edf3'; g.font = '30px monospace';
+  statsText().split('\n').forEach((s, k) => g.fillText(s.slice(0, 62), 20, 44 + k * 38));
+  g.fillStyle = '#8b949e'; g.font = '24px sans-serif'; g.fillText(paused ? 'PAUSED (trigger to resume)' : 'trigger: pause   grip: auto-rotate', 20, 385);
+  hudTex.needsUpdate = true;
+}
+
+// ---------- UI wiring ----------
+function showVals() {
+  const tv = Math.pow(10, parseFloat($('tau').value)); $('tauV').textContent = fmtT(tv);
+  $('lamV').textContent = parseFloat($('lam').value).toFixed(2);
+  $('dEpsV').textContent = parseFloat($('dEps').value).toFixed(2);
+  $('decV').textContent = parseFloat($('dec').value).toFixed(1); $('apfV').textContent = $('apf').value;
+  const Nb = parseFloat($('Nbefore').value), Na = parseFloat($('Nafter').value);
+  $('warn').textContent = Na < Nb ? 'N_after is below N_before. Evaporation removes about a third of the atoms, and some liquid is left disordered, so the core usually holds well under N_before.' : '';
+}
+function togglePause() { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; }
+['tau', 'lam', 'dEps', 'dec', 'apf', 'Nbefore', 'Nafter'].forEach(id => $(id).addEventListener('input', showVals));
+$('restart').onclick = restart; $('pause').onclick = togglePause; $('resetView').onclick = resetView;
+$('cmode').onchange = recolorAll;
+$('toggle').onclick = () => $('panel').classList.toggle('hidden');
+$('xyz').onclick = () => {
+  const n = sim.n, out = [String(n), `Properties=species:S:1:pos:R:3:sheet_id:I:1:rim:I:1:cone:I:1:T_attach:R:1 Comment="Angstrom; ${sim.status}"`];
+  for (let i = 0; i < n; i++) { const cone = !sim.kind[i] && sim.sheets[sim.owner[i]].cone ? 1 : 0;
+    out.push(`C ${(sim.pos[3*i]*10).toFixed(3)} ${(sim.pos[3*i+1]*10).toFixed(3)} ${(sim.pos[3*i+2]*10).toFixed(3)} ${sim.owner[i]} ${sim.kind[i]} ${cone} ${sim.Tatt[i].toFixed(0)}`); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n') + '\n'], { type: 'text/plain' }));
+  a.download = 'carbon_cluster_sheet_atoms.xyz'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+// ---------- main loop ----------
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dtw = Math.min(clock.getDelta(), 0.1);
+  if (sim && !paused && !sim.done) {
+    const t0 = performance.now();
+    if (sim.phase === 1) {
+      const tn = Math.max(sim.t, 1e-13), target = tn * Math.pow(10, parseFloat($('dec').value) * dtw);
+      sim.step1(target - sim.t);
+    } else if (sim.phase === 2) {
+      const want = parseInt($('apf').value); let done = 0;
+      while (done < want && sim.phase === 2 && performance.now() - t0 < 14) { const k = Math.min(25, want - done); sim.step2(k); done += k; }
+    }
+  }
+  if (sim) {
+    syncAtoms();
+    liquid.visible = $('showLiq').checked && sim.phase === 1 && sim.Nl >= 1;
+    if (liquid.visible) liquid.scale.setScalar(sim.radiusA() / 10);
+    if ($('autorot').checked) world.rotation.y += 0.25 * dtw;
+    if (frame++ % 6 === 0) { $('stats').textContent = statsText(); drawPlot(); if (renderer.xr.isPresenting) drawHUD(); }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  fullColor = false;
+});
+
+showVals(); restart();
+</script>
+</body>
+</html>
