@@ -34,7 +34,7 @@ canvas#c{display:block;width:100%;height:100%;touch-action:none}
 <div id="bar">
  <select id="places"></select>
  <button id="bPlan">Bird's-eye</button><button id="bRoof">Roof off</button><button id="bOver">1973 plan on ground</button><button id="bLab">Labels</button>
- <button id="bSnow">Winter 1956</button><button id="bKid">Child's eye</button><button id="b73">1973 yard</button>
+ <button id="bSnow">Winter 1956</button><button id="bKid">Child's eye</button><button id="b73">1973 house and yard</button>
  <label>Time <input id="tm" type="range" min="5" max="21" step="0.25" value="10"><span id="tmv"></span></label>
  <button id="bSrc">Sources and guesses</button><button id="bVR" hidden>Enter VR</button>
 </div>
@@ -142,7 +142,9 @@ const NOSHADOW = new Set(["glass", "chainM", "netM", "curtain", "lamp"]);
 // geometry buckets, merged per material + group at the end
 const BK = new Map();
 let XF = null;   // optional placement matrix: geometry and collision built in a local frame (used for the Sanborn sheet-70 houses, which sit square to Milan Ave)
-function add(geo, key, grp = "main") { if (XF) geo.applyMatrix4(XF); const id = key + "|" + grp; if (!BK.has(id)) BK.set(id, []); BK.get(id).push(geo.index ? geo.toNonIndexed() : geo); }
+// parts of the house that differ between 1955 (y55) and 1973 (x73): everything built inside year(...) is shown, and collides, only in that year
+let YR = null, SEG_GRP = null; const year = (y, fn) => { YR = SEG_GRP = y; fn(); YR = SEG_GRP = null; };
+function add(geo, key, grp = "main") { if (YR && (grp === "main" || grp === "roof")) grp = grp === "roof" ? YR + "r" : YR; if (XF) geo.applyMatrix4(XF); const id = key + "|" + grp; if (!BK.has(id)) BK.set(id, []); BK.get(id).push(geo.index ? geo.toNonIndexed() : geo); }
 function box(x0, x1, y0, y1, z0, z1, key, grp) {
   if (x1 < x0) [x0, x1] = [x1, x0]; if (z1 < z0) [z0, z1] = [z1, z0]; if (y1 < y0) [y0, y1] = [y1, y0];
   const w = x1 - x0, h = y1 - y0, d = z1 - z0; if (w < 1e-4 || h < 1e-4 || d < 1e-4) return;
@@ -173,10 +175,10 @@ function flat(pts, y, key, grp) { const sh = new THREE.Shape(pts.map(([x, z]) =>
 // ---------------------------------------------------------------------------
 // collision and floors
 const SEGS = [], CIRC = [], FLOORS = [];
-let SEG_GRP = null; const seg = (ax, az, bx, bz, y0 = 0, y1 = 3) => { if (XF) [ax, az, bx, bz] = [...wpt(ax, az), ...wpt(bx, bz)]; SEGS.push({ ax, az, bx, bz, y0, y1, g: SEG_GRP }); };
+const seg = (ax, az, bx, bz, y0 = 0, y1 = 3) => { if (XF) [ax, az, bx, bz] = [...wpt(ax, az), ...wpt(bx, bz)]; SEGS.push({ ax, az, bx, bz, y0, y1, g: SEG_GRP }); };
 const wpt = (x, z) => { if (!XF) return [x, z]; const e = XF.elements; return [e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]]; };
 const rectSegs = (x0, x1, z0, z1, y0 = 0, y1 = 3) => { seg(x0, z0, x1, z0, y0, y1); seg(x1, z0, x1, z1, y0, y1); seg(x1, z1, x0, z1, y0, y1); seg(x0, z1, x0, z0, y0, y1); };
-const floorRect = (x0, x1, z0, z1, y) => FLOORS.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y });
+const floorRect = (x0, x1, z0, z1, y) => FLOORS.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y, g: SEG_GRP });
 
 // a wall along `axis` ('x': runs along x at z=c; 'z': runs along z at x=c), with openings {a,b,s,h,door}
 function wall(axis, c, a, b, th, y0, y1, key, ops = [], collide = true) {
@@ -246,7 +248,9 @@ function gableRoof(x0, x1, z0, z1, eave, pitch, ov, ovr, ax, grp = "roof", key =
 // ===========================================================================
 // THE HOUSE (all from the 1973 lot plan unless noted)
 const H = { x0: X(738), x1: X(1265), z0: Z(970), z1: Z(1380) };        // main block (the 1949 house, 34' x 26')
-const W = { x0: X(555), x1: X(738), z0: Z(900), z1: Z(1330) };         // wing: back bedroom + breezeway
+const W = { x0: X(555), x1: X(738), z0: Z(900), z1: Z(1330) };         // wing: breezeway, and behind it the 1960s addition
+// family memory: the back bedroom was a wood addition of the 1960s to the brick house. In 1955 the breezeway ended in a solid brick wall, panelled inside.
+const BN = Z(1115) - 0.17, TW = -19.9, TFL = 0.12;   // outer face of that brick wall; the partition between the bedroom and the tool room; the tool room's floor
 const G = { x0: X(365), x1: X(555), z0: Z(1020), z1: Z(1385) };        // garage
 const wn = (a, b, s, h, style = "dh", curt) => ({ a, b, s: FL + s, h: FL + h, win: style, curt });
 const dr = (a, b, fl = FL, h = 2.03) => ({ a, b, s: fl, h: fl + h, door: true });
@@ -256,14 +260,14 @@ const dr = (a, b, fl = FL, h = 2.03) => ({ a, b, s: fl, h: fl + h, door: true })
 const CR = { y: -0.45, hx0: 5.95, hx1: 6.5, hz0: -16.1, hz1: -15.45, sz: -15.72 };
 // the utility room (family memory): one step down from the kitchen, on its own concrete slab with no crawl space under it, and level with the back walk
 const UFL = 0.12, U = { x0: X(920), x1: X(1048), z0: H.z0, z1: Z(1155) };
-box(U.x0, U.x1, CR.y - 0.04, UFL, U.z0, U.z1, "conc"); floorRect(U.x0, U.x1, U.z0, U.z1, UFL); rectSegs(U.x0, U.x1, U.z0 + 0.25, U.z1, -0.6, -0.1);
-for (const [a, b, c, d] of [[H.x0, H.x1, H.z0, H.z0 + 0.25], [H.x0, H.x1, H.z1 - 0.25, H.z1], [H.x0, H.x0 + 0.25, H.z0, H.z1], [H.x1 - 0.25, H.x1, H.z0, H.z1]]) box(a, b, CR.y - 0.04, FL - 0.01, c, d, "conc");
-box(W.x0, W.x1, 0, FL - 0.01, W.z0, W.z1, "conc");
-for (const [a, b, c, d] of [[H.x0, U.x0, H.z0, CR.hz0], [U.x1, H.x1, H.z0, CR.hz0], [U.x0, U.x1, U.z1, CR.hz0], [H.x0, H.x1, CR.hz1, H.z1], [H.x0, CR.hx0, CR.hz0, CR.hz1], [CR.hx1, H.x1, CR.hz0, CR.hz1]]) { box(a, b, FL - 0.01, FL, c, d, "oak"); box(a, b, FL - 0.035, FL - 0.01, c, d, "lwood"); } box(W.x0, W.x1, FL - 0.01, FL, W.z0, Z(1115), "oak");
+box(U.x0, U.x1, CR.y - 0.04, UFL, U.z0 + 0.012, U.z1, "conc"); floorRect(U.x0, U.x1, U.z0, U.z1, UFL); rectSegs(U.x0, U.x1, U.z0 + 0.25, U.z1, -0.6, -0.1);
+for (const [a, b, c, d] of [[H.x0, H.x1, H.z0, H.z0 + 0.25], [H.x0, H.x1, H.z1 - 0.25, H.z1], [H.x0, H.x0 + 0.25, H.z0, H.z1], [H.x1 - 0.25, H.x1, H.z0, H.z1]]) box(Math.max(a, H.x0 + 0.012), Math.min(b, H.x1 - 0.012), CR.y - 0.04, FL - 0.01, Math.max(c, H.z0 + 0.012), Math.min(d, H.z1 - 0.012), "conc");
+box(W.x0 + 0.012, W.x1, 0, FL - 0.01, BN + 0.012, W.z1 - 0.012, "conc");
+for (const [a, b, c, d] of [[H.x0, U.x0, H.z0, CR.hz0], [U.x1, H.x1, H.z0, CR.hz0], [U.x0, U.x1, U.z1, CR.hz0], [H.x0, H.x1, CR.hz1, H.z1], [H.x0, CR.hx0, CR.hz0, CR.hz1], [CR.hx1, H.x1, CR.hz0, CR.hz1]]) { box(a, b, FL - 0.01, FL, c, d, "oak"); box(a, b, FL - 0.035, FL - 0.01, c, d, "lwood"); }
 box(X(738) + 0.1, X(920), FL, FL + 0.004, H.z0, Z(1155), "lino"); box(X(920), X(1048), UFL, UFL + 0.004, H.z0, Z(1155), "lino");
 box(X(1048), X(1130), FL, FL + 0.004, H.z0, Z(1100), "btile"); box(W.x0, W.x1, FL - 0.01, FL + 0.004, Z(1115), W.z1, "atile");
 box(G.x0, G.x1, 0, GFL, G.z0, G.z1, "conc");
-floorRect(H.x0, U.x0, H.z0, CR.hz0, FL); floorRect(U.x1, H.x1, H.z0, CR.hz0, FL); floorRect(U.x0, U.x1, U.z1 + 0.06, CR.hz0, FL); floorRect(H.x0, H.x1, CR.hz1, H.z1, FL); floorRect(H.x0, CR.hx0, CR.hz0, CR.hz1, FL); floorRect(CR.hx1, H.x1, CR.hz0, CR.hz1, FL); floorRect(W.x0, W.x1, W.z0, W.z1, FL);
+floorRect(H.x0, U.x0, H.z0, CR.hz0, FL); floorRect(U.x1, H.x1, H.z0, CR.hz0, FL); floorRect(U.x0, U.x1, U.z1 + 0.06, CR.hz0, FL); floorRect(H.x0, H.x1, CR.hz1, H.z1, FL); floorRect(H.x0, CR.hx0, CR.hz0, CR.hz1, FL); floorRect(CR.hx1, H.x1, CR.hz0, CR.hz1, FL); floorRect(W.x0, W.x1, BN, W.z1, FL);
 // the crawl space: dirt floor, joists, a girder on brick piers, pipes, the hatch with a step of concrete blocks under it and a trouble light
 { const ix0 = H.x0 + 0.25, ix1 = H.x1 - 0.25, iz0 = H.z0 + 0.25, iz1 = H.z1 - 0.25, jb = FL - 0.035 - 0.24, gx = 1.6;
   box(ix0, ix1, CR.y - 0.04, CR.y, iz0, iz1, "dirt"); floorRect(ix0, ix1, iz0, iz1, CR.y); rectSegs(ix0, ix1, iz0, iz1, -0.6, -0.1);
@@ -292,9 +296,31 @@ extWall("x", H.z1, H.x0, H.x1, -1, [wn(-2.6, 0.45, 0.5, 2.05, "pic", "drape"), d
 extWall("z", H.x1, H.z0, H.z1, -1, [wn(-18.65, -17.65, 0.85, 2.05, "dh", "curtain"), wn(-14.15, -13.15, 0.85, 2.05, "dh", "curtain")]);
 extWall("z", H.x0, W.z1, H.z1, +1);                                   // the bit of the old west wall left outside, in front of the breezeway
 // --- wing
-extWall("x", W.z0, W.x0, W.x1, +1, [wn(-5.85, -4.85, 0.85, 2.05, "dh", "curtain")], "plaster");
-extWall("z", W.x1, W.z0, H.z0, -1);
-extWall("z", W.x0, W.z0, G.z0, +1);
+const P = (axis, c, a, b, ops, key = "plaster") => wall(axis, c, a, b, 0.12, FL, CEIL, key, ops);
+year("y55", () => extWall("x", BN, W.x0 + 0.25, W.x1, +1, [], "pine"));                                   // 1955: solid brick, panelled inside
+year("x73", () => extWall("x", BN, W.x0 + 0.25, W.x1, +1, [dr(X(640), X(680))], "pine"));                 // 1973: the same wall with a door cut through (drawn extra thick on the plan)
+// kitchen's west wall, once the outside wall of the house. The window over the sink is on the 1949 blueprint, and on the 1973 plan it opens into the addition
+const KW = wn(-18.48, -17.66, 1.06, 1.98);
+extWall("z", H.x0, H.z0, BN, +1, [KW]);
+// --- the 1960s wood addition (1973): a bedroom, and across the back a narrow tool room with its own outside door west of the window (family; today's back-yard photo)
+year("x73", () => {
+  const ex = (axis, c, a, b, inS, ops, top) => { wall(axis, c + inS * 0.04, a, b, 0.08, 0.3, top, "siding", ops, false); wall(axis, c + inS * 0.04, a, b, 0.08, 0, 0.3, "trim", ops, false);
+    wall(axis, c + inS * 0.1, a, b, 0.04, 0.05, Math.min(top, CEIL), "plaster", ops, false); wall(axis, c + inS * 0.06, a, b, 0.12, 0, top, "none", ops, true); };
+  const wd = { a: -5.5, b: -4.4, s: 1.22, h: 2.06 }, dd = { a: -6.82, b: -6.04, s: TFL, h: TFL + 2.0, door: true };
+  ex("x", W.z0, W.x0, W.x1, +1, [dd, wd], 2.6); ex("z", W.x1, W.z0, H.z0, -1, [], 2.6); ex("z", W.x0, W.z0, G.z0, +1, [], 2.6);
+  win("x", W.z0 + 0.06, wd.a, wd.b, wd.s, wd.h, -1, "plain", 0.12); box(-4.98, -4.92, wd.s, wd.h, W.z0 + 0.03, W.z0 + 0.09, "trim");   // two sliding panes
+  for (const [a, b, c, e] of [[wd.a - 0.1, wd.a, wd.s - 0.1, wd.h + 0.1], [wd.b, wd.b + 0.1, wd.s - 0.1, wd.h + 0.1], [wd.a, wd.b, wd.h, wd.h + 0.1], [wd.a, wd.b, wd.s - 0.1, wd.s]]) box(a, b, c, e, W.z0 - 0.025, W.z0, "trim");
+  doorFrame("x", W.z0 + 0.06, dd.a, dd.b, dd.s, dd.h, 0.15); leaf(dd.a + 0.03, W.z0 + 0.13, 0, 1, 0.72, TFL, 1.95, "trim");
+  // floors, the partition, skins over the old brick
+  box(W.x0 + 0.012, W.x1 - 0.012, 0, TFL, W.z0 + 0.012, TW, "conc"); floorRect(W.x0, W.x1, W.z0, TW, TFL);
+  box(W.x0 + 0.012, W.x1 - 0.012, 0, FL - 0.01, TW, BN, "conc"); box(W.x0, W.x1, FL - 0.01, FL, TW, BN, "oak"); floorRect(W.x0, W.x1, TW + 0.1, BN, FL);
+  wall("x", TW, W.x0 + 0.12, W.x1, 0.12, TFL, CEIL + 0.08, "plaster"); box(W.x0 + 0.12, W.x0 + 0.27, TFL, CEIL + 0.04, TW, G.z0, "plaster");
+  wall("z", W.x0 + 0.26, G.z0, BN, 0.02, FL, CEIL, "plaster", [], false); wall("z", H.x0 - 0.01, TW, BN, 0.02, FL, CEIL, "plaster", [KW], false);
+  wall("x", BN - 0.01, W.x0 + 0.25, W.x1, 0.02, FL, CEIL, "plaster", [dr(X(640), X(680))], false);
+  box(W.x0, W.x1, CEIL, CEIL + 0.04, TW, BN, "ceil", "roof");
+  P("x", Z(1050), W.x0 + 0.25, X(625), [dr(X(575), X(615))]); P("z", X(625), Z(1050), BN, []);   // closet
+  leaf(X(680), BN - 0.03, 0, -1, 0.75, FL, 2.0);
+});
 extWall("x", W.z1, W.x0, W.x1, -1, [wn(X(605), X(700), 0.55, 2.05, "breeze")], "pine");
 // --- garage (inner skin left as bare brick)
 extWall("x", G.z1, G.x0, G.x1, -1, [{ a: X(400), b: X(520), s: GFL, h: 2.16, door: true }], "brick", GFL);
@@ -306,7 +332,7 @@ extWall("x", G.z0, G.x0, G.x1, +1, [{ a: X(505), b: X(545), s: GFL, h: GFL + 2.0
   for (let r = 0; r < 4; r++) box(X(400), X(520), GFL + 0.02 + r * 0.52, GFL + 0.05 + r * 0.52, gz + 0.03, gz + 0.045, "trim"); }
 
 // --- interior partitions (0.12 m, plaster)
-const P = (axis, c, a, b, ops, key = "plaster") => wall(axis, c, a, b, 0.12, FL, CEIL, key, ops);
+
 P("x", Z(1155), H.x0 + 0.25, X(1048), [dr(X(790), X(840))]);                  // kitchen + utility | living room
 P("z", X(920), Z(1020), Z(1155), []);                                          // kitchen | utility (doorway at the back)
 P("z", X(1048), H.z0 + 0.25, Z(1155), []);                                     // utility | bath + linen
@@ -318,29 +344,37 @@ P("x", Z(1215), X(1070), H.x1 - 0.25, [dr(3.2, 3.98), dr(5.86, 6.45)]);       //
 P("z", X(1160), Z(1160), Z(1215), []); P("z", X(1215), Z(1160), Z(1215), []);   // closet partitions
 P("z", X(1070), Z(1215), H.z1 - 0.25, []);                                     // living room | master bedroom
 // old west wall of the 1949 house, now between it and the wing (thick, panelled on the breezeway side)
-wall("z", H.x0 + 0.125, H.z0, W.z1, 0.25, FL, CEIL, "plaster", [dr(Z(1250), Z(1290))]); doorFrame("z", H.x0 + 0.125, Z(1250), Z(1290), FL, FL + 2.03, 0.27);
+wall("z", H.x0 + 0.125, BN, W.z1, 0.25, FL, CEIL, "plaster", [dr(Z(1250), Z(1290))]); doorFrame("z", H.x0 + 0.125, Z(1250), Z(1290), FL, FL + 2.03, 0.27);
 wall("z", H.x0 - 0.01, Z(1115), W.z1, 0.02, FL, CEIL, "pine", [dr(Z(1250), Z(1290))], false);
-wall("z", W.x0 + 0.125, G.z0, W.z1, 0.25, 0, TOP, "brick", [{ a: Z(1240), b: Z(1275), s: GFL, h: FL + 2.03, door: true }]);   // garage | wing
+wall("z", W.x0 + 0.125, G.z0, W.z1, 0.25, 0, 2.72, "brick", [{ a: Z(1240), b: Z(1275), s: GFL, h: FL + 2.03, door: true }]);   // garage | wing
 wall("z", W.x0 + 0.26, Z(1115), W.z1, 0.02, FL, CEIL, "pine", [{ a: Z(1240), b: Z(1275), s: FL, h: FL + 2.03 }], false); doorFrame("z", W.x0 + 0.125, Z(1240), Z(1275), FL, FL + 2.03, 0.27);
-wall("z", W.x0 + 0.26, W.z0 + 0.25, Z(1115), 0.02, FL, CEIL, "plaster", [], false);
-P("x", Z(1115), W.x0 + 0.25, W.x1, [dr(X(640), X(680))]);                     // back bedroom | breezeway
-wall("x", Z(1115) + 0.07, W.x0 + 0.25, W.x1, 0.02, FL, CEIL, "pine", [{ a: X(640), b: X(680), s: FL, h: FL + 2.03 }], false);
-P("x", Z(1050), W.x0 + 0.25, X(625), [dr(X(575), X(615))]); P("z", X(625), Z(1050), Z(1115), []);   // back bedroom closet
 P("z", X(610), Z(1120), Z(1240), [], "pine"); P("x", Z(1240), W.x0 + 0.25, X(610), [], "pine");       // "kids closet" in the breezeway
 for (const zz of [-16.3, -15.5]) box(X(610) + 0.06, X(610) + 0.075, FL + 0.9, FL + 0.95, zz, zz + 0.08, "chrome");
 // ceilings
-box(H.x0, H.x1, CEIL, CEIL + 0.04, H.z0, H.z1, "ceil", "roof"); box(W.x0, W.x1, CEIL, CEIL + 0.04, W.z0, W.z1, "ceil", "roof"); box(G.x0, G.x1, 2.55, 2.59, G.z0, G.z1, "ceil", "roof");
+box(H.x0, H.x1, CEIL, CEIL + 0.04, H.z0, H.z1, "ceil", "roof"); box(W.x0, W.x1, CEIL, CEIL + 0.04, BN, W.z1, "ceil", "roof"); box(G.x0, G.x1, 2.55, 2.59, G.z0, G.z1, "ceil", "roof");
 // doors standing open
 leaf(X(990) - 0.04, H.z0 + 0.25, 0, 1, 0.82, UFL, 1.98);               // back door, inward
 leaf(X(840), Z(1155) - 0.06, 0, -1, 0.75, FL, 2.0); leaf(3.9, Z(1100) + 0.06, 0, -1, 0.66, FL, 2.0); leaf(X(1130) + 0.06, -16.22, 1, 0, 0.7, FL, 2.0);
-leaf(3.98, Z(1215) + 0.06, 0, 1, 0.74, FL, 2.0); leaf(X(680), Z(1115) - 0.06, 0, -1, 0.75, FL, 2.0); leaf(H.x0 + 0.25, Z(1290), 1, 0, 0.75, FL, 2.0);
+leaf(3.98, Z(1215) + 0.06, 0, 1, 0.74, FL, 2.0); leaf(H.x0 + 0.25, Z(1290), 1, 0, 0.75, FL, 2.0);
 leaf(W.x0 + 0.25, Z(1275), 1, 0, 0.62, FL, 2.0); leaf(X(545), G.z0 + 0.12, 0, -1, 0.7, GFL, 1.95);
 
-// roofs: hip on the main block and the wing (1981 photo), front gable on the garage (1956 photo)
+// roofs: long straight gables on the main block and the breezeway (1956 and 1976 photos, and today's from the back), front gable on the garage (1956 photo)
 const PITCH = 5 / 12;
-const mainRidge = hipRoof(H.x0, H.x1, H.z0, H.z1, TOP, PITCH, 0.4);
-hipRoof(W.x0, W.x1, W.z0, W.z1, TOP, PITCH, 0.35);
-gableRoof(G.x0, G.x1, G.z0, G.z1, 2.75, 0.55, 0.3, 0.25, "z", "roof", "roof", "siding", "main");
+const mainRidge = gableRoof(H.x0, H.x1, H.z0, H.z1, TOP, PITCH, 0.4, 0.2, "x", "roof", "roof", "siding", "main");
+{ // breezeway: ridge along the street, running into the garage roof in a valley on the west and against the main block's gable on the east
+  const zr = (BN + W.z1) / 2, yr = TOP + (W.z1 - zr) * PITCH, gs = 0.55, xw = y => Math.max((G.x0 + G.x1) / 2, W.x0 - Math.max(0, y - 2.75) / gs), ov = 0.35, e = TOP - ov * PITCH, xe = H.x0, up = new THREE.Vector3(-5, 0, zr);
+  const quad = (a, b, c, q, key = "roof", grp = "roof", ctr = up) => tris([a, b, c, a, c, q], key, grp, ctr);
+  const slope = s => { const zw = s > 0 ? W.z1 : BN, ze = zw + s * ov; quad([xw(yr), yr, zr], [xe, yr, zr], [xe, TOP, zw], [xw(TOP), TOP, zw]); quad([xw(TOP), TOP, zw], [xe, TOP, zw], [xe, e, ze], [W.x0, e, ze]);
+    box(W.x0, xe, e - 0.17, e, ze, ze + s * 0.025, "trim", "roof"); box(W.x0, xe, TOP - 0.03, TOP, zw, ze, "trim", "roof"); };
+  slope(1); year("y55", () => slope(-1));
+  // 1973: the back slope runs on at a flatter pitch over the wood addition, down to a low eave at the tool room
+  year("x73", () => { const z2 = W.z0 - 0.3, y2 = 2.55, m = (yr - y2) / (zr - z2), Y = z => yr - (zr - z) * m, c0 = W.x0 - 0.2, c1 = W.x1 + 0.2;
+    quad([xw(yr), yr, zr], [xe, yr, zr], [xe, Y(G.z0), G.z0], [xw(Y(G.z0)), Y(G.z0), G.z0]); quad([c0, Y(G.z0), G.z0], [xe, Y(G.z0), G.z0], [xe, Y(H.z0), H.z0], [c0, Y(H.z0), H.z0]);
+    quad([c0, Y(H.z0), H.z0], [c1, Y(H.z0), H.z0], [c1, y2, z2], [c0, y2, z2]); box(c0, c1, y2 - 0.15, y2, z2 - 0.025, z2, "trim", "roof"); box(c0, c1, y2 - 0.03, y2, z2, W.z0, "trim", "roof");
+    for (const [x, zs] of [[W.x0, zr], [W.x1, H.z0]]) quad([x, 2.6, W.z0], [x, Y(W.z0), W.z0], [x, Y(zs), zs], [x, 2.6, zs], "siding", "roof", new THREE.Vector3(-5.4, 2, -19));
+    for (const [x, zs] of [[W.x0 + 0.12, G.z0], [W.x1 - 0.12, H.z0]]) quad([x, 2.5, W.z0], [x, Y(W.z0), W.z0], [x, Y(zs), zs], [x, 2.5, zs], "plaster", "roof", new THREE.Vector3(x + (x < -5 ? -5 : 5), 2.7, -20));
+    box(c1 - 0.14, c1 - 0.08, 0.05, y2 - 0.1, W.z0 - 0.1, W.z0 - 0.04, "trim"); }); }
+gableRoof(G.x0, G.x1, G.z0, G.z1, 2.75, 0.55, 0.2, 0.25, "z", "roof", "roof", "siding", "main");
 // round louvre in the garage gable (1956 photo)
 { const g = new THREE.CircleGeometry(0.22, 20); g.translate((G.x0 + G.x1) / 2, 3.2, G.z1 + 0.01); add(g, "trim"); const g2 = new THREE.RingGeometry(0.14, 0.18, 20); g2.translate((G.x0 + G.x1) / 2, 3.2, G.z1 + 0.02); add(g2, "black"); }
 // chimney over the furnace in the utility room (1956 photo shows one behind the ridge)
@@ -368,7 +402,7 @@ const F = (x0, x1, y0, y1, z0, z1, key) => box(x0, x1, FL + y0, FL + y1, z0, z1,
   for (let z = kz0 + 0.55; z < kz1 - 0.2; z += 0.55) F(kx + 0.6, kx + 0.605, 0.12, 0.86, z - 0.005, z + 0.005, "dwood");
   F(kx + 0.1, kx + 0.5, 0.8, 0.921, sz - 0.33, sz + 0.33, "chrome"); F(kx + 0.12, kx + 0.48, 0.8, 0.922, sz - 0.01, sz + 0.01, "counter");
   cylAB([kx + 0.05, FL + 0.92, sz], [kx + 0.05, FL + 1.18, sz], 0.016, "chrome"); cylAB([kx + 0.05, FL + 1.18, sz], [kx + 0.27, FL + 1.13, sz], 0.012, "chrome");
-  F(kx, kx + 0.33, 1.45, 2.3, kz0, sz - 0.55, "cab"); F(kx, kx + 0.33, 1.45, 2.3, sz + 0.55, kz1, "cab"); F(kx, kx + 0.02, 1.05, 1.42, sz - 0.3, sz + 0.3, "photo");
+  F(kx, kx + 0.33, 1.45, 2.3, kz0, sz - 0.55, "cab"); F(kx, kx + 0.33, 1.45, 2.3, sz + 0.55, kz1, "cab");   // the window over the sink is in the gap
   // stove, then the icebox, along the north wall
   const s0 = kx + 0.66; F(s0, s0 + 0.92, 0, 0.92, kz0, kz0 + 0.64, "enamel"); F(s0, s0 + 0.92, 0.92, 1.22, kz0, kz0 + 0.07, "enamel"); F(s0 + 0.06, s0 + 0.54, 0.15, 0.7, kz0 + 0.64, kz0 + 0.65, "chrome"); F(s0 + 0.58, s0 + 0.86, 0.15, 0.7, kz0 + 0.64, kz0 + 0.65, "chrome");
   for (const [a, b] of [[0.2, 0.2], [0.56, 0.2], [0.2, 0.46], [0.56, 0.46]]) cyl(s0 + a, FL + 0.92, kz0 + b, 0.09, 0.09, 0.012, "black"); rectSegs(s0, s0 + 0.92, kz0, kz0 + 0.65, FL, FL + 1);
@@ -449,9 +483,14 @@ for (const [yc, h] of [[1.65, 0.36], [1.2, 0.36]]) { const x = X(610) + 0.065; F
 F(-6.6, -4.6, 0, 0.005, -15.8, -13.2, "rug2");
 F(-6.3, -4.5, 0.15, 0.45, -13.4, -12.95, "chair"); F(-6.3, -4.5, 0.45, 0.85, -13.05, -12.95, "chair"); F(-6.35, -6.3, 0, 0.6, -13.4, -12.95, "galv"); F(-4.5, -4.45, 0, 0.6, -13.4, -12.95, "galv");
 F(-4.5, -3.9, 0, 0.5, -15.9, -15.3, "lwood"); for (const b of [-15.0, -16.3]) { F(-6.0, -5.5, 0, 0.42, b - 0.25, b + 0.25, "sofa"); F(-6.0, -5.88, 0.42, 0.8, b - 0.25, b + 0.25, "sofa"); }
-// back bedroom: bed and chest
-F(-4.7, -3.86, 0, 0.45, -20.85, -18.9, "wood"); F(-4.67, -3.89, 0.45, 0.58, -20.8, -18.95, "spread3"); F(-4.7, -3.86, 0, 0.85, -20.85, -20.79, "wood");
-F(-6.85, -6.35, 0, 1.0, -20.0, -19.2, "lwood");
+// 1973 only: the back bedroom's bed and chest, and the tool room's bench, shelves and hand tools (all stand-ins)
+year("x73", () => { F(-5.65, -3.68, 0, 0.45, -19.8, -18.92, "wood"); F(-5.6, -3.74, 0.45, 0.58, -19.77, -18.95, "spread3"); F(-3.72, -3.66, 0, 0.85, -19.8, -18.92, "wood"); F(-6.9, -6.45, 0, 1.0, -19.8, -19.0, "lwood");
+  rectSegs(-5.65, -3.68, -19.8, -18.92, FL, FL + 1); rectSegs(-6.95, -6.45, -19.8, -19.0, FL, FL + 1);
+  const n = TW - 0.06, T = (x0, x1, y0, y1, z0, z1, key) => box(x0, x1, TFL + y0, TFL + y1, z0, z1, key);
+  T(-5.4, -3.75, 0.84, 0.9, n - 0.42, n, "lwood"); for (const x of [-5.36, -3.86]) for (const z of [n - 0.4, n - 0.08]) T(x, x + 0.07, 0, 0.84, z, z + 0.07, "lwood"); T(-5.36, -3.8, 0.2, 0.23, n - 0.4, n, "lwood"); rectSegs(-5.4, -3.75, n - 0.42, n, TFL, TFL + 0.9);
+  T(-5.3, -3.85, 1.15, 1.85, n - 0.02, n, "lwood"); for (const [x, y, w, l, k] of [[-5.15, 1.75, 0.03, 0.3, "wood"], [-4.95, 1.75, 0.05, 0.25, "galv"], [-4.7, 1.7, 0.3, 0.12, "galv"], [-4.25, 1.75, 0.03, 0.35, "wood"], [-4.05, 1.75, 0.04, 0.28, "black"]]) T(x, x + w, y - l, y, n - 0.045, n - 0.02, k);
+  for (const y of [1.2, 1.6]) T(-6.95, -5.75, y, y + 0.025, n - 0.25, n, "lwood"); for (const [x, k] of [[-6.8, "enamel"], [-6.55, "galv"], [-6.3, "porchred"], [-6.05, "galv"]]) cyl(x, TFL + 1.225, n - 0.13, 0.07, 0.07, 0.17, k);
+  cylAB([-5.9, TFL, n - 0.12], [-5.9, TFL + 1.1, n - 0.03], 0.014, "wood"); cylAB([-3.85, TFL, W.z0 + 0.25], [-3.76, TFL + 1.4, W.z0 + 0.2], 0.014, "wood"); });
 // garage: workbench along the back wall (thick line on the 1973 plan), shelves, reel mower
 box(-10.55, X(500), GFL, GFL + 0.9, G.z0 + 0.25, G.z0 + 0.85, "lwood"); box(-10.55, X(500), GFL + 1.3, GFL + 1.33, G.z0 + 0.25, G.z0 + 0.5, "lwood"); box(-10.55, X(500), GFL + 1.7, GFL + 1.73, G.z0 + 0.25, G.z0 + 0.5, "lwood");
 cyl(-8.0, GFL + 0.13, -17.2, 0.13, 0.13, 0.04, "black"); cylAB([-8.0, GFL + 0.15, -17.2], [-8.0, GFL + 1.0, -16.5], 0.015, "lwood", "main");
@@ -621,8 +660,13 @@ function nbHouse(cx, zf, f, seed, avail, streetZ, ov = {}) {
 const SANB = [[0,1,1,1,"church",[[150.46,157.82,-163.29,-156.54],[149.84,153.54,-167.6,-162.08],[149.19,151.99,-159.05,-155.35]]],[1,1,1,1,"",[[184.21,189.73,-135.3,-129.46],[189.08,190.96,-134.08,-129.46]]],[2,1,1,1,"",[[215.28,219.29,-110.34,-104.2],[214.44,216.94,-111.83,-109.33],[214.41,216.59,-106.95,-104.17]]],[3,0,1,1,"",[[267.88,270.67,-66.03,-60.19],[267.82,269.4,-62.91,-59.82]]],[4,1,1,1,"",[[204.63,208.94,-112.27,-104.3]]],[5,0,1,1,"",[[195.37,198.45,-120.28,-115.36]]],[6,0,1,1,"",[[253.81,256.61,-69.17,-60.89]]],[7,0,1,1,"",[[283.19,285.98,-35.42,-29.58]]],[8,0,1,1,"",[[262.03,264.21,-55.05,-51.03]]],[9,1,1,1,"",[[239.76,247.12,-69.48,-57.55],[240.98,245.6,-58.21,-56.33]]],[10,0,1,1,"",[[268.63,272.63,-42.56,-40.38]]],[11,1,1,1,"",[[159.61,164.84,-134.72,-131.93],[157.15,159.94,-135.76,-132.97],[164.73,166.61,-131.96,-127.95],[162.09,164.59,-131.13,-128.64],[164.72,166.29,-128.59,-127.03]]],[12,0,1,1,"",[[251.94,259.91,-44.8,-40.48]]],[13,0,1,1,"",[[261.02,264.42,-34.67,-28.83],[259.79,262.57,-35.57,-33.69]]],[14,0,1,1,"",[[250.29,257.96,-35.6,-30.37]]],[15,1,1,1,"",[[153.73,161.71,-117.22,-108.34]]],[16,0,1,1,"",[[236.38,237.94,-46.16,-43.07]]],[17,1,1,1,"",[[269.38,275.22,-13.71,-4.82]]],[18,1,1,1,"",[[95.01,98.71,-164.45,-151.59],[93.95,95.52,-167.52,-162.28],[95.46,97.64,-166.85,-164.97]]],[19,0,1,1,"",[[238.78,245.23,-35.38,-32.9]]],[20,1,1,1,"",[[221.59,229.56,-51.72,-48.32],[221.33,224.13,-47.88,-44.18],[220.65,222.22,-52.33,-48.31],[226.28,229.37,-48.43,-46.55]]],[21,0,1,1,"",[[231.8,233.68,-44.09,-41.3]]],[22,0,1,1,"",[[128.71,130.89,-131.7,-127.39]]],[23,1,1,1,"",[[260.03,264.65,-12.59,-4.92]]],[24,1,1,1,"",[[194.34,202.92,-64.97,-53.34]]],[25,1,1,1,"",[[80.58,83.37,-168.24,-156.61]]],[26,0,1,1,"",[[107.11,110.2,-142.32,-140.44]]],[27,0,1,1,"",[[220.68,223.76,-43.28,-41.1],[220.68,222.86,-41.75,-40.19]]],[28,0,1,1,"",[[215.57,219.88,-43.48,-40.38]]],[29,1,1,1,"",[[249.24,254.47,-12.79,-4.83]]],[30,0,1,1,"",[[90.49,99.99,-142.74,-140.56],[87.14,91.14,-142.13,-140.56]]],[31,1,1,1,"",[[125.97,131.81,-114.8,-103.78]]],[32,0,1,1,"",[[237.82,240,-17.13,-12.21]]],[33,1,1,1,"",[[240.69,245.61,-11.62,-4.87]]],[34,1,1,1,"",[[224.06,230.51,-22.64,-12.54],[223.76,228.68,-13.19,-11.31]]],[35,0,1,1,"",[[190.41,199.3,-45.93,-40.09]]],[36,0,1,1,"",[[241.06,244.76,-4.12,-2.54]]],[37,0,1,1,"",[[77.78,84.84,-144.5,-141.41]]],[38,1,1,1,"autorep",[[103.3,108.83,-114.66,-108.82],[102.39,107.61,-117.15,-114.36]]],[39,0,1,1,"",[[110.93,115.24,-110.43,-107.03]]],[40,0,1,1,"",[[76.47,84.75,-132.84,-127.61],[79.83,84.75,-133.75,-132.19]]],[41,0,1,1,"",[[151.56,156.8,-69.08,-66.58],[152.78,155.87,-67.24,-65.67]]],[42,0,1,1,"",[[-6.46,-3.67,-206.56,-201.03],[-6.86,-5.29,-204.03,-200.95]]],[43,0,1,1,"",[[39.43,42.23,-165.04,-161.64]]],[44,0,1,1,"",[[153.34,156.74,-64.77,-59.53]]],[45,0,1,1,"",[[60.36,65.28,-143.43,-138.19]]],[46,1,1,1,"",[[39.16,45.91,-158.36,-154.66],[39.08,42.48,-156.07,-153.89],[39.27,40.84,-160.41,-157.62]]],[47,1,1,1,"",[[-25.31,-20.69,-204.99,-197.31],[-22.08,-20.2,-201.55,-196.93],[-22.16,-19.67,-205.64,-203.76]]],[48,0,1,1,"",[[55.08,58.48,-133.81,-127.67]]],[49,0,1,1,"",[[157.47,169.41,-36.99,-34.2],[165.7,169.4,-34.85,-32.06]]],[50,1,1,1,"",[[38.47,46.44,-142.09,-138.39]]],[51,1,1,1,"",[[119.84,126.59,-71.66,-60.03],[119.14,121.02,-72.18,-64.52]]],[52,1,1,1,"",[[65.29,73.57,-114.3,-106.02],[68.03,72.04,-115.52,-113.64]]],[53,0,1,1,"",[[162.65,164.22,-31.93,-27.31]]],[54,0,1,1,"",[[42.78,48.02,-132.16,-127.54],[47.37,48.93,-131.25,-127.55]]],[55,0,1,1,"",[[58.06,61.16,-119.62,-110.72]]],[56,0,1,1,"",[[58.06,61.16,-109.55,-105.85]]],[57,0,1,1,"",[[152.78,155.28,-36.89,-34.71]]],[58,1,1,1,"",[[-15.51,-9.97,-171.24,-159.31],[-10.63,-9.06,-168.49,-159.3],[-14.29,-9.06,-172.45,-170.57]]],[59,1,1,1,"",[[99.75,107.41,-71.14,-60.73]]],[60,1,1,1.5,"",[[46.6,49.7,-118.54,-105.08],[49.87,51.75,-119.25,-110.97],[50.02,53.11,-110.41,-106.1],[46.07,47.95,-112.38,-105.32]]],[61,0,1,1,"",[[127.26,132.49,-46.83,-40.99]]],[62,1,1,1,"",[[38.5,42.2,-120.75,-106.07]]],[63,1,1,1,"",[[156.5,159.58,-15.76,-5.35]]],[64,0,1,1,"",[[101.63,105.63,-58.6,-55.2],[101.62,104.11,-60.12,-57.94]]],[65,0,1,1,"",[[129,131.5,-36.77,-32.46]]],[66,0,1,1,"",[[15.21,19.83,-133.15,-128.84]]],[67,0,1,1,"",[[82.74,89.49,-71.83,-69.95]]],[68,1,1,1,"",[[81.47,89.44,-69.22,-63.99]]],[69,0,1,1,"",[[74.44,78.45,-73.98,-72.1]]],[70,0,1,1,"",[[140.23,142.72,-17.78,-13.47]]],[71,0,1,1,"",[[0.92,8.89,-133.74,-129.73],[-0.6,1.58,-133.74,-131.56]]],[72,1,1,1,"",[[73.88,78.5,-71.34,-62.16]]],[73,0,1,1,"",[[109.23,113.55,-37.17,-34.99],[112.89,114.77,-37.17,-35.61]]],[74,1,1,1,"",[[17.66,23.8,-113.3,-105.64]]],[75,0,1,1,"",[[134.63,137.71,-11.37,-4.92],[135.84,137.72,-13.79,-10.71]]],[76,0,1,1,"",[[91.2,94.9,-47.17,-42.86]]],[77,1,1,1,"",[[-47.77,-44.98,-164.63,-151.78]]],[78,0,1,1,"",[[-47.77,-45.29,-169.19,-165.49]]],[79,0,1,1,"",[[-11.07,-6.45,-133.81,-128.28]]],[80,0,1,1,"",[[90.32,98.29,-36.52,-34.03],[90.59,93.69,-33.76,-30.96],[97.75,101.15,-37.14,-34.66]]],[81,1,1,1,"",[[55.42,62.78,-70.2,-64.06],[55.42,59.12,-71.72,-69.54]]],[82,0,1,1,"",[[-26.49,-21.27,-142.03,-138.63]]],[83,1,1,1.5,"",[[120.26,126.4,-12.92,-4.95]]],[84,0,1,1,"",[[-20.11,-12.75,-133.38,-130.59],[-20.23,-16.22,-134.13,-132.25],[-19.58,-16.79,-130.66,-129.09]]],[85,1,1,1,"",[[-59.21,-56.73,-167.2,-158.01],[-56.94,-54.45,-163.73,-160.94],[-55.81,-54.25,-167.12,-165.55]]],[86,0,1,1,"",[[113.55,116.34,-18.48,-15.08],[113.86,116.04,-15.74,-14.17]]],[87,0,1,1,"",[[-32.55,-29.46,-144.31,-138.78]]],[88,1,1,1,"",[[45.05,52.11,-70.44,-64.3]]],[89,0,1,1,"",[[-40.2,-37.4,-146.6,-141.37]]],[90,1,1,1,"",[[103.59,106.99,-17.7,-5.77],[106.33,110.64,-13.73,-9.73],[107.66,109.84,-10,-5.99]]],[91,0,1,1,"",[[-27.33,-25.45,-132.89,-130.71]]],[92,0,1,1,"",[[79.48,83.49,-37.26,-35.38]]],[93,0,1,1,"",[[-10.24,-8.06,-115.02,-107.66],[-8.54,-6.66,-112.19,-110.01],[-11.93,-10.05,-108.69,-106.81]]],[94,0,1,1,"",[[-35.3,-29.77,-133.94,-131.76]]],[95,0,1,1,"",[[66.86,69.36,-44.95,-41.25],[65.61,67.17,-44.27,-41.47],[67.9,69.78,-45.75,-44.19]]],[96,1,1,1,"",[[34.43,41.49,-70.39,-64.86],[33.56,38.48,-66.13,-64.56],[34.15,35.71,-71.61,-67.91]]],[97,0,1,1,"",[[-46.01,-41.99,-140.21,-138.64]]],[98,1,1,1,"",[[94.5,100.94,-12.66,-7.13],[94.49,98.8,-7.78,-5.6]]],[99,0,1,1,"",[[-43.34,-39.03,-133.96,-131.78]]],[100,1,1,1.5,"",[[-21.09,-15.85,-112.84,-108.84],[-20.09,-15.78,-107.83,-105.65],[-20.45,-17.05,-104.41,-102.84],[-21.52,-18.73,-113.38,-111.5],[-21.56,-19.38,-109.55,-107.37],[-21.18,-19.3,-106.66,-105.09]]],[101,0,1,1,"",[[54.4,58.71,-45.91,-43.73]]],[102,0,1,1,"",[[61.97,68.42,-37.32,-33.92]]],[103,0,1,1,"",[[-51.05,-48.26,-133.99,-129.68]]],[104,1,1,1,"",[[81.56,85.57,-15.61,-5.2]]],[105,1,1,1,"",[[-32.75,-27.22,-113.34,-105.67]]],[106,0,1,1,"",[[45.82,48.3,-46.2,-43.11],[45.7,47.27,-47.96,-45.48]]],[107,0,1,1,"",[[40.19,42.67,-49.6,-44.68]]],[108,0,1,1,"",[[-57.41,-53.71,-134.18,-132.3]]],[109,1,1,1.5,"",[[114.06,118.68,27.93,30.72],[112.8,114.68,19.57,23.89],[115.56,118.96,22.1,24.28],[112.45,114.33,24.15,26.64],[114.36,116.54,26.71,28.59],[115.22,117.72,19.88,21.45]]],[110,0,1,1,"",[[-65.11,-59.88,-134.19,-131.11]]],[111,0,1,1,"",[[-72.64,-67.72,-140.95,-139.07]]],[112,1,1,1.5,"",[[-45.91,-37.95,-114.8,-107.14],[-43.79,-37.95,-107.79,-105.61]]],[113,0,2,1,"",[[16.77,20.47,-63.58,-57.44]]],[114,1,1,1,"",[[12.13,16.13,-67.61,-57.5]]],[115,0,1,1,"",[[60.2,68.48,-18.23,-16.35]]],[116,1,1,1,"",[[58.98,66.95,-15.62,-6.12],[66.28,68.46,-15.62,-9.17]]],[117,1,1,1.5,"",[[-3.82,5.08,-66.9,-62.89],[-4.03,2.42,-67.27,-65.7],[-1.25,2.45,-62.77,-61.2]]],[118,0,1,1,"",[[-43.74,-37.9,-104.45,-102.27]]],[119,1,1,1,"",[[-56.44,-49.38,-114.8,-105]]],[120,1,1,1,"",[[-66.67,-59.92,-116.63,-105.91],[-66.97,-61.74,-118.15,-115.97]]],[121,0,1,1,"",[[107.34,111.96,35.77,40.39],[107.34,110.44,34.54,36.42],[106.44,108,35.77,39.47]]],[122,0,1,1,"",[[-87.45,-85.57,-131.88,-128.48]]],[123,1,1,1,"",[[40.58,46.11,-13.47,-7.03],[44.66,46.54,-9.91,-6.21],[38.99,43.01,-8.51,-6.94]]],[124,0,1,1,"",[[-66.89,-61.05,-104.79,-102.91]]],[125,1,1,1,"",[[-78.72,-75.32,-115.61,-105.2]]],[126,1,1,1,"",[[-34.55,-25.97,-68.78,-61.72],[-34.55,-29.63,-62.38,-60.5],[-26.63,-25.05,-67.56,-61.72]]],[127,1,2,1,"",[[20.12,24.43,-17.25,-5.93],[17.98,20.77,-17.25,-9.89]]],[128,1,1,1.5,"",[[-95.72,-89.58,-114.8,-107.14],[-93.28,-89.28,-107.79,-105.61],[-95.12,-92.03,-116.03,-114.15]]],[129,1,1,1,"",[[-50.06,-46.66,-72.03,-61.31],[-47.32,-45.44,-68.37,-61.31]]],[130,1,1,1,"store",[[-109.47,-105.16,-108.65,-100.07],[-103.82,-100.12,-111.37,-105.53],[-102.55,-99.15,-114,-110.91]]],[131,0,1,1,"",[[-56.92,-53.22,-73.54,-71.66]]],[132,1,1,1,"store",[[-67.12,-61.28,-78.58,-66.65]]],[133,1,1,1,"",[[-57.6,-52.68,-70.77,-58.53],[-58.82,-56.94,-64.06,-58.53]]],[134,0,1,1,"",[[-19.84,-15.22,-36.77,-34.89]]],[135,1,1,1.5,"store",[[-79.61,-72.55,-78.45,-68.05],[-80.83,-74.99,-68.7,-64.08],[-72.39,-69.89,-76.65,-70.51],[-76.85,-74.36,-63.05,-61.17]]],[136,0,1,1,"",[[-50.93,-43.87,-46.88,-42.26]]],[137,0,1,1,"",[[-56.79,-54.3,-54.46,-51.98]]],[138,1,1,1,"",[[-25.23,-14.52,-20.25,-11.05],[-23.71,-16.35,-11.71,-7.7]]],[139,0,1,1,"",[[-40.47,-35.23,-37.45,-32.83]]],[140,0,1,1,"",[[-48.86,-46.98,-34.11,-30.71]]],[141,1,1,1,"",[[-33.1,-28.79,-15.63,-6.74]]],[142,0,1,1,"",[[-61.91,-56.67,-37.28,-33.88]]],[143,1,1,1,"",[[-39.62,-36.52,-18.57,-9.39],[-41.63,-40.07,-18.78,-13.86],[-41.14,-38.96,-12.79,-9.39]]],[144,0,1,1,"",[[-80.54,-67.08,-44.82,-42.34],[-80.54,-77.14,-46.95,-44.16]]],[145,0,1,1,"",[[-39.96,-36.56,-8.56,-6.38]]],[146,1,1,2,"",[[-48.88,-46.7,-16.26,-7.68],[-47.36,-45.48,-16.25,-12.25],[-47.36,-45.48,-11.38,-7.68]]],[147,1,1,1.5,"",[[-58.8,-52.05,-15.02,-8.88],[-56.67,-52.05,-17.77,-14.37],[-54.84,-52.04,-9.54,-7.36]]],[148,0,1,1,"",[[-80.21,-74.37,-37.39,-34.3],[-75.03,-73.46,-36.79,-34.3]]],[149,1,1,1,"",[[-74.44,-68.3,-14.71,-7.65]]],[150,0,1,1,"",[[-72.34,-69.55,-6.88,-5.3]]]];
 const SB_X0 = -115, SB_X1 = 160;   // stretch of this side of Rhodes (and the Edwardsville Road lots behind) that the map covers
 const sbHit = (x, z, rad) => SANB.some(b => b[5].some(([a0, a1, b0, b1]) => x > a0 - rad && x < a1 + rad && z > b0 - rad && z < b1 + rad));
+// some front porches were traced as separate little sheds standing against the street side of a house: drop the shed and give that house a full porch
+const SBPSKIP = new Set(), SBPORCH = new Set();
+for (const [id, dw, , , , ps] of SANB) { if (dw || ps.length > 1) continue; const [a0, a1, b0, b1] = ps[0]; if (b1 - b0 > 2.3) continue;
+  for (const [hid, hdw, , , use, hp] of SANB) { if (!hdw || use) continue; const [x0, x1, z0, z1] = hp[0], cx = (x0 + x1) / 2; if (Math.min(a1, x1) - Math.max(a0, x0) < 0.6 * (a1 - a0)) continue;
+    const f = streetDist(cx, z1 + 4) <= streetDist(cx, z0 - 4) ? 1 : -1, gap = f > 0 ? b0 - z1 : z0 - b1; if (gap > -1 && gap < 1.2) { SBPSKIP.add(id); SBPORCH.add(hid); } } }
 function sbBuild([id, dw, colr, st, use, parts], face = 0) {
-  if (id === 83 || id === 90 || id === 86) return;   // 2051 and 2047 (with its garage) are built in detail below
+  if (id === 83 || id === 90 || id === 86 || SBPSKIP.has(id)) return;   // 2051 and 2047 (with its garage) are built in detail below
   const r = rng(7000 + id), ar = p => (p[1] - p[0]) * (p[3] - p[2]);
   const bb = parts.reduce((a, p) => [Math.min(a[0], p[0]), Math.max(a[1], p[1]), Math.min(a[2], p[2]), Math.max(a[3], p[3])], [1e9, -1e9, 1e9, -1e9]);
   const fill = parts.reduce((s, p) => s + ar(p), 0) / ar(bb);
@@ -639,12 +683,13 @@ function sbBuild([id, dw, colr, st, use, parts], face = 0) {
   const gl = (ax, c, a, b, y0, y1, s) => ax === "x" ? box(a, b, y0, y1, c + (s > 0 ? 0 : -0.03), c + (s > 0 ? 0.03 : 0), "dglass") : box(c + (s > 0 ? 0 : -0.03), c + (s > 0 ? 0.03 : 0), y0, y1, a, b, "dglass");
   const zf = faceZ > 0 ? z1 : z0, zb = faceZ > 0 ? z0 : z1, dxd = x0 + w * (0.25 + r() * 0.5);
   box(dxd - 0.45, dxd + 0.45, fl, fl + 2.05, zf + (faceZ > 0 ? 0 : -0.04), zf + (faceZ > 0 ? 0.04 : 0), use === "store" ? "dglass" : "door");
-  for (let a = x0 + 0.9; a + 1.0 < x1 - 0.5; a += 2.4) if (Math.abs(a + 0.5 - dxd) > 1.0) gl("x", zf, a, a + 1.0, fl + (use === "store" ? 0.4 : 0.75), fl + 2.1, faceZ);
+  let nfw = 0; for (let a = x0 + 0.9; a + 1.0 < x1 - 0.5; a += 2.4) if (Math.abs(a + 0.5 - dxd) > 1.0) { nfw++; gl("x", zf, a, a + 1.0, fl + (use === "store" ? 0.4 : 0.75), fl + 2.1, faceZ); }
+  if (!nfw) { const l = dxd - 0.45 - x0, q = x1 - dxd - 0.45, c = l > q ? x0 + l / 2 : x1 - q / 2, hw = Math.min(0.5, Math.max(l, q) / 2 - 0.25); if (hw > 0.25) gl("x", zf, c - hw, c + hw, fl + 0.75, fl + 2.1, faceZ); }   // narrow front: one window beside the door
   for (let a = x0 + 1.2; a + 0.9 < x1 - 0.6; a += 3.0) gl("x", zb, a, a + 0.9, fl + 0.85, fl + 2.0, -faceZ);
   for (const [c, s] of [[x0, -1], [x1, 1]]) for (let a = z0 + 1.0; a + 0.9 < z1 - 0.8; a += 2.8) gl("z", c, a, a + 0.9, wy0, wy1, s);
   if (st >= 2) for (let a = x0 + 0.9; a + 1.0 < x1 - 0.5; a += 2.4) gl("x", zf, a, a + 1.0, fl + 3.3, fl + 4.6, faceZ);
   // porch or stoop on the street side; walk to the sidewalk on the Rhodes side
-  const pd = r() < 0.55 ? 2.2 : 1.2, pz0 = faceZ > 0 ? zf : zf - pd, pz1 = faceZ > 0 ? zf + pd : zf, px0 = pd > 2 ? x0 : dxd - 0.9, px1 = pd > 2 ? x1 : dxd + 0.9;
+  const pd = r() < 0.55 || SBPORCH.has(id) ? 2.2 : 1.2, pz0 = faceZ > 0 ? zf : zf - pd, pz1 = faceZ > 0 ? zf + pd : zf, px0 = pd > 2 ? x0 : dxd - 0.9, px1 = pd > 2 ? x1 : dxd + 0.9;
   box(px0, px1, 0, fl - 0.04, pz0, pz1, "conc");
   if (pd > 2 && !use) { for (const px of [px0 + 0.12, px1 - 0.12]) box(px - 0.09, px + 0.09, fl - 0.04, fl + 2.35, faceZ > 0 ? pz1 - 0.2 : pz0, faceZ > 0 ? pz1 : pz0 + 0.2, "trim");
     const yy = fl + 2.35, zo = faceZ > 0 ? pz1 + 0.15 : pz0 - 0.15;
@@ -834,7 +879,8 @@ for (const [id, geos] of BK) { const [key, grp] = id.split("|"); if (key === "no
   const g = mergeGeometries(geos, false); if (!g) { console.warn("merge failed", id); continue; } const m = new THREE.Mesh(g, mat);
   m.castShadow = !NOSHADOW.has(key) && grp !== "far"; m.receiveShadow = grp !== "far"; if (key === "glass") m.renderOrder = 5; scene.add(m); (GROUPS[grp] ||= []).push(m); }
 const setGroup = (grp, v) => (GROUPS[grp] || []).forEach(m => m.visible = v);
-setGroup("x73", false);
+setGroup("x73", false); setGroup("x73r", false);
+function applyYear() { const up = !(ST.roofOff || ST.plan); setGroup("x73", ST.x73); setGroup("y55", !ST.x73); setGroup("x73r", ST.x73 && up); setGroup("y55r", !ST.x73 && up); for (const s of LAB73) s.visible = ST.x73; }
 // ground
 // ground, with a hole where the crawl space under the main block is (shape uvs are in metres, as the old plane's were)
 const gShape = new THREE.Shape([[-800, -800], [800, -800], [800, 800], [-800, 800]].map(([a, b]) => new THREE.Vector2(a, b))); gShape.holes.push(new THREE.Path([[H.x0, -H.z0], [H.x0, -H.z1], [H.x1, -H.z1], [H.x1, -H.z0]].map(([a, b]) => new THREE.Vector2(a, b))));
@@ -849,10 +895,11 @@ new THREE.TextureLoader().load("plan1973.jpg", t => { t.colorSpace = THREE.SRGBC
 const labels = new THREE.Group(); labels.visible = false; scene.add(labels);
 function label(txt, x, y, z, s = 1) { const c = document.createElement("canvas"), g = c.getContext("2d"); g.font = "bold 44px Georgia"; const w = Math.ceil(g.measureText(txt).width) + 24; c.width = w; c.height = 60;
   g.font = "bold 44px Georgia"; g.fillStyle = "rgba(250,246,236,.85)"; g.fillRect(0, 0, w, 60); g.fillStyle = "#5a2414"; g.fillText(txt, 12, 45); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false })); sp.scale.set(w / 60 * 0.36 * s, 0.36 * s, 1); sp.position.set(x, y, z); sp.renderOrder = 20; labels.add(sp); }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false })); sp.scale.set(w / 60 * 0.36 * s, 0.36 * s, 1); sp.position.set(x, y, z); sp.renderOrder = 20; labels.add(sp); return sp; }
 const LY = FL + 2.2;
 [["kitchen", -1.8, -18.2], ["utility room / furnace", 1.25, -18.6], ["bathroom", 3.3, -18.3], ["kids bedroom", 5.4, -18.0], ["hall", 3.55, -16.1], ["living room", -0.3, -13.9], ["master bedroom", 4.8, -13.6],
- ["BreezeWay", -5.3, -14.6], ["back bedroom", -5.3, -19.2], ["kids closet", -6.6, -15.6], ["garage", -9.0, -15.0]].forEach(([t, x, z]) => label(t, x, LY, z, 0.9));
+ ["BreezeWay", -5.3, -14.6], ["kids closet", -6.6, -15.6], ["garage", -9.0, -15.0]].forEach(([t, x, z]) => label(t, x, LY, z, 0.9));
+const LAB73 = [["back bedroom (1960s addition)", -5.3, -18.6], ["tool room", -5.3, -20.6]].map(([t, x, z]) => { const s = label(t, x, LY, z, 0.9); s.visible = false; return s; });
 [["one step only porch", 2.05, -10.6], ["Driveway", -8.9, -4.0], ["Fireplug", X(675), Z(2095)], ["apricot tree", X(1375), Z(1015)], ["gooseberry bush", X(1400), Z(1225)], ["\"preak\" (peach) tree", X(1270), Z(715)],
  ["screen", X(1215), Z(715)], ["clothes line post", X(1130), Z(245)], ["clothes line post", X(1130), Z(835)], ["trash area", X(1035), Z(170)], ["alley", 0, (AL0 + AL1) / 2], ["Rhodes Street", 0, SC],
  ["batting backstop", X(380), Z(290)], ["basketball backboard", X(730), Z(160)], ["shelter on posts (1973)", X(552), Z(812)] ].forEach(([t, x, z]) => label(t, x, 1.9, z, 0.8));
@@ -861,7 +908,8 @@ const LY = FL + 2.2;
  ["2000 Edwardsville Road: Uhercik's grocery store", -76.0, 8.0, -70.0]].forEach(([t, x, y, z]) => { label(t, x, y, z, 1.6); const sp = labels.children[labels.children.length - 1]; sp.material.sizeAttenuation = false; sp.scale.multiplyScalar(0.06); });   // same size on screen at any distance
 // neighbours' houses, names from family memory and the 1950 census; ordinary labels, so these shrink with distance
 [["2015-19 Goff", -19.9, 6.6, -15.6], ["2023 Boyd", 22.3, 5.8, -11.6], ["2041 Davis", 83.6, 5.8, -10.4], ["2047 Stapleton", 108.2, 4.9, -5.5], ["2051 Kimack", 123.3, 8.2, -8.9], ["2053 Nizinski", 136.2, 5.6, -8.1],
- ["2034 Milan: Teetor", 69.7, 6.4, 46.7], ["2036 Milan: Kimack", 77.7, 6.0, 51.3]].forEach(([t, x, y, z]) => label(t, x, y, z, 3));
+ ["2034 Milan: Teetor", 69.7, 6.4, 46.7], ["2036 Milan: Kimack", 77.7, 6.0, 51.3], ["2052 Schraeder", 116.4, 8.2, 29.3],
+ ["2020 Edwardsville Rd: Reed", 0.6, 8.2, -64.9], ["2022 Edwardsville Rd: Ebersol", 14.1, 5.8, -62.6], ["2036 Edwardsville Rd: Zaitz", 76.2, 5.8, -66.8]].forEach(([t, x, y, z]) => label(t, x, y, z, 3));
 { const [nx, nz] = toScene(0, 6); label("N ↑", 14 + nx, 2.5, -8 + nz, 1.2); cylAB([14, 2.0, -8], [14 + nx, 2.0, -8 + nz], 0.08, "hyd"); }
 // house number plate (1981 photo)
 { const c = document.createElement("canvas"); c.width = 256; c.height = 96; const g = c.getContext("2d"); g.fillStyle = "#f2eee4"; g.fillRect(0, 0, 256, 96); g.strokeStyle = "#333"; g.lineWidth = 4; g.strokeRect(4, 4, 248, 88); g.fillStyle = "#222"; g.font = "bold 70px Georgia"; g.fillText("2021", 40, 74);
@@ -888,7 +936,7 @@ function applyEnv() {
   amb.intensity = 0.06 + 0.22 * day; scene.background = skyCol; scene.fog.color.copy(skyCol).lerp(new THREE.Color(0xd0c8b8), ST.snow ? 0 : 0.15 * day);
   nightOn = a < 1; for (const l of LAMPS) l.intensity = nightOn ? 25 : 0; M.lamp.emissive.set(nightOn ? 0xffd9a0 : 0x000000);
   const hh = Math.floor(ST.hour), mm = Math.round((ST.hour - hh) * 60); $("tmv").textContent = `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, "0")} ${hh < 12 ? "a.m." : "p.m."}`;
-  $("when").textContent = (ST.snow ? "A snowy day in March 1956 (as in the family photo)" : "Saturday 18 June 1955") + ", " + $("tmv").textContent + " (sun for standard time)";
+  $("when").textContent = (ST.snow ? "A snowy day in March 1956 (as in the family photo)" : "Saturday 18 June 1955") + (ST.x73 ? " [house and yard as in 1973]" : "") + ", " + $("tmv").textContent + " (sun for standard time)";
   vrDirty = true;
 }
 function applySeason() {
@@ -904,26 +952,27 @@ const SRC = {
   plan73: "1973 lot plan (family; 1 ft = 2 mm)", p49: "1949 printed plan No. 3 and the 1949 pencil blueprint", snow56: "1956 snow photo", sheet81: "1981 sale sheet", guess: "my guess",
 };
 const ZONES = [
-  { n: "Kitchen", r: [H.x0, X(920), H.z0, Z(1155)], t: `About 10'6" × 11'3" on the 1949 blueprint (12 × 11 on the 1981 sheet). Family memory: the counter, with the sink in the middle, ran the whole length of the west wall; on the north wall, going east, stood the stove and then the icebox. (The 1949 plans had a refrigerator on the west wall instead.) The 1981 sheet says the range was electric. The stove was a wide one, with the north window over it (family memory). Cabinets, colours and the dinette set are my guesses for 1955.` },
+  { n: "Kitchen", r: [H.x0, X(920), H.z0, Z(1155)], t: `About 10'6" × 11'3" on the 1949 blueprint (12 × 11 on the 1981 sheet). Family memory: the counter, with the sink in the middle, ran the whole length of the west wall; the window over the sink is on the 1949 blueprint, and looked out on the back yard until the bedroom was added behind the breezeway in the 1960s; on the north wall, going east, stood the stove and then the icebox. (The 1949 plans had a refrigerator on the west wall instead.) The 1981 sheet says the range was electric. The stove was a wide one, with the north window over it (family memory). Cabinets, colours and the dinette set are my guesses for 1955.` },
   { n: "Utility room", r: [X(920), X(1048), H.z0, Z(1155)], t: `"Utility room furnace" on the 1973 plan; 7'8" × 11' on the blueprint. The 1981 sheet: gas forced-air heat, gas water heater. Family memory: one step down from the kitchen, on a concrete slab with no crawl space under it, so the back door opens level onto the walk to the alley; a small opening low in the south wall let you pass tools to someone working in the crawl space. Washer, tub and water heater placed by me.` },
   { n: "Bathroom", r: [X(1048), X(1130), H.z0, Z(1100)], t: `5'0" × 7'6" on both 1949 plans, tub along the back wall. The only bath (1981 sheet). The window high in the back wall is glass block (family), so it needs no curtain.` },
   { n: "Hall", r: [X(1048), X(1130), Z(1100), Z(1215)], t: `The carpet notes on the 1973 plan give the hall as 4'6" × 6'2". Linen closet on the west side, coats closet opposite, doors to the bath and both bedrooms.` },
   { n: "Kids' bedroom", r: [X(1130), H.x1, H.z0, Z(1160)], t: `"kids bedroom" on the 1973 plan, 9' × 11'8" in its carpet note (9'6" × 11'9" on the blueprint). Twin beds are my stand-in.` },
   { n: "Master bedroom", r: [X(1070), H.x1, Z(1215), H.z1], t: `"master bedroom", 12'6" × 9'10" in the carpet note. The round porthole window in its front wall and the window to its right are from the 1981 photo. The rectangle along the west wall on the 1973 plan is drawn as a low built-in chest (my reading; a full-height wardrobe there would cover the porthole window).` },
   { n: "Living room", r: [H.x0, X(1070), Z(1155), H.z1], t: `13'3" × 21'2" on the blueprint (22 × 14 on the 1981 sheet). Front door with a one-step porch; the picture window is in the 1956 and 1981 photos. Furniture placement is from family memory: the couch under the picture window, the small TV on the east wall, two chairs on the north wall with a small table between, a small desk in the north-west corner and the piano against the west wall in the south-west corner. A 1967 photo looking east (front door wide open) shows the dusty-rose walls, the round-headed opening to the hall, the TV on a wire stand with rabbit ears, the row of pictures and the dark front door with its half-round fan light. Colours were taken from that 1967 photo, since no 1955 photo is known.` },
-  { n: "Breezeway", r: [W.x0, W.x1, Z(1115), W.z1], t: `"BreezeWay" on the 1973 plan; the 1981 sheet calls it a "sunny wood-paneled breezeway or family room" (13 × 11). A 1960 photo looking west shows glossy varnished plank panelling, a ceiling with dark beams, the door to the garage, framed butterfly collections and photographs. Its front window has a louvred (jalousie) section in the 1981 photo. Doors to the living room and the garage; the "kids closet" is in its back corner.` },
-  { n: "Back bedroom", r: [W.x0, W.x1, W.z0, Z(1115)], t: `"back bedroom" on the 1973 plan, behind the breezeway. It is not on the 1949 plans, and the 1956 photo can't show it, so I don't know if it was there yet in 1955.` },
+  { n: "Breezeway", r: [W.x0, W.x1, Z(1115), W.z1], t: `"BreezeWay" on the 1973 plan; the 1981 sheet calls it a "sunny wood-paneled breezeway or family room" (13 × 11). A 1960 photo looking west shows glossy varnished plank panelling, a ceiling with dark beams, the door to the garage, framed butterfly collections and photographs. Its front window has a louvred (jalousie) section in the 1981 photo. Doors to the living room and the garage; the "kids closet" is in its back corner. In 1955 its north wall was solid brick, panelled on this side (family memory); the door in it came with the 1960s bedroom addition, which appears with the button "1973 house and yard".` },
+  { n: "Back bedroom (1973)", y73: true, r: [W.x0, W.x1, TW, BN], t: `"back bedroom" on the 1973 plan. Family memory: a wood addition of the 1960s to the brick house, reached by a door cut through the breezeway's old outside wall, which the plan still draws extra thick. The plan shows the kitchen's window, over the sink, opening into this room. Its size and closet are from the plan; the wall that cuts off the tool room is from family memory, and its position, in line with the back wall of the brick house, is my guess. The furniture is a stand-in.` },
+  { n: "Tool room (1973)", y73: true, r: [W.x0, W.x1, W.z0, TW], t: `Family memory: a narrow tool room across the back of the 1960s addition, walled off from the bedroom, with its own outside door west of the window. The white walls, the two-pane window and the low roof are drawn from today's back-yard photo. Its depth, the bench and the tools are my guesses.` },
   { n: "Garage", r: [G.x0, G.x1, G.z0, G.z1], t: `Attached garage "with attic" (1981 sheet). Front gable and overhead door with rows of small windows from the 1956 photo. The thick line along the back wall on the 1973 plan is drawn as a workbench; the back door opens onto a small stoop.` },
   { n: "Front porch", r: [X(965), X(1085), Z(1385), Z(1460)], t: `"one step only porch" (1973 plan). The hood over the door is in the 1956 photo; the mailbox on its post is in the 1956 and 1981 photos.` },
-  { n: "Back yard", r: [X(360), X(1465), Z(135), Z(1165)], t: `From the 1973 plan: the walk from the back door to the alley gate and "trash area", two clothes-line posts, the "preak" (peach) tree with a screen beside it, the apricot tree, a screen along the east fence, and a tree marked x. The batting backstop and the homemade basketball backboard on its four welded steel posts are on the 1973 plan and shown for 1955 too (family). The "shelter on posts" and the front-yard fence appear only with the button "1973 yard". The east lawn ran to the fence beyond the apricot tree; part of it was sold to the neighbour after 1981 (family), which is why the lot is narrower today.` },
-  { n: "Front yard", r: [X(360), X(1465), Z(1165), Z(1980)], t: `From the 1973 plan: the driveway along the west side, the walk from the porch angled toward the street, the gooseberry bush and two trees marked x. The 1956 photo shows big rounded shrubs along the front of the house and a small evergreen near the drive. The 1981 sheet says the front and back yards were both fenced, but the 1956 snow photo shows no fence across the front, so the front-yard fence appears only with "1973 yard". When the back-yard chain-link went up is not known. The east lawn was wider than today's: part of it was sold to the neighbour after 1981 (family).` },
+  { n: "Back yard", r: [X(360), X(1465), Z(135), Z(1165)], t: `From the 1973 plan: the walk from the back door to the alley gate and "trash area", two clothes-line posts, the "preak" (peach) tree with a screen beside it, the apricot tree, a screen along the east fence, and a tree marked x. The batting backstop and the homemade basketball backboard on its four welded steel posts are on the 1973 plan and shown for 1955 too (family). The "shelter on posts" and the front-yard fence appear only with the button "1973 house and yard". The east lawn ran to the fence beyond the apricot tree; part of it was sold to the neighbour after 1981 (family), which is why the lot is narrower today.` },
+  { n: "Front yard", r: [X(360), X(1465), Z(1165), Z(1980)], t: `From the 1973 plan: the driveway along the west side, the walk from the porch angled toward the street, the gooseberry bush and two trees marked x. The 1956 photo shows big rounded shrubs along the front of the house and a small evergreen near the drive. The 1981 sheet says the front and back yards were both fenced, but the 1956 snow photo shows no fence across the front, so the front-yard fence appears only with "1973 house and yard". When the back-yard chain-link went up is not known. The east lawn was wider than today's: part of it was sold to the neighbour after 1981 (family).` },
   { n: "2051 Rhodes Street", r: [118.5, 131, -16, -1.5], t: `A 1½-storey brick house with a steep hip roof and dormers, on the footprint the 1950 Sanborn map gives it (marked 1½ storeys). The porch of rock-faced concrete block with square piers and a solid wall, the steps at its east end, the bay of three windows on the east side, and the back door under a little gabled hood come from the family's photos (1943 back, 1948 front, 2012 and 2013 fronts) and the 2019 aerial view. The house stood until at least 2020. No floor plan is known; family memory puts the kitchen near the front on the north side. Window sizes and the drive are my guesses.` },
   { n: "2047 Rhodes Street", r: [102.5, 117.5, -21, -0.2], t: `A one-storey house of grey brick on the outline the 1950 Sanborn map gives the "2045-47" lot. From the family's 1957 photos: the kitchen door with its transom and iron-grilled screen door opening off a porch with white posts, the striped awning over a side window, the white gabled garage at the end of the drive between 2047 and 2051, and a grey Chevrolet. From the 1948 photo: the woven-wire front fence with its looped top and the arbor over the gate. Rooms (family): the living room in the south-west, a bedroom north of it, and the kitchen with doors on its south and north sides. The back bedroom and bath, the roofs, windows and furniture are my guesses. The house was later replaced by a trailer, which is left out.` },
   { n: "Sidewalk and parkway", r: [-300, 300, Z(1980), CURB], t: `Sidewalk and the grass strip with the fire plug (1973 plan; red in the 1956 photo). The trees along the parkway are placeholders, apart from the one marked on the plan.` },
   { n: "Rhodes Street", r: [-300, 300, CURB, FAR], t: `Rhodes Street runs north-east toward the steel works (OpenStreetMap). House numbers rise toward the north-east: 2001 is the corner lot at Staunton St (Street View). The street's 1955 width and surface are assumptions. The houses on both sides come from the 1950 Sanborn maps (sheets 77 and 70). The alley through the block across the street follows sheet 70, about 3 m from where OpenStreetMap has it today.` },
   { n: "The alley", r: [-300, 300, AL1, AL0 + 0.2], t: `The 1973 plan shows a gate at the back of the lot; OpenStreetMap shows an alley about 43 m behind the street's centre line. Gravel and the wooden utility poles are my assumptions (the 1956 photo shows wires behind the house).` },
 ];
-function zoneAt(x, z) { if (z > FAR + 0.15) return { n: "Across Rhodes Street", t: "Across from 2021 the lots face Milan and McCasland Avenues, which meet Rhodes at a slant, so from here you see their sides and back-yard garages. Every house, garage and shed on this side, from Milan to past McNair, stands where the 1950 Sanborn map (sheet 70) draws it, with its storeys and use: the Free Methodist church, the brick stores at McNair, and the two-storey house behind 2022. Pink on the map means brick, yellow frame, blue concrete block. Doors, windows, porches, roofs and colours are my guesses. From the far sidewalk the view of 2021 is close to the 1956 snow photo's." }; for (const q of ZONES) if (x >= q.r[0] && x <= q.r[1] && z >= q.r[2] && z <= q.r[3]) return q; return { n: "A neighbour's lot", t: (z < 0 && x > (z > -40 ? -88.5 : -112) && x < 290) ? "On this side of Rhodes, and on the Edwardsville Road lots behind, every house, garage and shed stands where the 1950 Sanborn fire-insurance map (sheet 77) draws it, with its size and its number of storeys. Yellow on the map means a wood-frame house, so these have painted siding in guessed colours; blue means concrete block faced with brick. Doors, windows, porches, roof shapes and colours are my guesses." : "Beyond the stretch the 1950 Sanborn sheet covers, the houses are placeholders: generic houses of the 1910s–1950s, one to a 75-foot lot." }; }
+function zoneAt(x, z) { if (z > FAR + 0.15) return { n: "Across Rhodes Street", t: "Across from 2021 the lots face Milan and McCasland Avenues, which meet Rhodes at a slant, so from here you see their sides and back-yard garages. Every house, garage and shed on this side, from Milan to past McNair, stands where the 1950 Sanborn map (sheet 70) draws it, with its storeys and use: the Free Methodist church, the brick stores at McNair, and the two-storey house behind 2022. Pink on the map means brick, yellow frame, blue concrete block. Doors, windows, porches, roofs and colours are my guesses. From the far sidewalk the view of 2021 is close to the 1956 snow photo's." }; for (const q of ZONES) if (!(q.y73 && !ST.x73) && x >= q.r[0] && x <= q.r[1] && z >= q.r[2] && z <= q.r[3]) return q; return { n: "A neighbour's lot", t: (z < 0 && x > (z > -40 ? -88.5 : -112) && x < 290) ? "On this side of Rhodes, and on the Edwardsville Road lots behind, every house, garage and shed stands where the 1950 Sanborn fire-insurance map (sheet 77) draws it, with its size and its number of storeys. Yellow on the map means a wood-frame house, so these have painted siding in guessed colours; blue means concrete block faced with brick. Doors, windows, porches, roof shapes and colours are my guesses." : "Beyond the stretch the 1950 Sanborn sheet covers, the houses are placeholders: generic houses of the 1910s–1950s, one to a 75-foot lot." }; }
 const CRAWLZ = { n: "Crawl space under the house", t: `Family memory: a crawl space under the house only, not the breezeway, reached through an opening in the floor of the master bedroom's east closet, used for getting at the plumbing. Its depth, the joists, the girder on brick piers, the routes of the drain, water and gas lines, the block step and the trouble light are my guesses. Walk back to the light and the step under the hatch to climb out.` };
 let lastZone = null;
 function showZone(force) { const z = ST.plan ? { n: "Bird's-eye view", t: "Roof and ceilings removed. Press O to lay the 1973 plan on the ground and compare. W/A/S/D pan; the mouse wheel zooms." } : (ST.foot < -0.15 && ST.pos.x > H.x0 && ST.pos.x < H.x1 && ST.pos.z > H.z0 && ST.pos.z < H.z1) ? CRAWLZ : zoneAt(ST.pos.x, ST.pos.z);
@@ -936,19 +985,20 @@ const PLACES = [
   ["Front walk", 3.0, -4.0, 0.18, -0.05], ["On the porch at the front door", 2.1, -10.75, 0.0, -0.05],
   ["Living room from the front door", 2.1, -12.35, 0.95, -0.12], ["Living room looking east, as in the 1967 photo", -2.2, -14.0, -1.5, -0.08], ["Breezeway looking west, as in the 1960 photo", -4.1, -14.2, 1.57, 0.02], ["Kitchen", -0.4, -16.6, 0.85, -0.12], ["The crawl-space hatch in the master bedroom closet", 6.2, -14.75, 0.0, -0.75], ["In the crawl space, looking west under the house", 5.4, -16.9, 1.57, 0.05, -0.45], ["Utility room and back door", 1.3, -16.5, 0.25, -0.15],
   ["Hall, looking into the bathroom", 3.55, -15.4, 0.0, -0.2], ["Kids' bedroom", 4.55, -16.5, -0.8, -0.15], ["Master bedroom", 3.5, -14.45, -2.3, -0.15],
-  ["Breezeway", -3.95, -13.9, 1.5, -0.12], ["Back bedroom", -5.1, -16.4, 0.15, -0.15], ["Garage", -7.6, -14.6, 1.25, -0.15], ["Driveway and the family car", -5.0, -1.2, 0.35, -0.08],
+  ["Breezeway", -3.95, -13.9, 1.5, -0.12], ["1973: the back bedroom, added in the 1960s", -6.35, -18.65, -1.45, -0.18, 0, true], ["1973: the tool room", -6.45, -20.85, -1.45, -0.12, 0, true], ["1973: the wood addition, as in today's back-yard photo", -2.6, -29.0, 2.95, 0.0, 0, true], ["1955: the same corner, before the addition", -2.6, -29.0, 2.95, 0.0, 0, false], ["Garage", -7.6, -14.6, 1.25, -0.15], ["Driveway and the family car", -5.0, -1.2, 0.35, -0.08],
   ["Back door, looking up the walk to the alley", 0.95, -20.5, 0.0, -0.05], ["Back yard by the clothes line", 2.4, -27.5, 3.0, -0.05], ["At the alley gate, looking back at the house", 3.0, -38.2, 3.14, -0.04],
   ["East side gate and the apricot tree", 8.3, -14.6, 0.2, -0.05], ["Bird's-eye: the house and lot (roof off)", 0, -17, 0, 0, 34], ["Bird's-eye: the block", 0, -12, 0, 0, 110], ["2051 Rhodes Street from the sidewalk", 117.5, 3.0, -0.4, 0.1], ["Looking up Rhodes from the front walk of 2021", 1.0, 1.0, -1.45, 0.0], ["Milan Avenue from Rhodes", 60, 12, -2.29, 0.02], ["Down Rhodes toward McNair: the bread and candy store (turn Labels on)", -70, 8, 1.35, 0.08], ["2047 Rhodes Street: porch and kitchen door", 109.2, -2.2, 0.12, 0.06], ["2047: the drive and garage, as in the 1957 photos", 114.2, -2.0, 0.12, 0.03], ["2047: in the kitchen", 109.0, -12.0, 2.8, -0.05], ["The Free Methodist church across Rhodes", -42, 12.5, -2.55, 0.12],
 ];
 const sel = $("places"); PLACES.forEach((p, i) => { const o = document.createElement("option"); o.value = i; o.textContent = p[0]; sel.appendChild(o); });
 let placeI = 0;
-function goPlace(i) { placeI = (i + PLACES.length) % PLACES.length; const [, x, z, yaw, pitch, ph] = PLACES[placeI]; sel.value = placeI;
+function goPlace(i) { placeI = (i + PLACES.length) % PLACES.length; const [, x, z, yaw, pitch, ph, yr] = PLACES[placeI]; sel.value = placeI;
+  if (yr === undefined) { if (ST.auto73) set73(false); } else if (yr !== ST.x73) { const auto = yr; set73(yr); ST.auto73 = auto; }   // a 1973 place switches the year by itself, and the next ordinary place switches it back
   ST.pos.set(x, 0, z); ST.yaw = yaw; ST.pitch = pitch; if (ph > 0) { ST.planH = ph; setPlan(true); } else setPlan(false); ST.foot = floorAt(x, z, ph < 0 ? ph : 9); if (renderer.xr.isPresenting) vrFace(yaw); showZone(true); }
 sel.onchange = () => goPlace(+sel.value);
 
 // ---------------------------------------------------------------------------
 // movement
-function floorAt(x, z, cur) { let y = (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) ? -9 : 0; /* no ground under the main block: the crawl space is there */ for (const f of FLOORS) if (x >= f.x0 - 0.05 && x <= f.x1 + 0.05 && z >= f.z0 - 0.05 && z <= f.z1 + 0.05 && f.y <= cur + 0.45) y = Math.max(y, f.y); return y; }
+function floorAt(x, z, cur) { let y = (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) ? -9 : 0; /* no ground under the main block: the crawl space is there */ for (const f of FLOORS) if (!(f.g && !(GROUPS[f.g] && GROUPS[f.g][0].visible)) && x >= f.x0 - 0.05 && x <= f.x1 + 0.05 && z >= f.z0 - 0.05 && z <= f.z1 + 0.05 && f.y <= cur + 0.45) y = Math.max(y, f.y); return y; }
 const RAD = 0.22;
 // eye height: lower in the crawl space (you crawl there), blending from the step under the hatch down to the dirt
 function eyeH(e = ST.kid ? 0.95 : 1.62) { if (ST.foot >= -0.05) return e; const t = Math.max(0, (ST.foot + 0.45) / 0.4);
@@ -981,14 +1031,14 @@ if (matchMedia("(pointer: coarse)").matches) $("pad").style.display = "flex";
 
 // toggles
 const tog = (id, on) => $(id).classList.toggle("on", on);
-function setPlan(v) { ST.plan = v; camera.near = v ? 2 : 0.05; camera.updateProjectionMatrix(); tog("bPlan", v); setGroup("roof", !(v || ST.roofOff)); if (v) { setLab(true); } showZone(true); syncFoliage(); }
+function setPlan(v) { ST.plan = v; camera.near = v ? 2 : 0.05; camera.updateProjectionMatrix(); tog("bPlan", v); setGroup("roof", !(v || ST.roofOff)); applyYear(); if (v) { setLab(true); } showZone(true); syncFoliage(); }
 function syncFoliage() { setGroup("foliage", !ST.snow && !(ST.plan && ST.planH < 60)); }
-function setRoof(v) { ST.roofOff = v; tog("bRoof", v); setGroup("roof", !(v || ST.plan)); }
+function setRoof(v) { ST.roofOff = v; tog("bRoof", v); setGroup("roof", !(v || ST.plan)); applyYear(); }
 function setOver(v) { plan.visible = v; tog("bOver", v); }
 function setLab(v) { labels.visible = v; tog("bLab", v); }
 function setSnow(v) { ST.snow = v; tog("bSnow", v); applySeason(); }
 function setKid(v) { ST.kid = v; tog("bKid", v); }
-function set73(v) { ST.x73 = v; tog("b73", v); setGroup("x73", v); }
+function set73(v) { ST.x73 = v; ST.auto73 = false; tog("b73", v); applyYear(); applyEnv(); showZone(true); }
 $("bPlan").onclick = () => setPlan(!ST.plan); $("bRoof").onclick = () => setRoof(!ST.roofOff); $("bOver").onclick = () => setOver(!plan.visible); $("bLab").onclick = () => setLab(!labels.visible);
 $("bSnow").onclick = () => setSnow(!ST.snow); $("bKid").onclick = () => setKid(!ST.kid); $("b73").onclick = () => set73(!ST.x73);
 $("tm").oninput = e => { ST.hour = +e.target.value; applyEnv(); };
@@ -1003,8 +1053,8 @@ $("src").innerHTML = `<h3 style="margin-top:0">Sources and guesses (click to clo
 <li><b>1981 sale sheet</b> (photo and particulars): brick ranch, lot 75 × 120 ft, round porthole window in a ring of brick beside the door, picture windows, gutters and downspouts, gas forced-air heat, electric range, "sunny wood-paneled breezeway or family room", "attached garage with attic", fenced front and back yards, room sizes.</li></ul>
 <p><b>Location</b> (family): north side of Rhodes Street between Staunton St / McNair Ave and Milan Ave. <b>OpenStreetMap</b> gives the streets and alleys around the block (Rhodes runs about 48° east of north here). <b>Google Street View</b> (recent years) put the house on the fourth lot from Staunton St (2001 at the corner, 2015 next door, now vacant) and shows the brick ranch with its white garage gable still standing; the small white cottage at 2001, the brown-brick bungalow next to it and the green cottage to the north-east are modelled roughly from those views, assuming they stood in 1955.</p>
 <p><b>Family</b>: the 1973 plan and its 10-ft scale bar are correct (the model uses the bar: 15.46 drawing pixels per foot); the east lawn was narrowed by a sale to the neighbour after 1981, so today's parcel is smaller. At the bar's scale the lot runs 119 ft from the sidewalk to the back fence, matching the 1981 sheet's 120 ft, and the alley in OpenStreetMap lands within about a metre of the plan's back gate. Sanborn Map Company, <i>Insurance Maps of Granite City, Madison, Nameoki, Newport and Venice, Illinois</i>, sheet 77 (1950 edition, corrected to October 1950), Library of Congress Geography and Map Division, public domain: it shows the north side of Rhodes as lots 64–95 of McKinley Place, with the Edwardsville Road lots behind the alley. The brick-faced concrete-block house it draws on lots 73–75 matches the main block of 2021 on the 1973 plan to within a metre, before the wing and garage were added. Every neighbouring house, garage and shed on this side of Rhodes and on the Edwardsville Road lots is placed and sized from that sheet (traced from its colour fills at 100 ft to the inch), with its storeys and use; their doors, windows, porches, roof shapes and colours are my guesses. Sheet 70 of the same set (drawn at 50 ft to the inch) gives the south side of Rhodes from Milan Avenue to past McNair, with Milan and McCasland Avenues: it is placed by the corner of Milan and Rhodes, which both sheets show, and scaled so that the corner at Staunton Street lands where sheet 77 and OpenStreetMap put it (its printed scale bar disagrees with that by about 6%). Those houses are built square to Milan and McCasland, and each faces the nearest street, which is my guess where the map does not say.</p><p><b>2021's kitchen and crawl space</b> (family memory): the counter with the sink in the middle along the whole west wall; the stove and then the icebox along the north wall, going east; a crawl space under the main house only (not the breezeway), entered through an opening in the floor of the master bedroom's east closet, used for plumbing repairs. Family memory too: a wide stove with the kitchen's north window over it; the utility room one step down from the kitchen, on a slab with no crawl space under it, with a small opening low in its south wall for passing tools into the crawl space. Guesses: the crawl space's depth (about 0.8 m below the floor), its joists, girder and piers, the pipe routes, the block step and the light.</p><p><b>Neighbourhood labels</b> (names of stores and families) are from family memory and the 1950 census, placed on the buildings the 1950 Sanborn sheets give those addresses. The map has no number 2023 or 2019: Boyd is on the house between 2021 and 2025, and Goff on the double house numbered 2015-17.</p><p><b>2047 Rhodes Street</b> stands on the outline sheet 77 gives the "2045-47" lot, with its garage where the map puts it. Family photos: 1948 (front yard, woven-wire fence with a looped top, arbor) and 1957 (grey brick, the kitchen door with a transom and an iron-grilled screen door off a porch with white posts, a striped awning, the white gabled garage, a grey Chevrolet). Family memory: the living room in the south-west, a bedroom north of it, and the kitchen with doors on its south and north sides. The back bedroom and bath, roofs, windows and furnishings are guesses; the trailer that later replaced the house is left out.</p>
-<p><b>Guesses</b> (to be corrected): all furniture, wall colours and floor coverings; roof pitches; window heights; whether the back bedroom, the fences and the screens existed in 1955; the other neighbouring houses, street trees, cars, poles and the steel works (placeholders); the clock time is sun time without daylight saving.</p>
-<p>The batting backstop (an L of 8-ft chain-link behind a home plate in the north-west corner), the homemade basketball backboard (welded to a square of four steel posts against the north fence, facing the house) and the shelter on posts are on the 1973 plan and described by the family. The family wants both shown in 1955, although the hoop is not in the 1960 back-yard photo. The shelter on posts appears only with the button "1973 yard".</p>`;
+<p><b>Guesses</b> (to be corrected): all furniture, wall colours and floor coverings; roof pitches; window heights; whether the fences and the screens existed in 1955; the depth and contents of the 1973 tool room; the other neighbouring houses, street trees, cars, poles and the steel works (placeholders); the clock time is sun time without daylight saving.</p>
+<p>The batting backstop (an L of 8-ft chain-link behind a home plate in the north-west corner), the homemade basketball backboard (welded to a square of four steel posts against the north fence, facing the house) and the shelter on posts are on the 1973 plan and described by the family. The family wants both shown in 1955, although the hoop is not in the 1960 back-yard photo. The shelter on posts appears only with the button "1973 house and yard".</p>`;
 
 // ---------------------------------------------------------------------------
 // VR
@@ -1029,7 +1079,7 @@ for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); rig.add(c)
 function drawVR() { vrDirty = false; const g = vrC.getContext("2d"), W2 = 1024, H2 = 512; g.clearRect(0, 0, W2, H2); g.fillStyle = "rgba(250,246,236,.93)"; g.beginPath(); g.roundRect(0, 0, W2, H2, 24); g.fill();
   g.fillStyle = "#6b2d1a"; g.font = "bold 40px Georgia"; g.fillText(lastZone ? lastZone.n : "", 26, 56); g.fillStyle = "#333"; g.font = "26px Georgia"; g.fillText($("when").textContent.slice(0, 70), 26, 96);
   g.font = "27px Georgia"; let y = 140, line = ""; const txt = (lastZone ? lastZone.t : "").replace(/<[^>]+>/g, ""); for (const w of txt.split(" ")) { if (g.measureText(line + w).width > W2 - 52) { g.fillText(line, 26, y); y += 34; line = ""; if (y > 420) break; } line += w + " "; } if (y <= 420) g.fillText(line, 26, y);
-  g.fillStyle = "#666"; g.font = "22px Arial"; g.fillText("L stick walk · R stick turn · A/B next/previous place · X winter · Y hide panel", 26, 466); g.fillText("R stick up/down: raise or lower your view · click either stick: reset your height", 26, 494); vrT.needsUpdate = true; }
+  g.fillStyle = "#666"; g.font = "22px Arial"; g.fillText("L stick walk · R stick turn · A/B next/previous place · X winter · Y hide panel · L trigger 1955/1973", 26, 466); g.fillText("R stick up/down: raise or lower your view · click either stick: reset your height", 26, 494); vrT.needsUpdate = true; }
 async function enterVR() { let s; try { s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] }); }
   catch (e) { $("start").style.display = "none"; $("where").textContent = "VR could not start here"; $("note").textContent = "An embedded page can be refused VR. Open the page directly in the headset's browser."; return; }
   $("start").style.display = "none"; ST.started = true; if (ST.plan) setPlan(false);
@@ -1044,7 +1094,7 @@ function vrStep(dt) {
     if (src.handedness === "right") { if (Math.abs(ax) > 0.7 && snapOK) { vrYaw -= Math.sign(ax) * Math.PI / 6; snapOK = false; } else if (Math.abs(ax) < 0.3) snapOK = true;
       if (Math.abs(ay) > 0.6 && Math.abs(ax) < 0.4) { VRH.adj = Math.max(-0.4, Math.min(0.4, VRH.adj - Math.sign(ay) * 0.25 * dt)); try { localStorage.setItem("rhodesVrAdj", VRH.adj.toFixed(3)); } catch (e) {} }
       if (tap("R", gp, 3)) { VRH.adj = 0; try { localStorage.removeItem("rhodesVrAdj"); } catch (e) {} vrRecal(); } if (tap("R", gp, 4)) goPlace(placeI + 1); if (tap("R", gp, 5)) goPlace(placeI - 1); }
-    else { if (Math.abs(ay) > 0.15) mv = -ay; if (Math.abs(ax) > 0.15) mx = ax; if (tap("L", gp, 3)) { VRH.adj = 0; try { localStorage.removeItem("rhodesVrAdj"); } catch (e) {} vrRecal(); } if (tap("L", gp, 4)) setSnow(!ST.snow); if (tap("L", gp, 5)) { vrPanelOn = !vrPanelOn; } } }
+    else { if (Math.abs(ay) > 0.15) mv = -ay; if (Math.abs(ax) > 0.15) mx = ax; if (tap("L", gp, 3)) { VRH.adj = 0; try { localStorage.removeItem("rhodesVrAdj"); } catch (e) {} vrRecal(); } if (tap("L", gp, 0)) set73(!ST.x73); if (tap("L", gp, 4)) setSnow(!ST.snow); if (tap("L", gp, 5)) { vrPanelOn = !vrPanelOn; } } }
   vrPanel.visible = vrPanelOn;
   const lx = camera.position.x, lz = camera.position.z, c = Math.cos(vrYaw), s = Math.sin(vrYaw);
   if (vrPrev) { const dx = lx - vrPrev.x, dz = lz - vrPrev.z; if (Math.abs(dx) + Math.abs(dz) < 0.5) moveTo(ST.pos.x + c * dx + s * dz, ST.pos.z - s * dx + c * dz); }
@@ -1072,7 +1122,7 @@ function frame() {
 }
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 applySeason(); goPlace(0);
-window.__R = { VRH, vrRigY, vrRecal, eyeH, drawVR, vrC, streetDist, SANB70, moveTo, floorAt, ST, goPlace, setPlan, setRoof, setOver, setLab, setSnow, set73, setKid, applyEnv, scene, camera, renderer, frame, X, Z, SEGS, FLOORS, M, GROUPS };
+window.__R = { SBPSKIP, SBPORCH, VRH, vrRigY, vrRecal, eyeH, drawVR, vrC, streetDist, SANB70, moveTo, floorAt, ST, goPlace, setPlan, setRoof, setOver, setLab, setSnow, set73, setKid, applyEnv, scene, camera, renderer, frame, X, Z, SEGS, FLOORS, M, GROUPS };
 if (!IS_REC) renderer.setAnimationLoop(frame);
 </script>
 </body>
