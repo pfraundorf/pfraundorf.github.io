@@ -109,7 +109,7 @@
   </div>
   <div id="view">
     <div id="hud"></div>
-    <div id="vrhint">VR: trigger = pause/resume · grip = show/hide surface</div>
+    <div id="vrhint">VR: left stick = fly · right stick = turn / up-down<br>grip = grab &amp; turn cluster (both grips = resize)<br>trigger = pause/resume · A/X = surface · B/Y = reset view</div>
   </div>
 </div>
 
@@ -546,6 +546,8 @@ scene.background = new THREE.Color(0x0b0d12);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 50);
 const HOME = new THREE.Vector3(0, 1.4, -0.7);      // cluster centre, metres
 camera.position.set(0, 1.5, 0.0);
+// VR "rig": the headset camera and the controllers ride on this group, so moving it moves the viewer
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME); controls.enableDamping = true; controls.update();
 
@@ -579,18 +581,89 @@ function drawPanel(s, n, ph) {
   pctx.fillText(`time ${s.simTime.toFixed(1)} ps · T ${s.T.toFixed(0)} K`, 18, 150);
   pctx.fillText(`${ph}${running ? '' : ' (paused)'}`, 18, 185);
   const q = s.lastQuench; if (q && q.ideal !== null) pctx.fillText(`N=${q.N}: ${(q.Eq - q.ideal).toFixed(2)} eV above ideal`, 18, 220);
+  pctx.font = '17px system-ui'; pctx.fillStyle = '#8f97a6'; pctx.fillText('stick: fly/turn · grip: grab · A/X: surface · B/Y: reset', 18, 248);
   ptex.needsUpdate = true;
 }
 
-// VR controllers: trigger = pause/resume, grip = toggle surface
+// ---------- VR controls ----------
+// trigger: pause/resume · grip (one hand): grab the cluster, move and turn it · both grips: resize it
+// left stick: fly (head direction) · right stick: left/right = snap turn 30°, up/down = rise/sink
+// A or X: show/hide surface atoms · B or Y: reset view
+const ctrls = [];
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -0.25)]);
 for (let k = 0; k < 2; k++) {
   const c = renderer.xr.getController(k);
+  c.add(new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xdba63c })));
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshStandardMaterial({ color: 0xdba63c, emissive: 0x3a2a08 }));
+  c.add(tip);
+  c.userData = { grabbing: false, handedness: '' };
+  c.addEventListener('connected', (e) => { c.userData.handedness = e.data.handedness || ''; c.userData.source = e.data; });
+  c.addEventListener('disconnected', () => { c.userData.source = null; });
   c.addEventListener('selectstart', togglePause);
-  c.addEventListener('squeezestart', () => { $('showsurf').checked = !$('showsurf').checked; applyFrame(); });
-  scene.add(c);
+  c.addEventListener('squeezestart', () => grabStart(c));
+  c.addEventListener('squeezeend', () => grabEnd(c));
+  rig.add(c); ctrls.push(c);
+}
+let grabber = null, twoHand = null;   // controller holding the cluster; two-hand resize state
+function grabStart(c) {
+  c.userData.grabbing = true;
+  if (!grabber) { grabber = c; c.attach(cluster); }
+  else if (grabber !== c) {
+    twoHand = { d0: grabber.getWorldPosition(new THREE.Vector3()).distanceTo(c.getWorldPosition(new THREE.Vector3())), s0: cluster.scale.x };
+  }
+}
+function grabEnd(c) {
+  c.userData.grabbing = false;
+  if (twoHand && (c === grabber || c.userData)) twoHand = null;
+  if (c === grabber) {
+    scene.attach(cluster); grabber = null;
+    const other = ctrls.find(o => o !== c && o.userData.grabbing);   // hand-over to the other hand if it still grips
+    if (other) { grabber = other; other.attach(cluster); }
+  }
+}
+function resetView() {
+  if (grabber) { scene.attach(cluster); grabber = null; twoHand = null; }
+  rig.position.set(0, 0, 0); rig.quaternion.identity();
+  cluster.position.copy(HOME); cluster.quaternion.identity(); cluster.scale.setScalar(SCALE);
+}
+const btnPrev = new Map(); let snapArmed = true;
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), headPos = new THREE.Vector3();
+function pressed(src, i) { const b = src.gamepad && src.gamepad.buttons[i]; return !!(b && b.pressed); }
+function edge(src, i) { const key = src.handedness + i, now = pressed(src, i), was = btnPrev.get(key) || false; btnPrev.set(key, now); return now && !was; }
+function vrInput(dt) {
+  const session = renderer.xr.getSession(); if (!session) return;
+  const xrCam = renderer.xr.getCamera(); xrCam.getWorldPosition(headPos);
+  for (const src of session.inputSources) {
+    const gp = src.gamepad; if (!gp) continue;
+    const ax = gp.axes.length >= 4 ? gp.axes[2] : (gp.axes[0] || 0), ay = gp.axes.length >= 4 ? gp.axes[3] : (gp.axes[1] || 0);
+    const dz = v => Math.abs(v) < 0.15 ? 0 : v;
+    if (src.handedness === 'left') {
+      // fly in the direction the head faces (horizontal), strafe sideways
+      const speed = 0.6 * dt; const fwd = xrCam.getWorldDirection(tmpV).setY(0); if (fwd.lengthSq() < 1e-6) continue; fwd.normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, UP);
+      rig.position.addScaledVector(fwd, -dz(ay) * speed).addScaledVector(right, dz(ax) * speed);
+    } else if (src.handedness === 'right') {
+      rig.position.y += -dz(ay) * 0.5 * dt;                                   // rise / sink
+      if (Math.abs(ax) > 0.7 && snapArmed) {                                   // snap turn about the head
+        const ang = -Math.sign(ax) * Math.PI / 6; tmpQ.setFromAxisAngle(UP, ang);
+        rig.position.sub(headPos).applyQuaternion(tmpQ).add(headPos); rig.quaternion.premultiply(tmpQ); snapArmed = false;
+      } else if (Math.abs(ax) < 0.3) snapArmed = true;
+    }
+    if (edge(src, 4)) { $('showsurf').checked = !$('showsurf').checked; applyFrame(); }   // A / X
+    if (edge(src, 5)) resetView();                                                     // B / Y
+  }
+  if (grabber && twoHand) {
+    const other = ctrls.find(o => o !== grabber && o.userData.grabbing);
+    if (other) {
+      const d = grabber.getWorldPosition(new THREE.Vector3()).distanceTo(other.getWorldPosition(new THREE.Vector3()));
+      const parentScale = grabber.getWorldScale(new THREE.Vector3()).x;
+      const target = THREE.MathUtils.clamp(twoHand.s0 * d / Math.max(twoHand.d0, 1e-3), SCALE * 0.2, SCALE * 8);
+      cluster.scale.setScalar(target / parentScale);
+    }
+  }
 }
 renderer.xr.addEventListener('sessionstart', () => { $('spin').checked = true; panel.visible = true; });
-renderer.xr.addEventListener('sessionend', () => { panel.visible = false; });
+renderer.xr.addEventListener('sessionend', () => { panel.visible = false; resetView(); controls.update(); });
 
 function resize() {
   const w = view.clientWidth, h = view.clientHeight;
@@ -638,10 +711,11 @@ worker.postMessage({ cmd: 'reset' });
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
-  if ($('spin').checked) cluster.rotation.y += dt * 0.15;
-  if (!renderer.xr.isPresenting) controls.update();
+  if ($('spin').checked && !grabber) cluster.rotation.y += dt * 0.15;
+  if (renderer.xr.isPresenting) vrInput(dt); else controls.update();
   renderer.render(scene, camera);
 });
+window.__pd = { rig, cluster, renderer };   // handle for scripted testing
 </script>
 </body>
 </html>
