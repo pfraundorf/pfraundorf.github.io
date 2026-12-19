@@ -49,15 +49,27 @@
   <h1>Liquid carbon droplet → sheets → rim</h1>
   <div class="sub">Stage A classical model, driven live. Only atoms that are in graphene sheets are drawn; the liquid and the vapour are not.</div>
 
+  <fieldset><legend>Setting</legend>
+    <label>Where the droplet forms
+      <select id="setting"><option value="agb">AGB star outflow (LPSC 2022 #2250)</option><option value="lab">fixed gas and vapour (lab-like)</option></select></label>
+    <div id="agbBox">
+      <label>Star phase
+        <select id="star"><option value="minT">max-L / min-T (T* 2600 K, R* 315 R☉)</option><option value="maxT">min-L / max-T (T* 3300 K, R* 110 R☉)</option></select></label>
+      <label>Free-carbon pressure at R*, as C₃ (Pa) <input id="PC1" type="number" min="0.01" max="10000" step="1" value="10"></label>
+      <label>Outflow speed-up F <input id="F" type="range" min="0" max="12" step="0.5" value="7"><span class="val" id="FV"></span></label>
+      <div class="note" id="agbNote"></div>
+    </div>
+  </fieldset>
+
   <fieldset><legend>Atoms and arrivals</legend>
-    <label>Atoms before solidification <input id="Nbefore" type="number" min="500" max="400000" step="500" value="20000"></label>
-    <label>Total sheet atoms after rim growth <input id="Nafter" type="number" min="500" max="400000" step="500" value="40000"></label>
+    <label>Atoms before solidification <input id="Nbefore" type="number" min="500" max="400000" step="500" value="2000"></label>
+    <label>Total sheet atoms after rim growth <input id="Nafter" type="number" min="500" max="400000" step="500" value="60000"></label>
     <label>Relax time between arrivals <input id="tau" type="range" min="-12" max="-3" step="0.1" value="-9"><span class="val" id="tauV"></span></label>
     <div id="warn"></div>
   </fieldset>
 
   <fieldset><legend>Physics</legend>
-    <label>Edge line tension λ (eV/Å) <input id="lam" type="range" min="0.10" max="0.80" step="0.01" value="0.25"><span class="val" id="lamV"></span></label>
+    <label>Edge line tension λ (eV/Å) <input id="lam" type="range" min="0.10" max="0.80" step="0.01" value="0.65"><span class="val" id="lamV"></span></label>
     <label>Ambient gas
       <select id="env"><option value="1e4">Ar, 0.1 atm</option><option value="1e3">Ar, 0.01 atm</option><option value="0">vacuum</option></select></label>
     <label>Ambient gas and radiation T (K) <input id="Tamb" type="number" min="10" max="4000" step="50" value="1500"></label>
@@ -66,9 +78,11 @@
       <select id="start"><option value="pinned">at T*, grown from the vapour</option><option value="hot">hot, at the initial T</option></select></label>
     <div class="note" id="vapNote"></div>
     <label class="chk"><input id="pent" type="checkbox" checked> Pent-first cones compete with flat sheets</label>
+    <label class="chk"><input id="facet" type="checkbox" checked> Faceted pentacones (five flat faces, not a round cone)</label>
     <label>Pentagon bias Δε (eV) <input id="dEps" type="range" min="-0.5" max="2.0" step="0.05" value="0.5"><span class="val" id="dEpsV"></span></label>
     <label class="chk"><input id="recal" type="checkbox"> Latent heat release (recalescence; not in stage A v1)</label>
-    <label class="chk"><input id="templ" type="checkbox" checked> Stack new sheets on old ones with probability 1/(1+Λ)</label>
+    <label class="chk"><input id="templ" type="checkbox"> Allow stacking in the liquid (pays the gap cost below)</label>
+    <label>Gap-clearing cost ΔG_gap (eV) <input id="dGgap" type="number" min="0" max="20" step="0.1" value="2"></label>
     <details><summary>Advanced (assumed values)</summary>
       <label>Initial T (K) <input id="T0" type="number" value="5000" step="50"></label>
       <label>Nucleation prefactor J0 (m⁻³s⁻¹) <input id="J0" type="number" value="1e41"></label>
@@ -112,7 +126,10 @@
     <b>How this is computed.</b> Droplet T(t) and r(t) come from the stage A energy and mass balance: C₃ evaporation with a Kelvin term, free-molecular gas conduction and small-particle radiation. Sheets nucleate as a Poisson process at the 2D classical-nucleation rate, and their edges advance at v_g(T). Atoms go onto ideal honeycomb sites in each sheet's plane. A site is skipped if it lies outside the droplet, within 2.6 Å of another sheet's atom, or has no neighbour already in its own sheet. This is <i>not</i> molecular dynamics.<br>
     <b>Carbon vapour.</b> C₃ from the surrounding vapour condenses on the droplet. Its latent heat warms the droplet, and the droplet settles at T*, where that heating balances losses to the gas and radiation. At T* condensation beats evaporation, so the droplet grows; when the vapour pressure is 0, the droplet only evaporates. The default 1,000 Pa holds a 20,000-atom droplet near 2,720 K. With vapour present, the time between rim arrivals follows from how often C₃ hits the grain; the slider applies only without vapour. A droplet grows at most to the atom limit (N_after). See stageA_cond.py.<br>
     <b>Rim.</b> After the core has solidified, carbon atoms arrive one at a time. Between arrivals the cluster cools by gas conduction and radiation for the relax time τ, and each arriving atom deposits its condensation heat. The atom diffuses L = √(4Dτ) over the surface. It joins the edge of a graphene plate on the current shell if one lies within L; otherwise it starts a new plate. Shells are 3.35 Å apart.<br>
-    <b>Pent-first cones.</b> A competing nucleus is a cone with one pentagon at its apex: a disk with a 60° wedge removed, so its barrier is (5/6)ΔG* + Δε, with the same critical radius. Δε lumps the pentagon's core energy and the cone's bending energy; g5 weights how often pentagon sites occur. Each new nucleus is a cone with probability J_cone/(J_cone + J_flat). A cone stacks only on a cone, nested along the same axis. See stageA_pent.py.<br>
+    <b>AGB outflow.</b> After Molitor, Fraundorf &amp; Chrostoski (LPSC 2022, #2250). The droplet rides a gas parcel moving out from the star at F × 10 km/s. The gas and the radiation field have the Höfner temperature T_d = T* (R*/2R)^0.4; the free-carbon (C₃) pressure falls as R⁻² T_d from its value at R*, and H₂ at 100 times that pressure conducts heat. The droplet starts where it can first grow, at the condensation onset, already about 2,500 K below T_m. On a real outflow (F = 1) the surroundings cool by only about 10⁻⁴ K/s, so on the droplet's own time scale (µs to s) nothing changes; F speeds that cooling up without changing growth or nucleation rates. The droplet stops growing at the atom limit (N_after), which keeps it small. For λ = 0.6–0.7 eV/Å sheets nucleate fastest near 2,650–2,700 K; a droplet swept below about 1,500–1,900 K before it nucleates stays liquid, then glassy. See stageA_agb.py.<br>
+    <b>No stacking in the liquid.</b> Liquid carbon fills any 3.35 Å gap next to a sheet with atoms well under 3 Å apart, so a new sheet cannot simply start parallel to an old one. By default every core nucleus gets a random position and orientation, and the core is unlayered whatever Λ is. Λ instead sets sheet size: sheets nucleating at rate J and growing at v_g meet each other when J v_g³ t⁴ ≈ 1, so they reach about 2r Λ^(−1/4) across (the readout), or span the droplet when Λ &lt; 1. Ticking "allow stacking" lets a nucleus that lands within one layer of a sheet face copy that sheet (AB-stacked, or a nested cone), with weight exp(−ΔG_gap/kT) for clearing the gap against weight 1 for any other orientation; ΔG_gap is unknown, a stage B target. Layered graphite forms here only in the rim, which grows from the vapour; solid-state annealing after freezing is not modelled.<br>
+    <b>Faceted pentacones.</b> With the box ticked, a pent-first sheet folds into a pentagonal pyramid: its five 60° sectors stay flat and meet at five ridges, instead of bending into a round cone. Nested cones (only with stacking allowed) lie 3.35 Å apart face to face.<br>
+    <b>Pent-first cones.</b> A competing nucleus is a cone with one pentagon at its apex: a disk with a 60° wedge removed, so its barrier is (5/6)ΔG* + Δε, with the same critical radius. Δε lumps the pentagon's core energy and the cone's bending energy; g5 weights how often pentagon sites occur. Each new nucleus is a cone with probability J_cone/(J_cone + J_flat). With stacking allowed, a cone stacks only on a cone, nested along the same axis. See stageA_pent.py.<br>
     All material constants are assumptions; see stage A's stageA_model.py.<br>
     <b>VR controls:</b> left stick flies you in the direction you are looking; right stick turns you in 30° steps (left/right) and raises or lowers you (forward/back). Hold a grip to grab the cluster and move or turn it by hand; hold both grips and pull your hands apart or together to zoom. You can fly right into the cluster. Trigger pauses or resumes; A or X resets the view; B or Y toggles auto-rotate.
   </p>
@@ -135,11 +152,25 @@ function simDefaults() {
     T0: 5000, Tm: 4800, Ttp: 4800, Ptp: 1e7, dHm: 105e3, dHsubC3: 820e3,
     rhoL: 1800, rhoS: 2260, cp: 2500, gLV: 1.0, lam: 0.25, gB: 0.0,
     J0: 1e41, v0: 100, Q: 1.0, epsA: 333, Trad: 1500, Pg: 1e4, mg: 40, Tg: 1500, aT: 0.5,
-    D0: 1e-7, Ea: 0.6, recal: false, template: true, tmax: 1e-3, seed: 1, maxSheets: 20000,
+    D0: 1e-7, Ea: 0.6, recal: false, template: false, dGgap: 2.0, tmax: 1e-3, seed: 1, maxSheets: 20000,
     Pcarb: 1000, alphaC: 1.0, start: 'pinned',    // surrounding C3 vapour (Pa); start at the pinned temperature T*
-    pent: true, dEps: 0.5, g5: 1.0 };
+    pent: true, dEps: 0.5, g5: 1.0, facet: true,
+    // AGB outflow (setting 'agb'): a parcel leaves the condensation onset at F x v_w; gas and radiation follow it
+    setting: 'lab', star: 'minT', PC1: 10, F: 1e9, xC: 0.01, vw: 1e4, Rend: 4 };
 }
 const CONE_SIN = 5 / 6, CONE_COS = Math.sqrt(11) / 6;    // one-pentagon cone: 60° wedge removed
+// Faceted one-pentagon cone = pentagonal pyramid: the five 60° sectors stay flat and fold along five ridges.
+// Ridge directions: unit vectors 60° apart (face apex angle) around the axis, at polar angle asin(1 / (2 sin 36°)).
+const FACET_RHO = 1 / (2 * Math.sin(Math.PI / 5)), FACET_CZ = Math.sqrt(1 - FACET_RHO * FACET_RHO);
+const FACET_E = [0, 1, 2, 3, 4, 5].map(k => [FACET_RHO * Math.cos(2 * Math.PI * k / 5), FACET_RHO * Math.sin(2 * Math.PI * k / 5), FACET_CZ]);
+// axial shift between nested pyramids whose faces lie 3.35 Å apart is LAYER / |n_z| (n = face normal)
+const FACET_NZ = (() => { const n = normz(cross(FACET_E[0], FACET_E[1])); return Math.abs(n[2]); })();
+// AGB star phases (3 Msun carbon star): (T*, R*) set so that dT/dR at R* is -3.6e-9 and -13e-9 K/m, as in
+// Molitor, Fraundorf & Chrostoski (LPSC 53, #2250); T_d(R) = T* (R*/2R)^0.4 (Hofner & Olofsson 2018, p = 1)
+const STARS = { minT: { Tstar: 2600, Rstar: 315 * 6.957e8, label: 'max-L / min-T phase' },
+                maxT: { Tstar: 3300, Rstar: 110 * 6.957e8, label: 'min-L / max-T phase' } };
+const agbTd = (R, st) => st.Tstar * Math.pow(0.5 / R, 0.4);
+const agbPc = (R, st, PC1) => PC1 * Math.pow(R, -2) * agbTd(R, st) / agbTd(1, st);
 
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0;
   let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
@@ -178,9 +209,10 @@ function buildLattice(Rmax) {
   return L;
 }
 
-// One-pentagon cone: honeycomb centred on a hexagon, 60° wedge removed, folded (phi = 6θ/5).
-// Local coordinates (x, y in the base plane, z along the cone axis); apex at the origin.
-function buildConeLattice(Rmax) {
+// One-pentagon cone: honeycomb centred on a hexagon, 60° wedge removed, then folded either smoothly
+// (phi = 6θ/5, a round cone) or into five flat facets (a pentagonal pyramid; each 60° sector stays planar,
+// so bond lengths are exact). Local coordinates (x, y in the base plane, z along the axis); apex at the origin.
+function buildConeLattice(Rmax, facet) {
   const a1x = 2.46, a2x = 1.23, a2y = 2.130422, n = Math.ceil(Rmax / 2.13) + 3, pts = [], cut = 5 * Math.PI / 3;
   for (let j = -n; j <= n; j++) for (let i = -2 * n; i <= 2 * n; i++) {
     const bx = i * a1x + j * a2x, by = j * a2y;
@@ -189,8 +221,14 @@ function buildConeLattice(Rmax) {
       if (s > Rmax || s < 1e-6) continue;
       let th = Math.atan2(y, x); if (th < 0) th += 2 * Math.PI;
       if (th >= cut - 1e-9) continue;
-      const ph = th * 6 / 5;
-      pts.push([s, th, s * CONE_SIN * Math.cos(ph), s * CONE_SIN * Math.sin(ph), s * CONE_COS]);
+      if (facet) {
+        const k = Math.min(4, Math.floor(th / (Math.PI / 3))), ps = th - k * Math.PI / 3, e0 = FACET_E[k], e1 = FACET_E[k + 1];
+        const a = Math.sin(Math.PI / 3 - ps) / Math.sin(Math.PI / 3), b = Math.sin(ps) / Math.sin(Math.PI / 3);
+        pts.push([s, th, s * (a * e0[0] + b * e1[0]), s * (a * e0[1] + b * e1[1]), s * (a * e0[2] + b * e1[2])]);
+      } else {
+        const ph = th * 6 / 5;
+        pts.push([s, th, s * CONE_SIN * Math.cos(ph), s * CONE_SIN * Math.sin(ph), s * CONE_COS]);
+      }
     }
   }
   pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
@@ -217,6 +255,18 @@ class DropletSim {
     this.d = d;
     this.Nl = p.Nbefore; this.Ns = 0; this.Nrim = 0; this.T = p.T0; this.t = 0;
     this.r0A = this.radiusA();
+    this.agb = p.setting === 'agb';
+    if (this.agb) {
+      // the parcel starts where a droplet of this size first grows (net condensation > 0), deepest and hottest possible
+      this.st = STARS[p.star] || STARS.minT; p.mg = 2.016; p.start = 'pinned';
+      this.vR = p.F * p.vw / this.st.Rstar;           // d(R/R*)/dt
+      const r0 = this.r0A * 1e-10, grows = R => { this._env(R); const T = this.Tpinned(r0); return d.mIn - this.fluxes(r0, T).mflux > 0; };
+      let lo = 0.2, hi = 6; this.R0 = NaN;
+      if (grows(lo)) this.R0 = lo;
+      else if (grows(hi)) { for (let k = 0; k < 60; k++) { const m = 0.5 * (lo + hi); if (grows(m)) hi = m; else lo = m; } this.R0 = hi * 1.0001; }
+      else this.R0 = hi;
+      this.Rp = this.R0; this._env(this.R0);
+    }
     this.pinned = p.start === 'pinned' && p.Pcarb > 0;
     if (this.pinned) this.T = this.Tpinned(this.r0A * 1e-10);
     this.T0used = this.T; this.netRate = 0; this.tauEff = p.tau; this.capped = false; this.tMark = 0; this.NsMark = 0; this.succ = 1;
@@ -225,7 +275,8 @@ class DropletSim {
     // sheets may span a droplet that has grown by condensation up to the atom limit (liquid is ~8% less dense)
     const rMaxA = Math.max(this.r0A, rf * Math.cbrt(p.rhoS / p.rhoL));
     this.lat = buildLattice(Math.max(2 * rMaxA, 1.35 * rf) + 12);
-    this.latC = buildConeLattice(2 * rMaxA + 12);
+    this.latC = buildConeLattice(2 * rMaxA + 12, p.facet);
+    this.coneStep = LAYER / (p.facet ? FACET_NZ : CONE_SIN);   // axial shift between nested cones
     this.nCone = 0; this.pentShare = NaN;
     this.MAX = Math.max(p.Nbefore, p.Nafter) + 16;
     this.pos = new Float32Array(3 * this.MAX);      // nm
@@ -238,6 +289,16 @@ class DropletSim {
     this.Lambda = NaN; this.vg = 0; this.Rstar = NaN; this.nTempl = 0; this.firstNuc = null;
     this.shellK = 0; this.shellR = 0; this.shellCount = 0; this.fail = 0; this.Ldiff = 0; this.coreN = 0;
   }
+
+  // AGB: set the local gas/radiation temperature and C3 pressure for parcel radius R (units of R*)
+  _env(R) {
+    const p = this.p, d = this.d, T = agbTd(R, this.st);
+    p.Tg = T; p.Trad = T; p.Pcarb = agbPc(R, this.st, p.PC1); p.Pg = p.Pcarb / p.xC;
+    d.Zg = p.Pg / Math.sqrt(2 * Math.PI * p.mg * PC.amu * PC.kB * p.Tg);
+    d.Zin = p.alphaC * p.Pcarb / Math.sqrt(2 * Math.PI * d.mv * PC.kB * p.Tg); d.mIn = d.Zin * d.mv;
+  }
+  _envNow() { if (this.agb) { this.Rp = this.R0 + this.vR * this.t; this._env(this.Rp); } }
+  envCoolRate() { return this.agb ? 0.4 * agbTd(this.Rp, this.st) / this.Rp * this.vR : 0; }   // K/s of the surroundings
 
   radiusA() { const V = this.Nl * this.d.vl + this.Ns * this.d.vs; return Math.cbrt(3 * V / (4 * Math.PI)) * 1e10; }
 
@@ -306,11 +367,19 @@ class DropletSim {
     const p = this.p, rng = this.rng, rc = this.radiusA() - 3;
     if (this.sheets.length >= p.maxSheets || rc < 2) return null;
     let c, u, v, n, templ = false, cone = false;
-    if (p.template && this.n > 0 && rng() < 1 / (1 + (isFinite(this.Lambda) ? this.Lambda : 1e9))) {
+    // Stacking in the liquid (off by default): a nucleus 3.35 Å from a sheet face must first push the liquid out of
+    // the gap. Share of nuclei that land in a face layer: f = (sheet face area x 3.35 Å) / liquid volume, at most 1;
+    // there, a nucleus parallel to the face (weight exp(-dGgap/kT)) competes with one of any other orientation (weight 1).
+    let pT = 0;
+    if (p.template && this.n > 0 && this.Nl > 0) {
+      const f = Math.min(1, this.Ns * 2 * 2.62 * LAYER / (this.Nl * this.d.vl * 1e30)), B = Math.exp(-p.dGgap * PC.eV / (PC.kB * this.T));
+      pT = f * B / (1 + B);
+    }
+    if (pT > 0 && rng() < pT) {
       const par = this.sheets[this.owner[Math.floor(rng() * this.n)]];
       if (par) { const s = rng() < 0.5 ? -1 : 1; n = par.n; u = par.u; v = par.v; cone = par.cone;
         // flat: next layer 3.35 Å away with an AB shift; cone: nested cone, apex moved along the axis
-        c = cone ? [0, 1, 2].map(k => par.c[k] + n[k] * s * LAYER / CONE_SIN)
+        c = cone ? [0, 1, 2].map(k => par.c[k] + n[k] * s * this.coneStep)
                  : [0, 1, 2].map(k => par.c[k] + n[k] * s * LAYER + u[k] * BOND);
         templ = Math.hypot(c[0], c[1], c[2]) < rc; }
     }
@@ -360,6 +429,7 @@ class DropletSim {
   step1(dtTarget) {
     const p = this.p, d = this.d, tEnd = this.t + dtTarget; let it = 0;
     while (this.phase === 1 && this.t < tEnd && it++ < 4000) {
+      this._envNow();
       const rA = this.radiusA(), r = rA * 1e-10, A = 4 * Math.PI * r * r, N = this.Nl + this.Ns, fl = this.Nl / N;
       const f = this.fluxes(r, this.T), nu = this.nucleation(r, this.T);
       this.vg = nu.vg; this.Rstar = nu.Rstar;
@@ -376,6 +446,7 @@ class DropletSim {
       if (dTdt !== 0) dt = Math.min(dt, 2 / Math.abs(dTdt));
       if (netIn !== 0) dt = Math.min(dt, 0.002 * Math.max(this.Nl, 50) / Math.abs(netIn));
       if (this.nActive > 0 && nu.vg > 0) dt = Math.min(dt, 1.5e-10 / nu.vg);
+      if (this.agb) dt = Math.min(dt, 0.002 / this.vR);              // surroundings change slowly per step
       const canNuc = this.sheets.length < p.maxSheets;
       // resolve the nucleation rate until half the droplet is in sheets; after that, nucleation is limited by free space
       if (rateN > 0 && canNuc && (this.sheets.length < 50 || this.Ns < 0.5 * (this.Nl + this.Ns))) dt = Math.min(dt, 0.5 / rateN);
@@ -401,7 +472,9 @@ class DropletSim {
       if (this.Nl < 1) this.endPhase1(this.Ns > 0 ? 'core solidified, all liquid in sheets' : 'droplet evaporated');
       else if (rA < 4 && this.Ns === 0) this.endPhase1('droplet evaporated');
       else if (this.n >= this.MAX - 3) this.endPhase1(left() + ', atom limit reached');
-      else if (this.t >= (this.pinned ? Math.max(p.tmax, 0.1) : p.tmax))
+      else if (this.agb && this.Rp >= p.Rend)
+        this.endPhase1(this.Ns > 0 ? left() : `still liquid at ${p.Rend} R*: too cold for sheets to nucleate, so a glass`);
+      else if (!this.agb && this.t >= (this.pinned ? Math.max(p.tmax, 0.1) : p.tmax))
         this.endPhase1(this.Ns > 0 ? left() : `no nucleation within ${this.pinned ? '0.1 s' : '1 ms'}`);
       else if (this.Ns > 0 && this.nActive === 0) {
         // the core counts as finished once sheets have added less than 1% more atoms over a decade of time
@@ -416,7 +489,7 @@ class DropletSim {
         }
       }
 
-      else if (this.Ns === 0 && this.T < Math.max(p.Pg > 0 ? p.Tg : 0, p.Trad) + 25) this.endPhase1('quenched without nucleation');
+      else if (!this.agb && this.Ns === 0 && this.T < Math.max(p.Pg > 0 ? p.Tg : 0, p.Trad) + 25) this.endPhase1('quenched without nucleation');
     }
   }
   endPhase1(reason) {
@@ -467,7 +540,7 @@ class DropletSim {
     this.plates.push(pl); this.shellPlates.push(pl); return true;
   }
   arrival() {
-    const p = this.p, d = this.d;
+    const p = this.p, d = this.d; this._envNow();
     // with surrounding vapour, the grain grows at the NET rate: C3 deposition minus sublimation at its temperature
     // (3 atoms per C3). If it is too hot to grow, let it cool first. Without vapour the slider sets the interval.
     let tau = p.tau;
@@ -477,7 +550,7 @@ class DropletSim {
         const Ps = p.Ptp * Math.exp(-p.dHsubC3 / PC.Rg * (1 / this.T - 1 / p.Ttp));
         const net = 3 * A * (d.Zin - Ps / Math.sqrt(2 * Math.PI * d.mv * PC.kB * this.T));
         if (net > 0) { tau = 1 / net; break; }
-        this.coolSolid(1e-9); this.t += 1e-9; tau = Infinity;
+        this.coolSolid(1e-9); this.t += 1e-9; this._envNow(); tau = Infinity;
       }
       if (!isFinite(tau)) { this.phase = 3; this.done = true; this.status = 'Finished: the grain is too hot to grow in this vapour'; return; }
     }
@@ -726,12 +799,16 @@ function readOpts() {
   const num = id => parseFloat($(id).value);
   return { Nbefore: Math.round(num('Nbefore')), Nafter: Math.round(num('Nafter')), tau: Math.pow(10, num('tau')),
     lam: num('lam'), Pg: num('env'), Tg: num('Tamb'), Trad: num('Tamb'), recal: $('recal').checked, template: $('templ').checked,
+    dGgap: Math.max(0, num('dGgap') || 0),
     T0: num('T0'), J0: num('J0'), v0: num('v0'), Q: num('Q'), gB: num('gB'), D0: num('D0'), Ea: num('Ea'),
     seed: Math.round(num('seed')), pent: $('pent').checked, dEps: num('dEps'), g5: num('g5'),
-    Pcarb: Math.max(0, num('Pcarb') || 0), start: $('start').value, alphaC: num('alphaC') };
+    Pcarb: Math.max(0, num('Pcarb') || 0), start: $('start').value, alphaC: num('alphaC'),
+    facet: $('facet').checked, setting: $('setting').value, star: $('star').value,
+    PC1: Math.max(1e-3, num('PC1') || 10), F: Math.pow(10, num('F')) };
 }
 function restart() {
   const o = readOpts();
+  if (o.setting === 'agb') o.Nbefore = Math.max(500, o.Nbefore || 2000);
   o.Nbefore = Math.min(400000, Math.max(500, o.Nbefore || 20000));
   o.Nafter = Math.min(400000, Math.max(500, o.Nafter || o.Nbefore));
   sim = new DropletSim(o);
@@ -814,7 +891,9 @@ function statsText() {
   const lines = [
     `Phase      ${s.status}`,
     `Time       ${fmtT(s.t)}`,
-    ...(p.Pcarb > 0 ? [`Vapour     ${p.Pcarb.toLocaleString('en-US')} Pa C₃` + (s.pinned ? `, start T* ${s.T0used.toFixed(0)} K` : '')] : []),
+    ...(s.agb ? [`Parcel     ${s.Rp.toFixed(3)} R* (start ${s.R0.toFixed(3)}), gas ${p.Tg.toFixed(0)} K, cooling ${s.envCoolRate().toPrecision(2)} K/s`,
+                 `Vapour     ${p.Pcarb.toPrecision(3)} Pa C₃, start T* ${s.T0used.toFixed(0)} K`]
+      : p.Pcarb > 0 ? [`Vapour     ${p.Pcarb.toLocaleString('en-US')} Pa C₃` + (s.pinned ? `, start T* ${s.T0used.toFixed(0)} K` : '')] : []),
     `T          ${s.T.toFixed(0)} K  (${(p.Tm - s.T).toFixed(0)} K below T_m)`,
     `Liquid     ${fmtN(s.Nl)} atoms`,
     `Core       ${fmtN(s.Ns)} sheet atoms in ${s.sheets.length} sheets (${s.nTempl} stacked)`,
@@ -823,7 +902,12 @@ function statsText() {
     `Rim        ${fmtN(s.Nrim)} atoms, ${s.plates.length} plates, shell ${s.phase >= 2 ? s.shellK + 1 : '–'}`,
     `Radius     ${(s.phase === 1 ? s.radiusA() / 10 : s.shellR / 10).toFixed(2)} nm  (start ${(s.r0A / 10).toFixed(2)} nm)`,
   ];
-  if (s.phase === 1) lines.push(`R* ${isFinite(s.Rstar) ? (s.Rstar * 1e9).toFixed(2) + ' nm' : '–'}   v_g ${s.vg.toFixed(1)} m/s   Λ ${isFinite(L) ? L.toPrecision(2) : '–'}`);
+  if (s.phase === 1) {
+    lines.push(`R* ${isFinite(s.Rstar) ? (s.Rstar * 1e9).toFixed(2) + ' nm' : '–'}   v_g ${s.vg.toFixed(1)} m/s   Λ ${isFinite(L) ? L.toPrecision(2) : '–'}`);
+    // impingement estimate: sheets meet when J v^3 t^4 ~ 1, so diameter ~ 2r Λ^(-1/4), at most the droplet
+    const D = 2 * s.radiusA() / 10 * Math.min(1, isFinite(L) && L > 0 ? Math.pow(L, -0.25) : 1);
+    if (isFinite(L)) lines.push(`Sheet size if nucleated now  ~${D.toPrecision(2)} nm across` + (L < 1 ? ' (drop-spanning)' : ''));
+  }
   else lines.push(`Diffusion length per arrival  ${s.Ldiff >= 10 ? (s.Ldiff / 10).toPrecision(3) + ' nm' : s.Ldiff.toPrecision(2) + ' Å'}`);
   if (s.phase === 1 && p.Pcarb > 0 && s.Nl >= 1) lines.push(s.capped ? 'Droplet growth stopped at the atom limit (N_after)'
     : `Liquid ${s.netRate >= 0 ? 'growing' : 'shrinking'}, ${s.netRate >= 0 ? '+' : '−'}${Math.abs(s.netRate * 1e-9).toPrecision(3)} atoms/ns net`);
@@ -861,11 +945,18 @@ function drawHUD() {
 
 // ---------- UI wiring ----------
 function showVals() {
-  const tv = Math.pow(10, parseFloat($('tau').value));
-  const vap = (parseFloat($('Pcarb').value) || 0) > 0;
+  const tv = Math.pow(10, parseFloat($('tau').value)), agb = $('setting').value === 'agb';
+  const vap = agb || (parseFloat($('Pcarb').value) || 0) > 0;
+  $('agbBox').style.display = agb ? '' : 'none';
+  ['env', 'Tamb', 'Pcarb', 'start', 'T0'].forEach(id => { $(id).disabled = agb; });
+  const Fv = Math.pow(10, parseFloat($('F').value)), st = STARS[$('star').value];
+  $('FV').textContent = Fv.toExponential(0).replace('e+', '×10^');
+  $('agbNote').textContent = `A gas parcel leaves the condensation onset at ${(Fv * 10).toExponential(1)} km/s (10 km/s × F); ` +
+    `its surroundings cool at ${(0.4 * agbTd(1, st) / st.Rstar * 1e4 * Fv).toPrecision(2)} K/s near R* (real outflow: F = 1). ` +
+    'The droplet starts where it first grows: the deepest, hottest point where carbon is supersaturated.';
   $('tauV').textContent = vap ? 'set by vapour' : fmtT(tv); $('tau').disabled = vap;
   const lamNow = parseFloat($('lam').value);
-  $('vapNote').textContent = !vap ? 'No vapour: the droplet only evaporates and cools.'
+  $('vapNote').textContent = agb ? '' : !vap ? 'No vapour: the droplet only evaporates and cools.'
     : $('start').value === 'hot' ? 'A hot droplet evaporates first, whatever the vapour pressure, until it nears T*.'
     : (lamNow < 0.55 ? 'The droplet sits at T*, where condensation heating balances its losses, and grows. At this edge cost it freezes almost at once; raise λ above about 0.6 eV/Å to watch it grow as a liquid first.'
                      : 'The droplet sits at T*, where condensation heating balances its losses, and grows as a liquid until sheets nucleate.');
@@ -876,8 +967,13 @@ function showVals() {
   $('warn').textContent = Na < Nb ? 'N_after is below N_before. Evaporation removes about a third of the atoms, and some liquid is left disordered, so the core usually holds well under N_before.' : '';
 }
 function togglePause() { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; }
-['tau', 'lam', 'dEps', 'dec', 'apf', 'Nbefore', 'Nafter', 'Pcarb'].forEach(id => $(id).addEventListener('input', showVals));
-$('start').addEventListener('change', showVals);
+['tau', 'lam', 'dEps', 'dec', 'apf', 'Nbefore', 'Nafter', 'Pcarb', 'F', 'PC1'].forEach(id => $(id).addEventListener('input', showVals));
+$('start').addEventListener('change', showVals); $('star').addEventListener('change', showVals);
+$('setting').addEventListener('change', () => {
+  // load each setting's suggested starting values
+  const agb = $('setting').value === 'agb';
+  $('Nbefore').value = agb ? 2000 : 20000; $('Nafter').value = agb ? 60000 : 40000; $('lam').value = agb ? 0.65 : 0.25;
+  showVals(); });
 $('restart').onclick = restart; $('pause').onclick = togglePause; $('resetView').onclick = resetView;
 $('cmode').onchange = recolorAll;
 $('toggle').onclick = () => $('panel').classList.toggle('hidden');
