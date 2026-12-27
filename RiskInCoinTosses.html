@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Risk in coin tosses</title>
-<meta name="claude:search" content="Interactive risk calculator that turns any probability into a number of coins landing all heads (surprisal in bits). Toss coins to feel a risk, see how many extra people out of 1,000 an action affects, add up repeated exposures, weigh a vaccine (measles, flu, shingles, rotavirus) against skipping it, and browse sourced risks by topic: vaccines, cancer, medicines, travel, gambling and lottery odds and more, each with its counts and a data link. Plum and copper coin-themed page; also a surprisal calculator or risk ladder.">
+<meta name="claude:search" content="Interactive risk calculator that turns any probability into a number of coins landing all heads (surprisal in bits). Toss coins to feel a risk, see how many extra people out of 1,000 an action affects, add up repeated exposures, weigh a vaccine (measles, flu, shingles, rotavirus) against skipping it, and browse sourced risks by topic: sport and outdoors, gambling and lottery odds, travel, food, cancer, medicines, vaccines and more, each with its counts and a data link. Plum and copper coin-themed page; also a surprisal calculator or risk ladder.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
@@ -84,7 +84,7 @@ footer{background:#2b1736;color:#f7f0fa;--link:#f3c9b0}
 <section class="zone"><div>
 <h2>Browse risks by topic</h2>
 <p>A longer bar means more coins, so a rarer event. Each entry shows the count or range behind it, who reported it, and where to find the underlying data. Check the exposure: one dose, one year and one lifetime aren’t the same thing.</p>
-<label style="max-width:420px;margin-bottom:14px">Search every topic<input id="q" type="search" placeholder="shingles, radon, roulette"></label>
+<label style="max-width:420px;margin-bottom:14px">Search every topic<input id="q" type="search" placeholder="shark, roulette, radon"></label>
 <div class="seg" id="seg" role="group" aria-label="Topic"></div>
 <div id="list"></div>
 <h3 style="margin-top:34px">Add a number you found</h3>
@@ -97,26 +97,7 @@ footer{background:#2b1736;color:#f7f0fa;--link:#f3c9b0}
 <p class="note" id="aMsg" role="status">Saved in this browser only.</p></form>
 </div></section>
 
-<section id="shot"><div>
-<h2>Get the shot, or skip it?</h2>
-<p>Skipping a shot only costs you if you catch the disease, so the answer turns on how likely that is. Pick a vaccine, then change the chance of catching it to fit your town, your year and your household. Each side counts one main kind of harm, named under the bars.</p>
-<div class="two"><div>
-<label style="margin-bottom:12px">Vaccine<select id="vPick"></select></label>
-<label style="margin-bottom:12px">Chance of catching it unvaccinated<select id="vCatch"></select></label>
-<div class="f">
-<label>That chance (%)<input id="vQ" inputmode="decimal"></label>
-<label>Protection from the shot (%)<input id="vE" inputmode="decimal"></label></div>
-<p class="note" id="vNote"></p>
-</div><div>
-<p class="big" id="vSay" aria-live="polite"></p>
-<div id="vBars"></div>
-<ul class="key" id="vKey"></ul>
-<p id="vEq"></p>
-</div></div>
-<p class="note" style="margin-top:20px">COVID shots aren’t in this list because we haven’t sourced a current figure for how many infections they prevent. For heart inflammation in men aged 18 to 29, <a href="https://www.cdc.gov/mmwr/volumes/71/wr/mm7114e1.htm">CDC counted</a> 55.3 cases per 100,000 within a week of infection, 0.9 after a first dose and 6.5 after a second, in 2021 and January 2022. On those counts, two doses come out even for this one harm if they prevent about 13 infections per 100 men.</p>
-</div></section>
-
-<section class="zone"><div class="two"><div>
+<section><div class="two"><div>
 <h2>Doing it again and again</h2>
 <p>Each time you double the number of exposures, a small risk loses one coin.</p>
 <label style="margin-bottom:12px">Example<select id="repEx"></select></label>
@@ -137,6 +118,25 @@ footer{background:#2b1736;color:#f7f0fa;--link:#f3c9b0}
 <p class="note">It opens on smallpox: about 1 death per million vaccinations, against 1 death in 3 once infected. The 100% protection is a simplification, so lower it to see the effect.</p>
 </div></div></section>
 
+<section id="shot" class="zone"><div>
+<h2>Get the shot, or skip it?</h2>
+<p>Skipping a shot only costs you if you catch the disease, so the answer turns on how likely that is. Pick a vaccine, then change the chance of catching it to fit your town, your year and your household. Each side counts one main kind of harm, named under the bars.</p>
+<div class="two"><div>
+<label style="margin-bottom:12px">Vaccine<select id="vPick"></select></label>
+<label style="margin-bottom:12px">Chance of catching it unvaccinated<select id="vCatch"></select></label>
+<div class="f">
+<label>That chance (%)<input id="vQ" inputmode="decimal"></label>
+<label>Protection from the shot (%)<input id="vE" inputmode="decimal"></label></div>
+<p class="note" id="vNote"></p>
+</div><div>
+<p class="big" id="vSay" aria-live="polite"></p>
+<div id="vBars"></div>
+<ul class="key" id="vKey"></ul>
+<p id="vEq"></p>
+</div></div>
+<p class="note" style="margin-top:20px">COVID shots aren’t in this list because we haven’t sourced a current figure for how many infections they prevent. For heart inflammation in men aged 18 to 29, <a href="https://www.cdc.gov/mmwr/volumes/71/wr/mm7114e1.htm">CDC counted</a> 55.3 cases per 100,000 within a week of infection, 0.9 after a first dose and 6.5 after a second, in 2021 and January 2022. On those counts, two doses come out even for this one harm if they prevent about 13 infections per 100 men.</p>
+</div></section>
+
 <section><div class="two"><div>
 <h2>Ask for the number</h2>
 <p>If a doctor, company or news story says “there’s a chance”, ask how many coins. Fill this in and take it with you.</p>
@@ -151,12 +151,12 @@ footer{background:#2b1736;color:#f7f0fa;--link:#f3c9b0}
 <h2>Where the numbers live</h2>
 <ul class="src">
 <li><a href="https://seer.cancer.gov/statfacts/">SEER Cancer Stat Facts</a>: the risk of each cancer before any particular exposure</li>
-<li><a href="https://www.cdc.gov/vaccine-safety-systems/vsd/index.html">Vaccine Safety Datalink</a>: studies of side effects that know how many doses were given</li>
-<li><a href="https://vaers.hhs.gov/data.html">VAERS</a>: raw reports of problems after vaccination. A report isn’t proof of cause, and there is no dose count, so it can’t give a risk by itself</li>
 <li><a href="https://injuryfacts.nsc.org/all-injuries/preventable-death-overview/odds-of-dying/">NSC Odds of Dying</a>: lifetime odds for accidents and common causes</li>
 <li><a href="https://wonder.cdc.gov/">CDC WONDER</a>: US deaths by cause, age, year and place</li>
 <li><a href="https://www.uspreventiveservicestaskforce.org/">US Preventive Services Task Force</a>: benefits and harms of screening tests</li>
 <li><a href="https://dailymed.nlm.nih.gov/">DailyMed</a>: drug labels, with side-effect rates for drug and placebo</li>
+<li><a href="https://www.cdc.gov/vaccine-safety-systems/vsd/index.html">Vaccine Safety Datalink</a>: studies of side effects that know how many doses were given</li>
+<li><a href="https://vaers.hhs.gov/data.html">VAERS</a>: raw reports of problems after vaccination. A report isn’t proof of cause, and there is no dose count, so it can’t give a risk by itself</li>
 <li><a href="https://www.cochranelibrary.com/">Cochrane Library</a>: reviews that pool the trials on a treatment</li>
 <li><a href="https://pubmed.ncbi.nlm.nih.gov/">PubMed</a>: the original studies</li>
 <li><a href="https://clinicaltrials.gov/">ClinicalTrials.gov</a>: trial results, including adverse events</li>
@@ -216,16 +216,16 @@ seer:['SEER*Explorer','https://seer.cancer.gov/statistics-network/explorer/'],
 fars:['federal crash records (FARS)','https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars'],
 storm:['NOAA Storm Events Database','https://www.ncdc.noaa.gov/stormevents/'],
 nlst:['the trial’s data archive','https://cdas.cancer.gov/nlst/']};
-const T={vax:['Vaccines','Side effects of the shots, then the diseases they prevent. The two lists count different kinds of harm, and your chance of catching each disease matters too. <a href="#shot">Weigh a shot against skipping it</a>.'],
+const T={out:['Sport and outdoors',''],
+gam:['Gambling','For the bets, these are the chances of winning. More coins means a harder win.'],
+trav:['Travel','Per trip, then over a lifetime.'],
+home:['Home and food',''],
+big:['Leading causes of death','Lifetime odds in the US, for scale.'],
 can:['Cancer','Chance of a diagnosis over a lifetime, then what some exposures do to it.'],
 test:['Tests and procedures','Harms and false alarms. Each of these also has a benefit to weigh.'],
 med:['Medicines','Yearly rates for people taking the drug, next to people who aren’t.'],
 preg:['Pregnancy and birth',''],
-trav:['Travel','Per trip, then over a lifetime.'],
-home:['Home and food',''],
-out:['Sport and outdoors',''],
-gam:['Gambling','For the bets, these are the chances of winning. More coins means a harder win.'],
-big:['Leading causes of death','Lifetime odds in the US, for scale.'],
+vax:['Vaccines','Side effects of the shots, then the diseases they prevent. The two lists count different kinds of harm, and your chance of catching each disease matters too. <a href="#shot">Weigh a shot against skipping it</a>.'],
 mine:['Your numbers','Saved in this browser only.']};
 // chance of being ahead after n even-money bets at win chance p
 const ahead=(n,p)=>{let l=n*Math.log(1-p),s=0;for(let k=0;k<=n;k++){if(k>n/2)s+=Math.exp(l);l+=Math.log((n-k)/(k+1))+Math.log(p/(1-p))}return s};
@@ -343,7 +343,7 @@ const evid=d=>`${d.e?esc(d.e)+'. ':''}${d.k?esc(d.k)+'. ':''}`;
 const trail=d=>d.c==='mine'?(d.s?'Source: '+link(d.s,d.u):'No source noted'):`Source: ${link(d.s,d.u)}${d.x?'. Data: '+link(d.x[0],d.x[1]):''}`;
 let P=1/2000,cur=null,nc=11;
 const topics=()=>Object.keys(T).filter(c=>c!=='mine'||mine.length);
-const fillTopic=()=>{const v=$('topic').value;$('topic').innerHTML=topics().map(c=>`<option value="${c}">${T[c][0]}</option>`).join('');$('topic').value=topics().includes(v)?v:'vax'};
+const fillTopic=()=>{const v=$('topic').value;$('topic').innerHTML=topics().map(c=>`<option value="${c}">${T[c][0]}</option>`).join('');$('topic').value=topics().includes(v)?v:'out'};
 const fillPick=()=>{const c=$('topic').value,gs=[...new Set(all().filter(d=>d.c===c).map(d=>d.g))];
   const o=g=>all().map((d,i)=>d.c===c&&d.g===g?`<option value="${i}">${esc(d.n)}</option>`:'').join('');
   $('pick').innerHTML='<option value="">My own number</option>'+gs.map(g=>g?`<optgroup label="${esc(g)}">${o(g)}</optgroup>`:o(g)).join('')};
@@ -352,8 +352,8 @@ const setP=(p,src)=>{
   if(!(p>0&&p<=1)){$('say').textContent='Enter a chance between 0 and 100%.';$('coins').innerHTML='';$('luck').textContent='';$('srcline').textContent='';nc=0;return}
   P=p;nc=Math.min(60,Math.round(bits(p)));
   if(src!=='one')$('oneIn').value=p<.001?Math.round(1/p):+(1/p).toPrecision(6);
-  if(src!=='pct')$('pct').value=p*100<1e-4?(p*100).toExponential(3):+(p*100).toPrecision(4);
-  $('say').textContent=nc?`1 in ${full(1/p)} is about ${nc} heads on ${nc===1?'a single toss':nc+' tosses'} (${b1(p)} bits)`:`1 in ${full(1/p)} is likelier than heads on one coin (${bits(p).toFixed(2)} bits)`;
+  if(src!=='pct')$('pct').value=p<1e-14?(p*100).toExponential(3):p*100<1e-4?(p*100).toFixed(3+Math.ceil(-Math.log10(p*100))):+(p*100).toPrecision(4);
+  $('say').textContent=nc?`1 in ${full(1/p)} is about ${nc===1?'1 head on 1 toss':nc+' heads on '+nc+' tosses'} (${b1(p)} bits)`:`1 in ${full(1/p)} is likelier than heads on one coin (${bits(p).toFixed(2)} bits)`;
   draw(Array(nc).fill(1));
   $('luck').textContent='';$('toss').disabled=$('until').disabled=!nc;
   $('srcline').innerHTML=cur?`${B[cur.b]}. ${evid(cur)}${trail(cur)}.`:'';
@@ -383,7 +383,7 @@ const C=[
 {c:'can',n:'Smoking into later life and lung cancer, men',b:.2,w:15.7,k:'UK men, by age 75. The never-smoker figure rests on very few cases, so the percentage change is shaky, but the extra number is not. Quitting before 40 avoided about 91% of the risk.',s:[S.lung]},
 {c:'can',n:'One drink a day and alcohol-related cancers, women',b:16.5,w:19,k:'Lifetime risk, compared with under one drink a week. We couldn’t open the advisory itself to check these two figures.',s:[alc]},
 {c:'can',n:'Two drinks a day and alcohol-related cancers, women',b:16.5,w:21.8,k:'Lifetime risk, compared with under one drink a week. We couldn’t open the advisory itself to check these two figures.',s:[alc]}];
-$('cmp').innerHTML='<option value="">My own numbers</option>'+['can','vax','med','test'].map(k=>`<optgroup label="${T[k][0]}">`+C.map((c,i)=>c.c===k?`<option value="${i}">${c.n}</option>`:'').join('')+'</optgroup>').join('');
+$('cmp').innerHTML='<option value="">My own numbers</option>'+['can','med','test','vax'].map(k=>`<optgroup label="${T[k][0]}">`+C.map((c,i)=>c.c===k?`<option value="${i}">${c.n}</option>`:'').join('')+'</optgroup>').join('');
 let cc=null;
 const css=v=>{const e=$('key');e.style.color=`var(${v})`;const c=getComputedStyle(e).color;e.style.color='';return c};
 const per=(x,y)=>{x=Math.abs(x);y=Math.abs(y||x);return y>=.001?`${sig(x*1000,x>=.1?3:2)} in 1,000`:y>=1e-4?`${sig(x*1e4,2)} in 10,000`:y>=1e-6?`${sig(x*1e6,2)} in a million`:`1 in ${sig(1/x,2)}`};
@@ -413,7 +413,7 @@ $('base').oninput=$('rel').oninput=()=>{own();const w=num($('base').value)*(1+nu
 $('withr').oninput=()=>{own();const r=(num($('withr').value)/num($('base').value)-1)*100;$('rel').value=isFinite(r)?tidy(r):'';calc()};
 
 // ---------- list
-let seg='vax';
+let seg='out';
 const list=()=>{
   const q=$('q').value.trim().toLowerCase(),A=all();
   $('seg').innerHTML=topics().map(c=>`<button type="button" data-b="${c}" aria-pressed="${!q&&c===seg}">${T[c][0]} (${A.filter(d=>d.c===c).length})</button>`).join('');
@@ -424,7 +424,7 @@ const list=()=>{
 };
 $('seg').onclick=e=>{const b=e.target.dataset.b;if(b){seg=b;$('q').value='';list();$('seg').querySelector(`[data-b="${b}"]`).focus({preventScroll:true})}};
 $('q').oninput=list;
-const save=()=>{let ok=1;try{localStorage.setItem('risk-coins-mine',JSON.stringify(mine))}catch(e){ok=0}const sel=cur;if(!mine.length&&seg==='mine')seg='vax';fillTopic();fillPick();$('pick').value=sel&&all().includes(sel)?all().indexOf(sel):'';list();return ok};
+const save=()=>{let ok=1;try{localStorage.setItem('risk-coins-mine',JSON.stringify(mine))}catch(e){ok=0}const sel=cur;if(!mine.length&&seg==='mine')seg='out';fillTopic();fillPick();$('pick').value=sel&&all().includes(sel)?all().indexOf(sel):'';list();return ok};
 $('list').onclick=e=>{const t=e.target.dataset;if(t.t!=null){load(all()[+t.t]);$('toss').focus({preventScroll:true});document.querySelector('header').scrollIntoView()}else if(t.x!=null){if(cur===mine[+t.x])cur=null;mine.splice(+t.x,1);save();$('aMsg').textContent='Removed.'}};
 $('add').onsubmit=e=>{e.preventDefault();const n=num($('aN').value),nm=$('aName').value.trim();
   if(!nm||!(n>=1)){$('aMsg').textContent='Give it a name and a number of 1 or more.';return}
@@ -502,7 +502,7 @@ $('card').value=`About ${v('kA')} and ${v('kO')}:
 for(const i of['kA','kO','kT','kW'])$(i).oninput=card;
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('card').value);$('copied').textContent='Copied'}catch(e){$('card').focus();$('card').select();$('copied').textContent='Selected. Press Ctrl+C or Cmd+C to copy.'}};
 
-fillTopic();load(D[0]);const c0=C.findIndex(c=>c.n.startsWith('Processed'));$('cmp').value=c0;setC(c0);list();$('repEx').value=0;setR(0);weigh();setV();card();
+fillTopic();load(D.find(d=>d.n.startsWith('Struck by lightning')));const c0=C.findIndex(c=>c.n.startsWith('Processed'));$('cmp').value=c0;setC(c0);list();$('repEx').value=0;setR(0);weigh();setV();card();
 let lw=0;const ro=new ResizeObserver(()=>{const w=$('dots').clientWidth;if(w!==lw){lw=w;calc()}});ro.observe($('dots'));
 const mo=new MutationObserver(calc);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',calc);
