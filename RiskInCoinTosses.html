@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Risk in coin tosses</title>
+<meta name="claude:search" content="Interactive risk calculator that turns any probability into a number of coins landing all heads (surprisal in bits). Toss coins to feel a risk, see how many extra people out of 1,000 an action affects, add up repeated exposures, weigh a vaccine (measles, flu, shingles, rotavirus) against skipping it, and browse sourced risks by topic: vaccines, cancer, medicines, travel, gambling and lottery odds and more, each with its counts and a data link. Plum and copper coin-themed page; also a surprisal calculator or risk ladder.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17101c);--ink:light-dark(#23152c,#f1eaf4);--soft:light-dark(#5d4d67,#bcaec5);--zone:light-dark(#f3eef6,#221829);--line:light-dark(#cfc3d6,#4a3a55);--plum:light-dark(#6d4a86,#a684c0);--cop:light-dark(#c4501b,#f0854d);--none:light-dark(#ddd5e2,#3a2d43);--link:light-dark(#5a2f7a,#d3b2ea);--field:light-dark(#fff,#17101c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+section,header,footer{padding:clamp(30px,4.5vw,64px) max(5vw,16px)}
+section>div,header>div,footer>div{max-width:1160px;margin:auto}
+h1,h2,h3{font-family:"Familjen Grotesk",system-ui,sans-serif;line-height:1.08;margin:0 0 12px;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px}
+p{margin:0 0 14px;max-width:68ch}a{color:var(--link)}
+.zone{background:var(--zone)}
+.f .wide{grid-column:span 2}@media(max-width:420px){.f .wide{grid-column:1/-1}}
+#list h3{margin:30px 0 4px}#list>p{margin-bottom:8px}
+.ev{display:block;font-size:15px;line-height:1.45;margin-top:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px 44px;align-items:start}
+label{display:block;font-weight:600;font-size:15px}
+input,select,textarea{display:block;width:100%;min-height:44px;margin-top:4px;padding:8px 11px;font-family:inherit;font-size:16px;line-height:1.4;color:var(--ink);background:var(--field);border:1px solid var(--soft);border-radius:6px}
+button{min-height:44px;padding:8px 18px;font:600 16px/1.2 "Source Sans 3",system-ui,sans-serif;border-radius:6px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
+button.go{background:#c4501b;border-color:#c4501b;color:#fff}
+:focus-visible{outline:3px solid var(--cop);outline-offset:2px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:0 0 16px;align-items:end}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.big{font:700 clamp(26px,3.6vw,38px)/1.12 "Familjen Grotesk",system-ui,sans-serif;margin:0 0 8px;text-wrap:balance}
+.note{color:var(--soft);font-size:15px}
+header{background:#2b1736;color:#f7f0fa;--soft:#cdbbd8;--ink:#f7f0fa;--field:#1d0e26;--link:#f3c9b0;--cop:#f0854d}
+header .top{max-width:60ch}
+#coins{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0;min-height:52px}
+.coin{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 21px "Familjen Grotesk",sans-serif;background:radial-gradient(circle at 34% 28%,#fff,#c9ccd3 58%,#9a9ea9);color:#33303b;box-shadow:inset 0 0 0 3px #aeb2bc,0 3px 0 #1a0b22}
+.coin.t{background:radial-gradient(circle at 34% 28%,#e79a6d,#b25a2c 60%,#84401d);color:#2a0f03;box-shadow:inset 0 0 0 3px #9b4b22,0 3px 0 #1a0b22}
+@media(prefers-reduced-motion:no-preference){.flip{animation:fl .38s ease-out backwards}@keyframes fl{from{transform:translateY(-34px) rotateX(540deg)}}}
+canvas{display:block;width:100%;background:none}
+.key{display:grid;gap:6px;margin:14px 0;padding:0;list-style:none}.key li{display:grid;grid-template-columns:16px 1fr;gap:10px;align-items:baseline}.key i{width:14px;height:14px;border-radius:50%}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.r{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,5fr) auto;gap:6px 20px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.r b{display:block;line-height:1.3}.r .bar{height:14px;background:var(--plum);border-radius:0 4px 4px 0;margin-bottom:4px}
+.r .note{font-size:14px;line-height:1.4}
+@media(max-width:640px){.r{grid-template-columns:minmax(0,1fr) auto}.r>:nth-child(2){grid-column:1/-1;grid-row:2}}
+ul.src{padding-left:20px;margin:0}ul.src li{margin-bottom:9px}
+footer{background:#2b1736;color:#f7f0fa;--link:#f3c9b0}
+.vb{margin:0 0 14px}.vb .bar{display:flex;gap:2px;height:22px;margin-top:3px}.vb i{height:100%;min-width:2px;border-radius:0 4px 4px 0}
+</style></head><body>
+
+<header><div>
+<div class="top"><h1>How many heads in a row is that risk?</h1>
+<p>Almost nothing is perfectly safe, and almost nothing is certain to hurt you. The useful question is how likely. Pick a risk, then try to toss it: all heads, first try.</p></div>
+<div class="f">
+<label class="wide">Topic<select id="topic"></select></label>
+<label class="wide">A risk to feel<select id="pick"></select></label>
+<label>Or enter: 1 chance in<input id="oneIn" inputmode="decimal" value="2000"></label>
+<label>As a percentage<input id="pct" inputmode="decimal"></label>
+</div>
+<p class="big" id="say" aria-live="polite"></p>
+<div id="coins" role="img" aria-label="Coins"></div>
+<div class="row"><button class="go" id="toss">Toss them all</button><button id="until">Keep tossing until all heads</button></div>
+<p id="luck" aria-live="polite" style="margin-top:14px;min-height:3em"></p>
+<p class="note" id="srcline" style="margin:0"></p>
+</div></header>
+
+<section><div>
+<h2>“Does it cause cancer?” is only half a question</h2>
+<p>The other half is how many extra people. Some people get the disease without the exposure, and most exposed people never do. Choose an example or type numbers from a headline.</p>
+<div class="two"><div>
+<label style="margin-bottom:12px">Example<select id="cmp"></select></label>
+<div class="f">
+<label>Risk without it (%)<input id="base" inputmode="decimal"></label>
+<label>Headline change (%)<input id="rel" inputmode="decimal"></label>
+<label>Risk with it (%)<input id="withr" inputmode="decimal"></label>
+</div>
+<p class="big" id="cmpSay" aria-live="polite"></p>
+<p id="cmpBits"></p><p id="cmpRange"></p><p class="note" id="cmpNote"></p>
+</div><div>
+<canvas id="dots" role="img"></canvas>
+<ul class="key" id="key"></ul>
+</div></div>
+</div></section>
+
+<section class="zone"><div>
+<h2>Browse risks by topic</h2>
+<p>A longer bar means more coins, so a rarer event. Each entry shows the count or range behind it, who reported it, and where to find the underlying data. Check the exposure: one dose, one year and one lifetime aren’t the same thing.</p>
+<label style="max-width:420px;margin-bottom:14px">Search every topic<input id="q" type="search" placeholder="shingles, radon, roulette"></label>
+<div class="seg" id="seg" role="group" aria-label="Topic"></div>
+<div id="list"></div>
+<h3 style="margin-top:34px">Add a number you found</h3>
+<form id="add"><div class="f">
+<label>What happens<input id="aName" maxlength="90" required></label>
+<label>1 chance in<input id="aN" inputmode="decimal" required></label>
+<label>Exposure<select id="aB"><option value="once">One time</option><option value="year">One year</option><option value="life">Lifetime</option></select></label>
+<label>Link to the data<input id="aS" maxlength="300"></label>
+<button class="go">Add to list</button></div>
+<p class="note" id="aMsg" role="status">Saved in this browser only.</p></form>
+</div></section>
+
+<section id="shot"><div>
+<h2>Get the shot, or skip it?</h2>
+<p>Skipping a shot only costs you if you catch the disease, so the answer turns on how likely that is. Pick a vaccine, then change the chance of catching it to fit your town, your year and your household. Each side counts one main kind of harm, named under the bars.</p>
+<div class="two"><div>
+<label style="margin-bottom:12px">Vaccine<select id="vPick"></select></label>
+<label style="margin-bottom:12px">Chance of catching it unvaccinated<select id="vCatch"></select></label>
+<div class="f">
+<label>That chance (%)<input id="vQ" inputmode="decimal"></label>
+<label>Protection from the shot (%)<input id="vE" inputmode="decimal"></label></div>
+<p class="note" id="vNote"></p>
+</div><div>
+<p class="big" id="vSay" aria-live="polite"></p>
+<div id="vBars"></div>
+<ul class="key" id="vKey"></ul>
+<p id="vEq"></p>
+</div></div>
+<p class="note" style="margin-top:20px">COVID shots aren’t in this list because we haven’t sourced a current figure for how many infections they prevent. For heart inflammation in men aged 18 to 29, <a href="https://www.cdc.gov/mmwr/volumes/71/wr/mm7114e1.htm">CDC counted</a> 55.3 cases per 100,000 within a week of infection, 0.9 after a first dose and 6.5 after a second, in 2021 and January 2022. On those counts, two doses come out even for this one harm if they prevent about 13 infections per 100 men.</p>
+</div></section>
+
+<section class="zone"><div class="two"><div>
+<h2>Doing it again and again</h2>
+<p>Each time you double the number of exposures, a small risk loses one coin.</p>
+<label style="margin-bottom:12px">Example<select id="repEx"></select></label>
+<div class="f">
+<label>Each time, 1 chance in<input id="repN" inputmode="decimal" value="833333"></label>
+<label>How many times<input id="repK" inputmode="decimal" value="8100"></label></div>
+<p class="big" id="repSay" aria-live="polite"></p><p id="repBits"></p>
+<p class="note" id="repNote"></p>
+</div><div>
+<h2>Act, or leave it alone?</h2>
+<p>Doing nothing carries a risk too. This finds the point where the two are equal, for the same kind of harm on both sides.</p>
+<div class="f">
+<label>Harm from acting: 1 in<input id="wA" inputmode="decimal" value="1000000"></label>
+<label>Harm if the threat reaches you: 1 in<input id="wB" inputmode="decimal" value="3"></label>
+<label>Protection from acting (%)<input id="wE" inputmode="decimal" value="100"></label>
+<label>Your guess of meeting the threat: 1 in<input id="wQ" inputmode="decimal" value="10000"></label></div>
+<p class="big" id="wSay" aria-live="polite"></p><p id="wBits"></p>
+<p class="note">It opens on smallpox: about 1 death per million vaccinations, against 1 death in 3 once infected. The 100% protection is a simplification, so lower it to see the effect.</p>
+</div></div></section>
+
+<section><div class="two"><div>
+<h2>Ask for the number</h2>
+<p>If a doctor, company or news story says “there’s a chance”, ask how many coins. Fill this in and take it with you.</p>
+<div class="f">
+<label>The action<input id="kA" value="having this CT scan"></label>
+<label>The outcome<input id="kO" value="a fatal cancer"></label>
+<label>Over what time<input id="kT" value="my lifetime"></label>
+<label>People like me<input id="kW" value="people my age and sex"></label></div>
+<label>Your questions<textarea id="card" rows="11" readonly></textarea></label>
+<div class="row" style="margin-top:10px"><button class="go" id="copy">Copy questions</button><span id="copied" role="status"></span></div>
+</div><div>
+<h2>Where the numbers live</h2>
+<ul class="src">
+<li><a href="https://seer.cancer.gov/statfacts/">SEER Cancer Stat Facts</a>: the risk of each cancer before any particular exposure</li>
+<li><a href="https://www.cdc.gov/vaccine-safety-systems/vsd/index.html">Vaccine Safety Datalink</a>: studies of side effects that know how many doses were given</li>
+<li><a href="https://vaers.hhs.gov/data.html">VAERS</a>: raw reports of problems after vaccination. A report isn’t proof of cause, and there is no dose count, so it can’t give a risk by itself</li>
+<li><a href="https://injuryfacts.nsc.org/all-injuries/preventable-death-overview/odds-of-dying/">NSC Odds of Dying</a>: lifetime odds for accidents and common causes</li>
+<li><a href="https://wonder.cdc.gov/">CDC WONDER</a>: US deaths by cause, age, year and place</li>
+<li><a href="https://www.uspreventiveservicestaskforce.org/">US Preventive Services Task Force</a>: benefits and harms of screening tests</li>
+<li><a href="https://dailymed.nlm.nih.gov/">DailyMed</a>: drug labels, with side-effect rates for drug and placebo</li>
+<li><a href="https://www.cochranelibrary.com/">Cochrane Library</a>: reviews that pool the trials on a treatment</li>
+<li><a href="https://pubmed.ncbi.nlm.nih.gov/">PubMed</a>: the original studies</li>
+<li><a href="https://clinicaltrials.gov/">ClinicalTrials.gov</a>: trial results, including adverse events</li>
+</ul>
+<h3 style="margin-top:24px">Before you trust one</h3>
+<ul class="src">
+<li>“Doubles your risk” means little until you know what is being doubled.</li>
+<li>Check who was studied, for how long, and how much exposure they had.</li>
+<li>Look for the range as well as the best estimate.</li>
+<li>A link in a population study isn’t always a cause.</li>
+<li>Ask who paid for the study, and whether others found the same.</li>
+</ul></div></div></section>
+
+<footer><div class="two"><div>
+<h2>How the coins work</h2>
+<p>Tossing n coins gives all heads 1 time in 2ⁿ. So a chance p matches n = log₂(1/p) coins, called its surprisal, in bits. For independent events that must all happen, add the coins. We round to whole coins for tossing and show the exact bits beside them.</p>
+<p>The idea and the original <a href="https://www.umsl.edu/~fraundorfp/help/surprisal.html">risk sampler</a> are by P. Fraundorf, UM-St. Louis Physics and Astronomy.</p>
+</div><div>
+<h2>What it can’t tell you</h2>
+<p>These are averages over groups, mostly in the US. Age, health, dose and habits can move your own risk a long way. Coins measure how likely an outcome is, not how bad it would be, and that judgment is yours.</p>
+<p>This helps you prepare for a conversation with a clinician. It isn’t medical advice. Figures were checked in December 2026.</p>
+</div></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),L2=Math.log2;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>{const x=parseFloat(String(v).replace(/[,\s%]/g,''));return isFinite(x)?x:NaN};
+const sig=(x,d=3)=>x>=1000?Math.round(+x.toPrecision(d)).toLocaleString('en-US'):String(+x.toPrecision(d));
+const full=x=>x>=100?Math.round(x).toLocaleString('en-US'):String(+x.toPrecision(3));
+const bits=p=>Math.max(0,-L2(p));
+const b1=p=>bits(p).toFixed(1);
+const coinsWord=n=>n===1?'1 coin':n+' coins';
+const S={
+nsc:['National Safety Council','https://injuryfacts.nsc.org/all-injuries/preventable-death-overview/odds-of-dying/'],
+mode:['National Safety Council','https://injuryfacts.nsc.org/home-and-community/safety-topics/deaths-by-transportation-mode/'],
+lung:['Crispo et al. 2004','https://pmc.ncbi.nlm.nih.gov/articles/PMC2409903/'],
+crc:['USPSTF evidence review, 2021','https://www.uspreventiveservicestaskforce.org/uspstf/document/final-evidence-summary19/colorectal-cancer-screening'],
+seer:k=>['SEER Cancer Stat Facts',`https://seer.cancer.gov/statfacts/html/${k}.html`],
+god:['Goddard et al. 2022','https://doi.org/10.1016/j.vaccine.2022.07.007'],
+flu:['CDC flu season summary','https://www.cdc.gov/flu-burden/php/data-vis-vac/2024-2025-prevented.html'],
+meas:['CDC clinical overview','https://www.cdc.gov/measles/hcp/clinical-overview/index.html'],
+shin:['CDC shingles facts','https://www.cdc.gov/shingles/data-research/index.html'],
+food:['CDC food poisoning facts','https://www.cdc.gov/food-safety/data-research/facts-stats/index.html'],
+mhra:['UK medicines regulator, 2014','https://www.gov.uk/drug-safety-update/combined-hormonal-contraceptives-and-venous-thromboembolism-review-confirms-risk-is-small'],
+mam:['Ho et al. 2022','https://doi.org/10.1001/jamanetworkopen.2022.2440'],
+down:['National Down Syndrome Society','https://ndss.org/about'],
+nws:['National Weather Service','https://www.weather.gov/safety/lightning-odds'],
+pb:['Powerball prize chart','https://www.powerball.com/powerball-prize-chart'],
+mm:['Mega Millions prize table','https://www.megamillions.com/How-to-Play.aspx'],
+ncpg:['National Council on Problem Gambling','https://www.ncpgambling.org/help-treatment/faqs-what-is-problem-gambling/'],
+calc:['Worked out by counting','']};
+const X={
+vsd:['Vaccine Safety Datalink','https://www.cdc.gov/vaccine-safety-systems/vsd/index.html'],
+won:['CDC WONDER death records','https://wonder.cdc.gov/'],
+seer:['SEER*Explorer','https://seer.cancer.gov/statistics-network/explorer/'],
+fars:['federal crash records (FARS)','https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars'],
+storm:['NOAA Storm Events Database','https://www.ncdc.noaa.gov/stormevents/'],
+nlst:['the trial’s data archive','https://cdas.cancer.gov/nlst/']};
+const T={vax:['Vaccines','Side effects of the shots, then the diseases they prevent. The two lists count different kinds of harm, and your chance of catching each disease matters too. <a href="#shot">Weigh a shot against skipping it</a>.'],
+can:['Cancer','Chance of a diagnosis over a lifetime, then what some exposures do to it.'],
+test:['Tests and procedures','Harms and false alarms. Each of these also has a benefit to weigh.'],
+med:['Medicines','Yearly rates for people taking the drug, next to people who aren’t.'],
+preg:['Pregnancy and birth',''],
+trav:['Travel','Per trip, then over a lifetime.'],
+home:['Home and food',''],
+out:['Sport and outdoors',''],
+gam:['Gambling','For the bets, these are the chances of winning. More coins means a harder win.'],
+big:['Leading causes of death','Lifetime odds in the US, for scale.'],
+mine:['Your numbers','Saved in this browser only.']};
+// chance of being ahead after n even-money bets at win chance p
+const ahead=(n,p)=>{let l=n*Math.log(1-p),s=0;for(let k=0;k<=n;k++){if(k>n/2)s+=Math.exp(l);l+=Math.log((n-k)/(k+1))+Math.log(p/(1-p))}return s};
+// topic, group, name, chance (or [cases, out of]), exposure, source, count or range, underlying data, caveat
+const D=[
+['vax','Side effects of vaccines','Severe allergic reaction, any vaccine',[33,25173965],'once',['McNeil et al. 2016','https://doi.org/10.1016/j.jaci.2015.07.048'],'33 cases in 25,173,965 doses',X.vsd,'Treatable, which is why you’re asked to wait after a shot'],
+['vax','Side effects of vaccines','Fever seizure caused by an MMR shot',1/3500,'once',['CDC Pink Book, measles','https://www.cdc.gov/pinkbook/hcp/table-of-contents/chapter-13-measles.html'],'1 in 3,000 to 4,000 doses',X.vsd,'Not linked with lasting harm'],
+['vax','Side effects of vaccines','Bowel blockage caused by rotavirus vaccine, infants',1/45000,'once',['CDC rotavirus vaccine safety','https://www.cdc.gov/vaccine-safety/vaccines/rotavirus.html'],'1 in 20,000 to 1 in 100,000 infants; bar shows the middle',['study of 1.4 million doses','https://doi.org/10.1056/NEJMoa1303164'],''],
+['vax','Side effects of vaccines','Heart inflammation, second Pfizer COVID dose, ages 18 to 39',22.4e-6,'once',S.god,'22.4 extra cases per million second doses',X.vsd,'Most stayed in the hospital a day or less. Higher in young men'],
+['vax','Side effects of vaccines','Heart inflammation, second Moderna COVID dose, ages 18 to 39',31.2e-6,'once',S.god,'31.2 extra cases per million second doses',['comparison with COVID infection','https://doi.org/10.15585/mmwr.mm7114e1'],'A CDC study found the risk higher after infection than after vaccination'],
+['vax','Side effects of vaccines','Guillain-Barré nerve disorder caused by a flu shot',1.5e-6,'once',['CDC flu vaccine safety','https://www.cdc.gov/flu/vaccine-safety/guillainbarre.html'],'1 to 2 extra cases per million doses, if any',X.vsd,'Results vary from season to season'],
+['vax','Side effects of vaccines','Guillain-Barré caused by a shingles shot, age 65 and over',3e-6,'once',['Goud et al. 2021','https://doi.org/10.1001/jamainternmed.2021.6227'],'3 extra per million doses, range 0.6 to 5.6',['the full paper, Medicare claims','https://pmc.ncbi.nlm.nih.gov/articles/PMC8561433/'],''],
+['vax','Side effects of vaccines','Death from the old smallpox vaccine',1.5e-6,'once',['CDC smallpox vaccine safety','https://www.cdc.gov/smallpox/vaccines/side-effects.html'],'1 to 2 deaths per million, from 1968 surveys',null,'No longer given routinely'],
+['vax','The diseases they prevent','Catching measles after close contact, if not immune',.9,'once',S.meas,'Up to 9 in 10',null,''],
+['vax','The diseases they prevent','Death from measles, for an infected child',2e-3,'once',S.meas,'1 to 3 per 1,000 infected children',null,''],
+['vax','The diseases they prevent','Brain swelling from measles',1e-3,'once',S.meas,'1 per 1,000 cases',null,'Often leaves permanent damage'],
+['vax','The diseases they prevent','Hospital stay from flu, once ill',[710000,51e6],'once',S.flu,'About 710,000 stays in 51 million illnesses, 2024–25',['CDC flu burden data','https://www.cdc.gov/flu-burden/php/data-vis/index.html'],'Preliminary model estimates, all ages, in a severe season'],
+['vax','The diseases they prevent','Death from flu, once ill',[45000,51e6],'once',S.flu,'About 45,000 deaths in 51 million illnesses, 2024–25',['CDC flu burden data','https://www.cdc.gov/flu-burden/php/data-vis/index.html'],'All ages together; far higher for older people'],
+['vax','The diseases they prevent','Shingles',1/3,'life',S.shin,'About 1 in 3 people',null,''],
+['vax','The diseases they prevent','Long-lasting nerve pain, once you have shingles',.14,'once',S.shin,'10% to 18% of cases; bar shows the middle',null,'Rises with age'],
+['vax','The diseases they prevent','Hospital stay for a baby with whooping cough',1/3,'once',['CDC whooping cough','https://www.cdc.gov/pertussis/signs-symptoms/index.html'],'About 1 in 3 babies under age 1 who catch it',null,'About 1 in 100 of the babies in hospital die'],
+['vax','The diseases they prevent','Paralysis or weakness from poliovirus',1/200,'once',['CDC polio','https://www.cdc.gov/polio/about/index.html'],'1 in 200 to 1 in 2,000 infections, by virus type; bar shows the higher risk',null,''],
+['vax','The diseases they prevent','Death from generalized tetanus',.1,'once',['CDC tetanus','https://www.cdc.gov/tetanus/hcp/clinical-overview/index.html'],'About 1 in 10 cases, with modern care',null,''],
+['vax','The diseases they prevent','Death from smallpox',.3,'once',['CDC smallpox','https://www.cdc.gov/smallpox/about/index.html'],'About 3 in 10 people infected',null,'Eradicated through vaccination'],
+
+['can','Before any particular exposure','Prostate cancer diagnosis, men',.132,'life',S.seer('prost'),'13.2% of men, 2021–2023 rates',X.seer,''],
+['can','Before any particular exposure','Breast cancer diagnosis, women',.13,'life',S.seer('breast'),'13.0% of women, 2021–2023 rates',X.seer,''],
+['can','Before any particular exposure','Colorectal cancer diagnosis',.039,'life',S.seer('colorect'),'3.9% of people, 2021–2023 rates',X.seer,''],
+['can','Before any particular exposure','Melanoma diagnosis',.022,'life',S.seer('melan'),'2.2% of people, 2021–2023 rates',X.seer,''],
+['can','Before any particular exposure','Non-Hodgkin lymphoma diagnosis',.02,'life',S.seer('nhl'),'2.0% of people, 2021–2023 rates',X.seer,''],
+['can','Before any particular exposure','Cervical cancer diagnosis, women',.006,'life',S.seer('cervix'),'0.6% of women, 2021–2023 rates',X.seer,''],
+['can','With an exposure','Lung cancer by 75, man who keeps smoking',.157,'life',S.lung,'15.7% in the UK, range 14.4 to 17.0%',null,'About 14% in Germany and Italy, 7% in Sweden'],
+['can','With an exposure','Lung cancer by 75, man who never smoked',.002,'life',S.lung,'0.2% in the UK, 0.6% in Germany and Italy',null,'The UK figure rests on three cases'],
+['can','With an exposure','Lung cancer from radon at 4 pCi/L, smoker',.062,'life',['EPA radon risk','https://www.epa.gov/radon/health-risk-radon'],'62 per 1,000 people exposed for life',null,'A home test finds your level'],
+['can','With an exposure','Lung cancer from radon at 4 pCi/L, never smoked',.0073,'life',['EPA radon risk','https://www.epa.gov/radon/health-risk-radon'],'7.3 per 1,000 people exposed for life',null,'A model estimate'],
+['can','With an exposure','Fatal cancer someday from one 10 mSv CT scan',1/2000,'once',['FDA','https://www.fda.gov/radiation-emitting-products/medical-x-ray-imaging/what-are-radiation-risks-ct'],'400 in 2,000 rising to 401 in 2,000',null,'A cautious model, with considerable uncertainty at low doses'],
+
+['test','False alarms','False alarm in 10 years of yearly mammograms',.496,'once',S.mam,'49.6% with 3D imaging, 56.3% with standard digital',['the full paper, 903,495 women','https://pmc.ncbi.nlm.nih.gov/articles/PMC8956976/'],'Counts any call-back that wasn’t cancer. About 36% to 38% if screened every other year'],
+['test','False alarms','Unneeded biopsy advice in 10 years of yearly mammograms',.112,'once',S.mam,'11.2% with 3D imaging, 11.7% with standard digital',['the full paper, 903,495 women','https://pmc.ncbi.nlm.nih.gov/articles/PMC8956976/'],''],
+['test','False alarms','False alarm on a lung-screening CT, per scan',.242*.964,'once',['National Lung Screening Trial, 2011','https://doi.org/10.1056/NEJMoa1102873'],'24.2% of scans positive; 96.4% of those false',X.nlst,'People at high risk from smoking. Screening cut lung cancer deaths by 20%'],
+['test','Harm from the procedure','Major bleeding from one screening colonoscopy',14.6e-4,'once',S.crc,'14.6 per 10,000, range 9.4 to 19.9',null,'From 22 studies'],
+['test','Harm from the procedure','Bowel perforation from one screening colonoscopy',3.1e-4,'once',S.crc,'3.1 per 10,000, range 2.3 to 4.0',null,'From 23 studies; rises with age'],
+['test','Harm from the procedure','Anesthesia-related death, per hospital surgical stay',8.2e-6,'once',['Li et al. 2009','https://doi.org/10.1097/aln.0b013e31819b5bdc'],'8.2 per million stays; 2,211 deaths in 1999–2005',X.won,'Higher in older patients'],
+
+['med','Birth control pills and blood clots','Blood clot, not pregnant and not on the pill',2e-4,'year',S.mhra,'2 per 10,000 women a year',null,''],
+['med','Birth control pills and blood clots','Blood clot on a levonorgestrel pill',6e-4,'year',S.mhra,'5 to 7 per 10,000 women a year',null,'Includes clots that would have happened anyway'],
+['med','Birth control pills and blood clots','Blood clot on a drospirenone or desogestrel pill',10.5e-4,'year',S.mhra,'9 to 12 per 10,000 women a year',null,'Includes clots that would have happened anyway'],
+['med','Statins','Muscle pain caused by a statin, first year',.011,'year',['Cholesterol Treatment Trialists, 2022','https://doi.org/10.1016/S0140-6736(22)01545-8'],'11 extra per 1,000 people, range 6 to 16',['the full paper, 23 blinded trials','https://pmc.ncbi.nlm.nih.gov/articles/PMC7613583/'],'About 1 in 15 of the muscle complaints on a statin were caused by it'],
+
+['preg','For the mother','Mother’s death from pregnancy or birth, per live birth',17.9e-5,'once',['CDC maternal mortality, 2024','https://www.cdc.gov/nchs/data/hestat/hestat113.htm'],'649 deaths; 17.9 per 100,000 births',X.won,'44.8 for Black women, 14.2 for white women; 62.3 at age 40 and over'],
+['preg','For the baby','Stillbirth',1/175,'once',['CDC stillbirth data','https://www.cdc.gov/stillbirth/data-research/index.html'],'About 21,000 a year, 1 in 175 births',X.won,''],
+['preg','For the baby','Down syndrome, mother aged 25',1/1200,'once',S.down,'1 in 1,200',null,''],
+['preg','For the baby','Down syndrome, mother aged 35',1/350,'once',S.down,'1 in 350',null,''],
+['preg','For the baby','Down syndrome, mother aged 40',1/100,'once',S.down,'1 in 100',null,''],
+['preg','For the baby','Miscarriage caused by amniocentesis',.0012,'once',['Salomon et al. 2019','https://doi.org/10.1002/uog.20353'],'0.12%, range none to 0.30%, against similar pregnancies',null,'0.30% when compared with all pregnancies'],
+
+['trav','Per trip','Road death, per 100 miles driven',1.2e-6,'once',['NHTSA, early 2024 estimate','https://www.nhtsa.gov/press-releases/nhtsa-estimates-39345-traffic-fatalities-2024'],'39,345 deaths; 1.20 per 100 million miles',X.fars,'Counts everyone killed on the road'],
+['trav','Per trip','Death as a car occupant, 1,000 miles',4.6e-6,'once',S.mode,'0.46 deaths per 100 million passenger miles, 2024',X.fars,''],
+['trav','Per trip','Death on a bus, 1,000 miles',9e-8,'once',S.mode,'0.009 deaths per 100 million passenger miles, 2024',X.fars,'Few deaths, so it jumps around from year to year'],
+['trav','Per trip','Death on a scheduled airline, 1,000 miles',4.6e-6/1200,'once',S.mode,'About 1,200 times lower than cars over ten years',['NTSB aviation accident data','https://www.ntsb.gov/safety/data/Pages/Data_Stats.aspx'],'Our estimate from that ratio. Data end in 2024, before the January 2025 crash in Washington'],
+['trav','Over a lifetime','Death in a motor-vehicle crash',1/101,'life',S.nsc,'1 in 101, 2024 data',X.won,''],
+['trav','Over a lifetime','Death as a pedestrian',1/492,'life',S.nsc,'1 in 492, 2024 data',X.won,''],
+['trav','Over a lifetime','Death on a motorcycle',1/726,'life',S.nsc,'1 in 726, 2024 data',X.won,'Averaged over everyone, so riders face far more'],
+['trav','Over a lifetime','Death on a bicycle',1/3093,'life',S.nsc,'1 in 3,093, 2024 data',X.won,'Averaged over everyone, riders or not'],
+
+['home','Food','Food poisoning',1/6,'year',S.food,'About 48 million illnesses a year, roughly 1 in 6 people',null,''],
+['home','Food','Death from food poisoning, once ill',[3000,48e6],'once',S.food,'About 3,000 deaths in 48 million illnesses',null,''],
+['home','Food','Fatal food reaction, for someone with a food allergy',1.81e-6,'year',['Umasunthar et al. 2013','https://doi.org/10.1111/cea.12211'],'240 deaths; 1.81 per million a year, range 0.94 to 3.45',['the full paper, 13 studies','https://pmc.ncbi.nlm.nih.gov/articles/PMC4165304/'],'3.25 per million under age 20'],
+['home','Food','Choking to death on food',1/2367,'life',S.nsc,'1 in 2,367, 2024 data',X.won,''],
+['home','Around the house','Death from a fall',1/89,'life',S.nsc,'1 in 89, 2024 data',X.won,''],
+['home','Around the house','Drowning',1/1025,'life',S.nsc,'1 in 1,025, 2024 data',X.won,''],
+['home','Around the house','Death from fire or smoke',1/1365,'life',S.nsc,'1 in 1,365, 2024 data',X.won,''],
+
+['out','Sport','Death on one skydive',[16,3.47e6],'once',['US Parachute Association, 2025','https://uspa.org/find/faqs/safety'],'16 deaths in 3.47 million jumps',null,'Half that rate in 2024'],
+['out','Sport','Cardiac arrest in a marathon or half-marathon',[176,29311597],'once',['Kim et al. 2025','https://doi.org/10.1001/jama.2025.3026'],'176 arrests among 29,311,597 finishers',['the full paper','https://pmc.ncbi.nlm.nih.gov/articles/PMC11955904/'],'About a third were fatal'],
+['out','Weather and animals','Struck by lightning, in a year',1/1222000,'year',S.nws,'1 in 1,222,000, from 2009–2018 averages',X.storm,'About 1 in 10 people struck are killed'],
+['out','Weather and animals','Death from sunstroke',1/3740,'life',S.nsc,'1 in 3,740, 2024 data',X.won,''],
+['out','Weather and animals','Death in a cataclysmic storm',1/14115,'life',S.nsc,'1 in 14,115, 2024 data',X.storm,''],
+['out','Weather and animals','Death from a dog attack',1/33899,'life',S.nsc,'1 in 33,899, 2024 data',X.won,''],
+['out','Weather and animals','Death from a bee, wasp or hornet sting',1/42626,'life',S.nsc,'1 in 42,626, 2024 data',X.won,''],
+['out','Weather and animals','Unprovoked shark bite, in a year',[25,340e6],'year',['International Shark Attack File, 2025','https://www.floridamuseum.ufl.edu/shark-attacks/yearly-worldwide-summary/'],'25 US bites, one fatal, among about 340 million people',null,'Our arithmetic, averaged over everyone, swimmers or not'],
+
+['gam','Lotteries','Powerball: jackpot',1/292201338,'once',S.pb,'1 in 292,201,338 per $2 ticket',S.calc,'69 balls choose 5, times 26'],
+['gam','Lotteries','Powerball: $1 million',1/11688053.52,'once',S.pb,'1 in 11,688,054 per $2 ticket',null,''],
+['gam','Lotteries','Powerball: $50,000',1/913129.18,'once',S.pb,'1 in 913,129 per $2 ticket',null,''],
+['gam','Lotteries','Powerball: any prize',1/24.87,'once',S.pb,'1 in 24.87 per $2 ticket',null,'Usually $4. All prizes below the jackpot pay back about 32 cents per $2 ticket'],
+['gam','Lotteries','Mega Millions: jackpot',1/290472336,'once',S.mm,'1 in 290,472,336 per $5 ticket',null,''],
+['gam','Lotteries','Mega Millions: second prize, $2 million or more',1/12629232,'once',S.mm,'1 in 12,629,232 per $5 ticket',null,''],
+['gam','Lotteries','Mega Millions: any prize',1/23.07,'once',['South Dakota Lottery','https://lottery.sd.gov/mega-millions-update/'],'1 in 23.07 per $5 ticket',null,''],
+['gam','Lotteries','Pick five numbers of 39, such as Missouri’s Show Me Cash',1/575757,'once',S.calc,'575,757 ways to choose 5 of 39',null,''],
+['gam','Lotteries','Pick three digits in exact order',1/1000,'once',S.calc,'1,000 numbers from 000 to 999',null,''],
+['gam','Casino games','Roulette: one number, American wheel',1/38,'once',S.calc,'1 slot of 38',null,'Pays 35 to 1, so the house keeps 5.3 cents of each dollar bet on average'],
+['gam','Casino games','Roulette: red, American wheel',18/38,'once',S.calc,'18 slots of 38',null,'Pays even money, so the house keeps the same 5.3 cents'],
+['gam','Casino games','Ahead after 100 even bets on red',ahead(100,18/38),'once',S.calc,'Winning more than 50 spins of 100',null,'A small edge adds up'],
+['gam','Casino games','Ahead after 1,000 even bets on red',ahead(1000,18/38),'once',S.calc,'Winning more than 500 spins of 1,000',null,''],
+['gam','Casino games','Blackjack dealt in two cards, one deck',64/1326,'once',S.calc,'64 of 1,326 two-card hands',null,''],
+['gam','Casino games','Royal flush dealt in five cards',4/2598960,'once',S.calc,'4 of 2,598,960 five-card hands',null,''],
+['gam','The harm side','Severe gambling problem, US adults',.01,'year',S.ncpg,'About 2.5 million adults, 1%',null,'Averaged over everyone, gamblers or not. Help: 1-800-522-4700'],
+['gam','The harm side','Mild or moderate gambling problem, US adults',.025,'year',S.ncpg,'About 5 to 8 million adults, 2% to 3%',null,''],
+
+['big','','Heart disease',1/6,'life',S.nsc,'1 in 6, 2024 data',X.won,''],
+['big','','Cancer, any kind',1/7,'life',S.nsc,'1 in 7, 2024 data',X.won,''],
+['big','','Stroke',1/26,'life',S.nsc,'1 in 26, 2024 data',X.won,''],
+['big','','Accidental opioid overdose',1/84,'life',S.nsc,'1 in 84, 2024 data',X.won,''],
+['big','','Fall',1/89,'life',S.nsc,'1 in 89, 2024 data',X.won,''],
+['big','','Motor-vehicle crash',1/101,'life',S.nsc,'1 in 101, 2024 data',X.won,'']
+].map(d=>({c:d[0],g:d[1],n:d[2],p:Array.isArray(d[3])?d[3][0]/d[3][1]:d[3],b:d[4],s:d[5][0],u:d[5][1],e:d[6],x:d[7]&&d[7][1]?d[7]:null,k:d[8]}));
+const B={once:'Each time',year:'In one year',life:'Over a lifetime'};
+let mine=[];try{mine=JSON.parse(localStorage.getItem('risk-coins-mine')||'[]').filter(d=>d&&d.p>0&&d.p<=1&&B[d.b]).map(d=>({...d,c:'mine',g:'',k:''}))}catch(e){}
+const all=()=>D.concat(mine);
+
+// ---------- coins
+const link=(s,u)=>u?`<a href="${esc(u)}">${esc(s)}</a>`:esc(s);
+const evid=d=>`${d.e?esc(d.e)+'. ':''}${d.k?esc(d.k)+'. ':''}`;
+const trail=d=>d.c==='mine'?(d.s?'Source: '+link(d.s,d.u):'No source noted'):`Source: ${link(d.s,d.u)}${d.x?'. Data: '+link(d.x[0],d.x[1]):''}`;
+let P=1/2000,cur=null,nc=11;
+const topics=()=>Object.keys(T).filter(c=>c!=='mine'||mine.length);
+const fillTopic=()=>{const v=$('topic').value;$('topic').innerHTML=topics().map(c=>`<option value="${c}">${T[c][0]}</option>`).join('');$('topic').value=topics().includes(v)?v:'vax'};
+const fillPick=()=>{const c=$('topic').value,gs=[...new Set(all().filter(d=>d.c===c).map(d=>d.g))];
+  const o=g=>all().map((d,i)=>d.c===c&&d.g===g?`<option value="${i}">${esc(d.n)}</option>`:'').join('');
+  $('pick').innerHTML='<option value="">My own number</option>'+gs.map(g=>g?`<optgroup label="${esc(g)}">${o(g)}</optgroup>`:o(g)).join('')};
+const draw=(f,anim)=>{$('coins').innerHTML=f.map((h,i)=>`<span class="coin${h?'':' t'}${anim?' flip':''}" style="animation-delay:${i*22}ms">${h?'H':'T'}</span>`).join('');$('coins').setAttribute('aria-label',f.length+' coins, '+f.filter(x=>x).length+' heads')};
+const setP=(p,src)=>{
+  if(!(p>0&&p<=1)){$('say').textContent='Enter a chance between 0 and 100%.';$('coins').innerHTML='';$('luck').textContent='';$('srcline').textContent='';nc=0;return}
+  P=p;nc=Math.min(60,Math.round(bits(p)));
+  if(src!=='one')$('oneIn').value=p<.001?Math.round(1/p):+(1/p).toPrecision(6);
+  if(src!=='pct')$('pct').value=p*100<1e-4?(p*100).toExponential(3):+(p*100).toPrecision(4);
+  $('say').textContent=nc?`1 in ${full(1/p)} is about ${nc} heads on ${nc===1?'a single toss':nc+' tosses'} (${b1(p)} bits)`:`1 in ${full(1/p)} is likelier than heads on one coin (${bits(p).toFixed(2)} bits)`;
+  draw(Array(nc).fill(1));
+  $('luck').textContent='';$('toss').disabled=$('until').disabled=!nc;
+  $('srcline').innerHTML=cur?`${B[cur.b]}. ${evid(cur)}${trail(cur)}.`:'';
+};
+const load=d=>{cur=d;$('topic').value=d.c;fillPick();$('pick').value=all().indexOf(d);setP(d.p)};
+$('topic').onchange=()=>{fillPick();load(all().find(d=>d.c===$('topic').value))};
+$('pick').onchange=e=>{if(e.target.value!=='')load(all()[+e.target.value]);else{cur=null;setP(P)}};
+$('oneIn').oninput=e=>{cur=null;$('pick').value='';setP(1/num(e.target.value),'one')};
+$('pct').oninput=e=>{cur=null;$('pick').value='';setP(num(e.target.value)/100,'pct')};
+$('toss').onclick=()=>{const f=Array.from({length:nc},()=>Math.random()<.5?1:0),h=f.reduce((a,b)=>a+b,0);draw(f,1);
+  $('luck').textContent=h===nc?`All ${nc} heads on one try. That was the 1-in-${full(2**nc)} event.`:`${h} heads out of ${nc}. The rare event didn’t happen this time.`};
+const dur=s=>s<90?Math.round(s)+' seconds':s<5400?Math.round(s/60)+' minutes':s<129600?sig(s/3600,2)+' hours':s<3.2e7?sig(s/86400,2)+' days':sig(s/3.156e7,2)+' years';
+$('until').onclick=()=>{const q=2**-nc,t=Math.max(1,Math.ceil(Math.log(1-Math.random())/Math.log1p(-q)));draw(Array(nc).fill(1),1);
+  $('luck').textContent=`All heads came on try ${full(t)}. The average is ${full(1/q)}. At ten seconds a try, yours would have taken ${dur(t*10)}.`};
+
+// ---------- comparison
+const alc=['news reports of the 2025 Surgeon General’s advisory','https://www.hhs.gov/surgeongeneral/priorities/alcohol-cancer/index.html'];
+const C=[
+{c:'vax',n:'MMR vaccine and autism',b:.99,r:-7,lo:-15,hi:2,k:'All 657,461 children born in Denmark in 1999–2010. In all, 6,517 were diagnosed with autism, about 1%, which we use as the starting risk. The study found no increase after the vaccine.',s:[['Hviid et al. 2019','https://doi.org/10.7326/M18-2101']]},
+{c:'med',n:'Statins and muscle pain',b:26.6,w:27.1,lo:1,hi:6,k:'In 19 blinded trials, 16,835 of about 62,000 people on a statin reported muscle pain, and so did 16,446 of about 62,000 on a dummy pill, over about 4 years. Most of the pain wasn’t from the drug.',s:[['Cholesterol Treatment Trialists 2022','https://doi.org/10.1016/S0140-6736(22)01545-8'],['full paper','https://pmc.ncbi.nlm.nih.gov/articles/PMC7613583/']]},
+{c:'med',n:'Levonorgestrel birth control pill and blood clots, per year',b:.02,w:.06,k:'2 per 10,000 women a year without the pill, 5 to 7 with it. “Triples your risk” and “4 more in 10,000” describe the same numbers.',s:[S.mhra]},
+{c:'test',n:'Lung-screening CT and lung cancer death, per year',b:.309,w:.247,k:'Trial of 53,454 people at high risk from smoking: 309 deaths per 100,000 a year with chest X-rays, 247 with CT. Screening is the “exposure” here, and it helps. Its cost is many false alarms.',s:[['National Lung Screening Trial 2011','https://doi.org/10.1056/NEJMoa1102873'],X.nlst]},
+{c:'can',n:'Processed meat daily (50 g) and colorectal cancer',b:3.9,r:18,k:'WHO’s cancer agency estimates 18% more per 50 g eaten daily. The 3.9% starting risk is the US average, which already includes people who eat it.',s:[['WHO','https://www.who.int/features/qa/cancer-red-meat/en/'],['SEER','https://seer.cancer.gov/statfacts/html/colorect.html']]},
+{c:'can',n:'Glyphosate weedkiller and lymphoma: pooled studies',b:2,r:41,lo:13,hi:75,k:'Non-Hodgkin lymphoma in the most heavily exposed groups, from six studies pooled. Compare it with the next example. Home gardeners are usually exposed far less.',s:[['Zhang et al. 2019','https://doi.org/10.1016/j.mrrev.2019.02.001'],['SEER','https://seer.cancer.gov/statfacts/html/nhl.html']]},
+{c:'can',n:'Glyphosate weedkiller and lymphoma: farm cohort',b:2,r:-13,lo:-36,hi:20,k:'The most exposed quarter of 54,251 licensed applicators. The range spans zero, so the study found no clear effect either way. It did see a possible rise in one rare leukemia (AML) that needs confirming.',s:[['Andreotti et al. 2018','https://doi.org/10.1093/jnci/djx233'],['SEER','https://seer.cancer.gov/statfacts/html/nhl.html']]},
+{c:'can',n:'One 10 mSv CT scan and fatal cancer',b:20,w:20.05,k:'FDA puts it as 400 in 2,000 rising to 401 in 2,000, using a cautious model. A scan your doctor needs also has a benefit, which this doesn’t show.',s:[['FDA','https://www.fda.gov/radiation-emitting-products/medical-x-ray-imaging/what-are-radiation-risks-ct']]},
+{c:'can',n:'Smoking into later life and lung cancer, men',b:.2,w:15.7,k:'UK men, by age 75. The never-smoker figure rests on very few cases, so the percentage change is shaky, but the extra number is not. Quitting before 40 avoided about 91% of the risk.',s:[S.lung]},
+{c:'can',n:'One drink a day and alcohol-related cancers, women',b:16.5,w:19,k:'Lifetime risk, compared with under one drink a week. We couldn’t open the advisory itself to check these two figures.',s:[alc]},
+{c:'can',n:'Two drinks a day and alcohol-related cancers, women',b:16.5,w:21.8,k:'Lifetime risk, compared with under one drink a week. We couldn’t open the advisory itself to check these two figures.',s:[alc]}];
+$('cmp').innerHTML='<option value="">My own numbers</option>'+['can','vax','med','test'].map(k=>`<optgroup label="${T[k][0]}">`+C.map((c,i)=>c.c===k?`<option value="${i}">${c.n}</option>`:'').join('')+'</optgroup>').join('');
+let cc=null;
+const css=v=>{const e=$('key');e.style.color=`var(${v})`;const c=getComputedStyle(e).color;e.style.color='';return c};
+const per=(x,y)=>{x=Math.abs(x);y=Math.abs(y||x);return y>=.001?`${sig(x*1000,x>=.1?3:2)} in 1,000`:y>=1e-4?`${sig(x*1e4,2)} in 10,000`:y>=1e-6?`${sig(x*1e6,2)} in a million`:`1 in ${sig(1/x,2)}`};
+const calc=()=>{
+  const a=num($('base').value)/100,w=num($('withr').value)/100,cv=$('dots');
+  if(!(a>=0&&a<=1&&w>=0&&w<=1)){$('cmpSay').textContent='Enter risks between 0 and 100%.';for(const i of['cmpBits','cmpRange','cmpNote','key'])$(i).textContent='';cv.height=0;cv.style.height=0;return}
+  const d=w-a,ab=Math.abs(d),N=ab*1000<1.5&&ab>0?10000:1000;
+  const nb=Math.round(a*N),nw=Math.round(w*N),lo=Math.min(nb,nw),df=Math.abs(nw-nb);
+  $('cmpSay').textContent=ab<1e-12?'No difference in risk':cc&&cc.lo<0&&cc.hi>0?`No clear difference (best estimate ${per(d)} ${d>0?'extra':'fewer'})`:`About ${per(d)} ${d>0?'extra':'fewer'}`;
+  $('cmpBits').textContent=ab<1e-12?'':d>0?`If the exposure is the cause, the chance it does this to you is 1 in ${sig(1/d)}: ${b1(d)} bits, or about ${coinsWord(Math.round(bits(d)))} all landing heads.`:`If the difference is real, the chance it spares you is 1 in ${sig(-1/d)}: ${b1(-d)} bits.`;
+  $('cmpRange').textContent=cc&&cc.hi!=null?`The study’s own range runs from ${per(a*cc.lo/100,a*Math.min(Math.abs(cc.lo)||1,Math.abs(cc.hi)||1)/100)} ${cc.lo<0?'fewer':'extra'} to ${per(a*cc.hi/100,a*Math.min(Math.abs(cc.lo)||1,Math.abs(cc.hi)||1)/100)} ${cc.hi<0?'fewer':'extra'}.`:'';
+  $('cmpNote').innerHTML=cc?cc.k+' Sources: '+cc.s.map(s=>`<a href="${s[1]}">${s[0]}</a>`).join(', ')+'.':'';
+  const W=cv.clientWidth,cols=N===1000?40:100,rows=N/cols,g=W/cols,H=g*rows,dp=devicePixelRatio||1;
+  cv.style.height=H+'px';cv.width=W*dp;cv.height=H*dp;const x=cv.getContext('2d');x.scale(dp,dp);
+  const cN=css('--none'),cB=css('--plum'),cE=css('--cop');
+  for(let i=0;i<N;i++){const e=i>=lo&&i<lo+df,px=(i%cols+.5)*g,py=(Math.floor(i/cols)+.5)*g,r=g*(N===1000?.38:.42);x.beginPath();
+    if(e&&d<0){x.arc(px,py,r-1,0,7);x.lineWidth=Math.max(1,g*.14);x.strokeStyle=cE;x.stroke()}else{x.arc(px,py,r,0,7);x.fillStyle=e?cE:i<lo?cB:cN;x.fill()}}
+  const f=n=>n.toLocaleString('en-US');
+  cv.setAttribute('aria-label',`Of ${f(N)} people, ${f(lo)} affected either way, ${f(df)} ${d<0?'spared':'extra'}, ${f(N-lo-df)} unaffected either way`);
+  $('key').innerHTML=`<li><i style="background:var(--plum)"></i><span><b>${f(lo)}</b> of ${f(N)} people affected either way</span></li><li><i style="${d<0?'border:3px solid var(--cop)':'background:var(--cop)'}"></i><span><b>${df||(ab>0?'Fewer than 1':'0')}</b> ${d<0?'fewer with the exposure':'more with the exposure'}</span></li><li><i style="background:var(--none)"></i><span><b>${f(N-lo-df)}</b> not affected either way</span></li>`;
+};
+const tidy=v=>String(+v.toPrecision(4));
+const setC=i=>{cc=i===''?null:C[+i];if(cc){$('base').value=cc.b;const w=cc.w??cc.b*(1+cc.r/100);$('withr').value=tidy(w);$('rel').value=tidy(cc.r??(w/cc.b-1)*100)}calc()};
+const own=()=>{cc=null;$('cmp').value=''};
+$('cmp').onchange=e=>setC(e.target.value);
+$('base').oninput=$('rel').oninput=()=>{own();const w=num($('base').value)*(1+num($('rel').value)/100);$('withr').value=isFinite(w)?tidy(w):'';calc()};
+$('withr').oninput=()=>{own();const r=(num($('withr').value)/num($('base').value)-1)*100;$('rel').value=isFinite(r)?tidy(r):'';calc()};
+
+// ---------- list
+let seg='vax';
+const list=()=>{
+  const q=$('q').value.trim().toLowerCase(),A=all();
+  $('seg').innerHTML=topics().map(c=>`<button type="button" data-b="${c}" aria-pressed="${!q&&c===seg}">${T[c][0]} (${A.filter(d=>d.c===c).length})</button>`).join('');
+  const L=A.filter(d=>q?[d.n,T[d.c][0],d.g,d.k,d.s].join(' ').toLowerCase().includes(q):d.c===seg);
+  const row=d=>`<div class="r"><div><b>${esc(d.n)}</b><span class="ev">${B[d.b]}. ${evid(d)}</span><span class="note">${trail(d)}</span></div><div><div class="bar" style="width:${Math.max(.5,Math.min(100,bits(d.p)/30*100))}%"></div><span><b style="display:inline">${b1(d.p)} bits</b>, 1 in ${sig(1/d.p)}</span></div><div class="row"><button data-t="${A.indexOf(d)}" aria-label="Toss: ${esc(d.n)}">Toss</button>${mine.includes(d)?`<button data-x="${mine.indexOf(d)}" aria-label="Remove ${esc(d.n)}">Remove</button>`:''}</div></div>`;
+  const gs=[...new Set(L.map(d=>d.c+'|'+d.g))];
+  $('list').innerHTML=(q?`<p style="margin-top:20px">${L.length} found across all topics.</p>`:`<p style="margin-top:20px">${T[seg][1]}</p>`)+gs.map(k=>{const[c,g]=k.split('|'),h=q?T[c][0]+(g?': '+g:''):g;return(h?`<h3>${esc(h)}</h3>`:'')+L.filter(d=>d.c===c&&d.g===g).sort((a,b)=>b.p-a.p).map(row).join('')}).join('')+(L.length?'':'<p>Try another word, or add a number below.</p>');
+};
+$('seg').onclick=e=>{const b=e.target.dataset.b;if(b){seg=b;$('q').value='';list();$('seg').querySelector(`[data-b="${b}"]`).focus({preventScroll:true})}};
+$('q').oninput=list;
+const save=()=>{let ok=1;try{localStorage.setItem('risk-coins-mine',JSON.stringify(mine))}catch(e){ok=0}const sel=cur;if(!mine.length&&seg==='mine')seg='vax';fillTopic();fillPick();$('pick').value=sel&&all().includes(sel)?all().indexOf(sel):'';list();return ok};
+$('list').onclick=e=>{const t=e.target.dataset;if(t.t!=null){load(all()[+t.t]);$('toss').focus({preventScroll:true});document.querySelector('header').scrollIntoView()}else if(t.x!=null){if(cur===mine[+t.x])cur=null;mine.splice(+t.x,1);save();$('aMsg').textContent='Removed.'}};
+$('add').onsubmit=e=>{e.preventDefault();const n=num($('aN').value),nm=$('aName').value.trim();
+  if(!nm||!(n>=1)){$('aMsg').textContent='Give it a name and a number of 1 or more.';return}
+  const s=$('aS').value.trim();mine.push({n:nm,p:1/n,b:$('aB').value,s,u:/^https?:\/\//i.test(s)?s:'',c:'mine',g:'',k:''});seg='mine';$('q').value='';
+  const ok=save();for(const i of['aName','aN','aS'])$(i).value='';$('aMsg').textContent=`Added “${nm}”: ${b1(1/n)} bits.`+(s?'':' Add a link next time so you can check it later.')+(ok?'':' This browser won’t keep it after you leave.')};
+
+// ---------- repeat and weigh
+const R=[
+['Driving for 60 years',833333,8100,'NHTSA’s early 2024 estimate of 1.20 deaths per 100 million miles is about 1 in 833,333 per 100 miles. Driving 13,500 miles a year for 60 years is 8,100 of those. The answer lands near the National Safety Council’s separately calculated lifetime figure of 1 in 101.'],
+['A Powerball ticket every week for 50 years',292201338,2600,'That is 2,600 tickets and $5,200 at today’s price, for the chance of one jackpot.'],
+['A flu shot every year for 60 years',666667,60,'Counts a flu shot causing Guillain-Barré, at the middle of CDC’s 1 to 2 per million doses. Compare it with catching flu itself, which CDC counted 51 million times in the 2024–25 season alone.'],
+['Two skydives a month for 10 years',216875,240,'From 16 US deaths in 3.47 million jumps in 2025. In 2024 the rate was half that.']];
+$('repEx').innerHTML='<option value="">My own numbers</option>'+R.map((r,i)=>`<option value="${i}">${r[0]}</option>`).join('');
+const rep=()=>{const p=1/num($('repN').value),k=num($('repK').value);
+  if(!(p>0&&p<=1&&k>=1)){$('repSay').textContent='Enter numbers of 1 or more.';$('repBits').textContent='';return}
+  const t=p===1?1:-Math.expm1(k*Math.log1p(-p));
+  $('repSay').textContent=t>.995?'Almost certain to happen at least once':`1 in ${sig(1/t)} that it happens at least once`;
+  $('repBits').textContent=`${b1(p)} bits each time, ${b1(t)} bits after ${full(k)} times.`};
+const weigh=()=>{const a=1/num($('wA').value),b=1/num($('wB').value),e=num($('wE').value)/100,q=1/num($('wQ').value);
+  if(![a,b,q,e].every(x=>x>0&&x<=1)){$('wSay').textContent='Enter odds of 1 or more, and protection up to 100%.';$('wBits').textContent='';return}
+  const t=a/(b*e),none=q*b,act=a+q*b*(1-e);
+  $('wSay').textContent=Math.abs(act/none-1)<.02?'Too close to call at your guess':act<none?'Acting is the smaller risk at your guess':'Leaving it alone is the smaller risk at your guess';
+  $('wBits').textContent=(t>=1?'With these numbers, acting is never the smaller risk. ':`The two are equal when the chance of meeting the threat is 1 in ${sig(1/t)} (${b1(t)} bits). Any likelier than that favors acting. `)+`At your guess, the risk is 1 in ${sig(1/act)} if you act and 1 in ${sig(1/none)} if you don’t.`};
+const asm=' This treats each exposure as independent with the same risk.';
+const setR=i=>{const r=R[i];if(r){$('repN').value=r[1];$('repK').value=r[2]}$('repNote').textContent=(r?r[3]:'')+asm;rep()};
+$('repEx').onchange=e=>setR(e.target.value);
+for(const i of['repN','repK'])$(i).oninput=()=>{$('repEx').value='';$('repNote').textContent=asm;rep()};
+for(const i of['wA','wB','wE','wQ'])$(i).oninput=weigh;
+
+// ---------- shot or skip
+const kid='https://www.cdc.gov/measles/data-research/index.html',AL=33/25173965;
+// h: harm once ill, e: protection from that harm (%), s: harm caused by the whole course, q: [label, chance]
+const V=[
+{n:'Measles (MMR), two doses, child',h:434/5425,e:97,s:1/3500+2*AL,hn:'hospital stays from measles',sn:'fever seizures or severe allergic reactions from the shots',
+q:[['Ten years at 2026’s US rate',.0094],['Ten years at 2025’s US rate',.0027],['Close contact with a case',.9]],
+k:'Hospital stays: 434 of 5,425 US cases under age 20 in 2026. The yearly rates are our rough estimate: cases in children who were unvaccinated or of unknown status, divided by the 7.6% or so of 73.1 million children without the vaccine. Outbreaks are local, so your own chance could be far higher or lower. The two harms aren’t equal: these seizures aren’t linked with lasting harm, while measles also kills 1 to 3 of every 1,000 children infected.',
+s2:[['CDC measles cases',kid],['CDC measles vaccine','https://www.cdc.gov/measles/vaccines/index.html'],['CDC Pink Book','https://www.cdc.gov/pinkbook/hcp/table-of-contents/chapter-13-measles.html'],['CDC kindergarten coverage','https://www.cdc.gov/schoolvaxview/data/index.html'],['Census','https://www.census.gov/newsroom/press-releases/2025/older-adults-outnumber-children.html']]},
+{n:'Flu, one season, all ages',h:71/5100,e:41,s:1.5e-6+AL,hn:'hospital stays from flu',sn:'Guillain-Barré or severe allergic reactions from the shot',
+q:[['Typical season',.08],['Quiet season',.03],['Severe season, 2024–25',.15]],
+k:'Catch rates count vaccinated and unvaccinated people together, so skipping the shot carries a little more risk than shown. Protection is the lower of two early CDC estimates for adults in 2024–25 (41% and 55%). Hospital stays are far commoner in older people.',
+s2:[['Tokars et al. 2018','https://doi.org/10.1093/cid/cix1060'],S.flu,['CDC protection estimates','https://www.cdc.gov/mmwr/volumes/74/wr/mm7406a2.htm'],['CDC flu vaccine safety','https://www.cdc.gov/flu/vaccine-safety/guillainbarre.html']]},
+{n:'Shingles, two doses, one year, older adult',h:.14,e:76,s:2*(3e-6+AL),hn:'cases of long-lasting nerve pain',sn:'Guillain-Barré or severe allergic reactions from the shots',
+q:[['One year at CDC’s highest rate',.009],['One year at CDC’s lowest rate',.002]],
+k:'CDC gives 2 to 9 cases per 1,000 people a year, depending on age. All of the shots’ risk is counted here against a single year of protection, which understates the benefit if protection lasts longer. Protection was measured in Medicare patients over 65 in the first two years.',
+s2:[['CDC shingles overview','https://www.cdc.gov/shingles/hcp/clinical-overview/index.html'],['Izurieta et al. 2021','https://doi.org/10.1093/cid/ciab125'],['Goud et al. 2021','https://doi.org/10.1001/jamainternmed.2021.6227']]},
+{n:'Rotavirus, infant, to age 5',h:.0625/2.7,e:85,s:1/45000,hn:'hospital stays from rotavirus',sn:'bowel blockages from the vaccine',
+q:[['Before the vaccine existed',.95],['If it were ten times rarer',.095]],
+k:'Before the vaccine, 95% of US children were infected by age 5, with 55,000 to 70,000 hospital stays in 2.7 million infections a year. Vaccinated children now shield others, so today’s chance is lower. We found no current figure, and the second choice is only a what-if. Protection is the low end of CDC’s 85% to 98%.',
+s2:[['CDC Pink Book, rotavirus','https://www.cdc.gov/pinkbook/hcp/table-of-contents/chapter-19-rotavirus.html'],['CDC rotavirus vaccine','https://www.cdc.gov/rotavirus/hcp/vaccine-considerations/index.html'],['CDC vaccine safety','https://www.cdc.gov/vaccine-safety/vaccines/rotavirus.html']]}];
+$('vPick').innerHTML=V.map((v,i)=>`<option value="${i}">${v.n}</option>`).join('');
+const shot=()=>{const v=V[$('vPick').value],q=num($('vQ').value)/100,e=num($('vE').value)/100;
+  if(!(q>=0&&q<=1&&e>=0&&e<=1)){$('vSay').textContent='Enter percentages between 0 and 100.';for(const i of['vBars','vKey','vEq'])$(i).textContent='';return}
+  const M=1e6,skip=q*v.h*M,left=skip*(1-e),side=v.s*M,mx=Math.max(skip,left+side)||1,f=x=>sig(x,2);
+  $('vSay').textContent=`Per million people: about ${f(skip-left)} harms prevented, ${f(side)} caused`;
+  const bar=(n,a,b)=>`<div class="vb"><b>${n}</b>: ${f(a+b)} per million<div class="bar">${a>0?`<i style="background:var(--plum);width:${a/mx*100}%"></i>`:''}${b?`<i style="background:var(--cop);width:${b/mx*100}%"></i>`:''}</div></div>`;
+  $('vBars').innerHTML=bar('Skip it',skip,0)+bar('Get the shot',left,side);
+  $('vKey').innerHTML=`<li><i style="background:var(--plum)"></i><span>${v.hn}: ${f(skip)} if skipped, ${f(left)} with the shot</span></li><li><i style="background:var(--cop)"></i><span>${v.sn}: ${f(side)}</span></li>`;
+  const eq=e>0?v.s/(v.h*e):9;
+  $('vEq').textContent=(eq>=1?'With these numbers, the shot never comes out ahead on counts alone.':`The two counts are equal when the chance of catching it is 1 in ${sig(1/eq)} (${b1(eq)} bits). You have it at ${q>0?'1 in '+sig(1/q):'zero'}.`)+' That treats each harm as equally bad, which is for you to judge. It also leaves out the people around you, who are safer when you can’t pass the disease on.'};
+const setV=()=>{const v=V[$('vPick').value];$('vCatch').innerHTML=v.q.map((c,i)=>`<option value="${i}">${c[0]}: ${sig(c[1]*100)}%</option>`).join('')+'<option value="">My own guess</option>';
+  $('vQ').value=+(v.q[0][1]*100).toPrecision(3);$('vE').value=v.e;$('vNote').innerHTML=v.k+' Sources: '+v.s2.map(s=>link(s[0],s[1])).join(', ')+'.';shot()};
+$('vPick').onchange=setV;
+$('vCatch').onchange=e=>{const c=V[$('vPick').value].q[e.target.value];if(e.target.value!=='')$('vQ').value=+(c[1]*100).toPrecision(3);shot()};
+$('vQ').oninput=()=>{$('vCatch').value='';shot()};$('vE').oninput=shot;
+
+// ---------- question card
+const card=()=>{const v=i=>$(i).value.trim()||'…';
+$('card').value=`About ${v('kA')} and ${v('kO')}:
+1. Out of 1,000 ${v('kW')}, how many have this outcome over ${v('kT')} without it?
+2. How many out of 1,000 with it?
+3. What is the likely range, not just the best estimate?
+4. Which study is that from, and who was in it?
+5. What happens if I do nothing, or choose something else?
+6. What about me would make my risk higher or lower?`};
+for(const i of['kA','kO','kT','kW'])$(i).oninput=card;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('card').value);$('copied').textContent='Copied'}catch(e){$('card').focus();$('card').select();$('copied').textContent='Selected. Press Ctrl+C or Cmd+C to copy.'}};
+
+fillTopic();load(D[0]);const c0=C.findIndex(c=>c.n.startsWith('Processed'));$('cmp').value=c0;setC(c0);list();$('repEx').value=0;setR(0);weigh();setV();card();
+let lw=0;const ro=new ResizeObserver(()=>{const w=$('dots').clientWidth;if(w!==lw){lw=w;calc()}});ro.observe($('dots'));
+const mo=new MutationObserver(calc);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',calc);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
