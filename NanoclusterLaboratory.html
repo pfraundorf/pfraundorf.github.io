@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Nanocluster laboratory</title>
+<meta name="claude:search" content="A virtual electron microscope for working out what a tiny crystal is. Tilt a nanocluster in a goniometer and watch its diffraction pattern and lattice image change together, click spots to light up the planes that made them, then index measured spacings and angles against common crystals. A deep petrol instrument panel with a 3D stage sits above a white worksheet. Also: TEM simulator, SAED indexing, Ewald sphere, zone axis, crystallography puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1a20);--ink:light-dark(#13242b,#e6f0f3);--soft:light-dark(#4f646d,#a9bfc7);--line:light-dark(#bccbd1,#3b5560);--field:light-dark(#fff,#162a33);--red:light-dark(#a3201a,#ff9d94);--green:light-dark(#1b6a35,#8fdca6);--band:light-dark(#0f3442,#0b2833);--mark:#ffd447;--two:#ff9a86}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(16px,calc((100% - 1240px)/2))}
+header.band{background:var(--band);color:#fff;padding-top:20px}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;margin:0 0 6px}
+h2{font-size:26px;line-height:1.15;margin:0 0 12px}h3{font-size:19px;margin:0 0 4px}
+p{max-width:68ch;margin:0 0 12px}
+header p{color:#d5e6ec}a{color:inherit}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:6px 10px}
+select{max-width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+header button,header select{background:#1d4c5e;color:#fff;border-color:#4d8093}
+button[aria-pressed=true]{background:var(--mark);color:#13242b;border-color:var(--mark)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between;align-items:end;margin-bottom:14px}
+.top label{display:grid;color:#d5e6ec}
+.views{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+figure{margin:0}figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin-bottom:6px}figcaption b{white-space:nowrap}figcaption span{color:#d5e6ec;font-size:15px}
+canvas{display:block;width:100%;background:#040c10;border-radius:4px}
+#pat,#img{aspect-ratio:1}#pat{cursor:crosshair;touch-action:manipulation}
+#stage{position:relative;overflow:hidden;border-radius:4px;background:#07212b;aspect-ratio:1.28}
+#stage canvas{position:absolute;inset:0;height:100%;background:none;touch-action:pan-y;cursor:grab}
+#nogl{position:absolute;inset:0;display:grid;place-content:center;padding:24px;margin:0;text-align:center}
+.under{margin-top:10px}
+.sl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 24px;margin:14px 0 10px}
+.sl label{display:grid;grid-template-columns:1fr auto;font-size:16px}
+.sl input{grid-column:1/-1;width:100%;padding:0;border:0;background:none;accent-color:var(--mark);min-height:36px}
+.sl output{font-weight:700}
+#msg{min-height:1.55em;margin:10px 0 0;max-width:none}
+.k1,.k2{display:inline-block;min-width:24px;text-align:center;border-radius:12px;background:var(--mark);color:#13242b;font-weight:700;line-height:24px}.k2{background:var(--two)}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px 56px}
+.step{margin:0 0 24px}.step .row{margin-bottom:10px}
+main input,section input{width:5.4em}
+input[aria-invalid=true]{border:2px solid var(--red)}
+.pair{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:10px}.pair label,.cell label{display:grid;font-size:15px;color:var(--soft)}.pair input,.cell input,.cell select{color:var(--ink)}
+.cell{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:14px}
+ol{margin:0 0 10px;padding-left:22px}#kept:empty{display:none}#kept button{min-height:44px;margin-left:8px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.note{font-size:15px;color:var(--soft)}.r{color:var(--red)}.g{color:var(--green)}
+#verdict:not(:empty){font-size:18px;font-weight:700}
+section.band{border-top:1px solid var(--line)}
+summary{cursor:pointer;font-size:26px;font-weight:700;line-height:1.3;min-height:44px}
+pre{font:15px/1.5 ui-monospace,Consolas,monospace;margin:0;overflow-x:auto}
+.mats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 56px;margin-top:12px}
+dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 56px}dt{font-weight:700}dd{margin:0}
+[hidden]{display:none!important}
+@media(max-width:980px){.views{grid-template-columns:repeat(2,minmax(0,1fr))}.views figure:first-child{grid-column:1/-1}#stage{aspect-ratio:1.7}}
+@media(max-width:820px){.cols,dl,.mats{grid-template-columns:minmax(0,1fr)}.sl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#stage{aspect-ratio:1.15}.views{gap:10px}figcaption b{white-space:normal;line-height:1.2}table{font-size:15px}th,td{padding-right:8px}.top label,.top select{width:100%}}
+</style></head><body>
+<header class="band">
+<div class="top"><div><h1>Nanocluster laboratory</h1><p id="lead" style="margin:0"></p></div>
+<label for="spec">Specimen<select id="spec"></select></label></div>
+<div class="views">
+<figure><figcaption><b>Goniometer</b><span>beam comes from above</span></figcaption><div id="stage"><p id="nogl">Loading the 3D stage. The other two views already work.</p></div></figure>
+<figure><figcaption><b>Diffraction</b><span id="cPat"></span></figcaption><canvas id="pat" width="512" height="512" tabindex="0" role="img" aria-label="Live diffraction pattern. Click two spots to measure them. Arrow keys tilt and rotate the crystal."></canvas></figure>
+<figure><figcaption><b>Lattice image</b><span id="cImg"></span></figcaption><canvas id="img" width="400" height="400" role="img" aria-label="Live image of the atom columns, with the picked planes marked"></canvas></figure>
+</div>
+<div class="sl">
+<label for="tilt">Tilt<output id="oTilt"></output><input type="range" id="tilt" min="-90" max="90" step="0.1"></label>
+<label for="rot">Rotation<output id="oRot"></output><input type="range" id="rot" min="-180" max="180" step="0.1"></label>
+<label for="size">Cluster size<output id="oSize"></output><input type="range" id="size" min="10" max="50" step="1"></label>
+<label for="res">Image resolution<output id="oRes"></output><input type="range" id="res" min="0.8" max="3" step="0.1"></label>
+</div>
+<div class="row">
+<button id="bTwo">Pick two spots</button><button id="bSnap">Snap to nearest zone</button><button id="bNext">Tilt to another zone</button><button id="bRock" aria-pressed="false">Rock the stage</button>
+<select id="show" aria-label="What the stage shows"><option value="c">Show the crystal</option><option value="r">Show the reciprocal lattice</option><option value="b">Show both</option></select>
+<select id="kv" aria-label="Beam voltage"><option>300</option><option>200</option><option>100</option><option>20</option></select>
+<button id="bTop">Look down the beam</button>
+</div>
+<p id="msg" role="status"></p>
+</header>
+<main class="band"><h2 id="caseT"></h2><div class="cols">
+<div>
+<div class="step"><h3>Measure two spots</h3><p id="s1">Click two spots that are not in line with the center. Each lights up the planes that made it.</p>
+<div class="pair"><label for="d1"><span>Spacing <span class="k1">1</span></span><span><input id="d1" inputmode="decimal"> Å</span></label><label for="d2"><span>Spacing <span class="k2">2</span></span><span><input id="d2" inputmode="decimal"> Å</span></label><label for="ang"><span>Angle between</span><span><input id="ang" inputmode="decimal"> °</span></label></div>
+<div class="row"><button id="bKeep">Keep this pair</button></div></div>
+<div class="step"><h3>Do it again from another direction</h3><p>One pattern is one shadow of the crystal, and other crystals can cast a similar one. A second zone tests your guess, because the stage remembers how far you tilted between them.</p><ol id="kept"></ol></div>
+<div class="step" id="nameit"><h3>Name the lattice</h3><p>In a cubic crystal, d = a ÷ √(h² + k² + l²). The widest spacings are a/⁠√3, then a/2, for face-centered; a/⁠√2, then a/2, for body-centered; and a/⁠√3, then a/⁠√8, for diamond.</p><div class="row"><select id="gLat" aria-label="Lattice type"><option value="">Lattice type</option><option value="sc">simple cubic</option><option value="bcc">body-centered cubic</option><option value="fcc">face-centered cubic</option><option value="dia">diamond cubic</option><option value="hcp">hexagonal close-packed</option></select><label for="gA">a = <input id="gA" inputmode="decimal"> Å</label><button id="bCheck">Check</button></div><p id="verdict" role="status"></p></div>
+</div>
+<div><h3 style="font-size:22px">Suspects that still fit</h3>
+<p>Allowing <input id="tol" inputmode="decimal" aria-label="Spacing tolerance in percent"> % in spacing and <input id="atol" inputmode="decimal" aria-label="Angle tolerance in degrees"> ° in angle.</p>
+<div class="scroll"><table id="st"><thead><tr><th>Crystal</th><th>Lattice</th><th>a (Å)</th><th>Beam along</th><th>Misfit</th></tr></thead><tbody id="sb"></tbody></table></div>
+<p class="note" id="sn" style="margin-top:10px" aria-live="polite"></p><button id="bNames">Show their names</button></div>
+</div></main>
+<section class="band"><h2>Test a cell against your own data</h2>
+<p>Type a unit cell and a measured pair. The starting values are the original page’s example: a grain found in a presolar graphite onion from the Murchison meteorite, tested against chromite.</p>
+<div class="cell" id="cellf"></div>
+<div class="cell"><label for="x1">Spacing 1 (Å)<input id="x1" inputmode="decimal"></label><label for="x2">Spacing 2 (Å)<input id="x2" inputmode="decimal"></label><label for="xa">Angle (°)<input id="xa" inputmode="decimal"></label><label for="xt">Spacing ± %<input id="xt" inputmode="decimal"></label><label for="xb">Angle ± °<input id="xb" inputmode="decimal"></label></div>
+<div class="row" style="margin-bottom:14px"><button id="bUse">Use my measured pair</button><button id="bLoad">Put this cell in the microscope</button></div>
+<p id="xn" role="status" style="font-weight:700"></p>
+<div class="scroll"><table id="xT"><thead><tr><th>Spot 1</th><th>Spot 2</th><th>Beam along</th><th>Spacing errors</th><th>Angle error</th></tr></thead><tbody id="xb2"></tbody></table></div></section>
+<section class="band"><details id="hood"><summary>Under the hood: cell and orientation</summary><p id="hidden" style="margin-top:12px">Hidden while the specimen is unsolved.</p><div class="mats" id="mats"><div><h3>Oriented basis triplet (Å)</h3><pre id="m1"></pre><p class="note">Times a lattice direction [uvw], this gives x, y, z in the microscope: x along the tilt axis, z toward the electron source.</p></div><div><h3>Reciprocal basis (1/Å)</h3><pre id="m2"></pre><p class="note" id="prim">For the unknown, both tables use its smallest cell: a = b = c = 2.884 Å, with 60° angles. Spot labels use the cubic cell.</p><p class="note">Times Miller indices (hkl), this gives the spot’s position. Spots appear where z is near zero.</p></div></div></details></section>
+<section class="band"><h2>What this model does and leaves out</h2><dl>
+<div><dt>Diffraction is single scattering</dt><dd>Each spot is a structure factor times the transform of a small sphere, cut by the Ewald sphere. Smaller clusters give broader spots that survive more tilt. Real, thicker crystals scatter more than once, which can light up forbidden spots.</dd></div>
+<div><dt>The image is a projected potential</dt><dd>Atom columns are blurred to the resolution you set. Defocus and lens aberrations, which can reverse contrast in a real microscope, are not included.</dd></div>
+<div><dt>Suspects are a short list</dt><dd>A fit means “not ruled out” among the crystals on file. Spacings alone cannot tell two elements with the same lattice apart.</dd></div>
+<div><dt>Spacings are read off the screen</dt><dd>They come from the brightness center of each spot, assuming a perfectly calibrated microscope. A real calibration is often good to only 1 or 2%.</dd></div>
+</dl><p class="note" style="margin-top:22px">A new version of the <a href="https://www.umsl.edu/~fraundorfp/nanowrld/newlive/crystal3.html">Nanocluster laboratory v1.0</a>, UM-StL Physics and Astronomy, with an indexer that accepts pairs in either order and at any angle. To measure your own patterns and images, use <a href="https://claude.ai/artifact/QMaGsR3Zie5MNdQd2FNwoA">Diffraction practicals</a> and <a href="https://claude.ai/artifact/QQhPUnSx9mdeHCz5niF2yx">Image scale practicals</a>.</p></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),TAU=2*Math.PI,DEG=180/Math.PI,QMAX=1.2;
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a);
+const acosd=c=>Math.acos(Math.max(-1,Math.min(1,c)))*DEG,angle=(a,b)=>acosd(dot(a,b)/(len(a)*len(b)));
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a),mi=x=>x<0?'−'+-x:''+x,trip=(t,o,c)=>o+t.map(mi).join(' ')+c;
+const lambda=kv=>{const V=kv*1e3;return 12.2643/Math.sqrt(V*(1+.978476e-6*V))};
+// ---- lattices. Same setting as the original page: c along z, a in the xz plane
+const basisOf=([a,b,c,al,be,ga])=>{al/=DEG;be/=DEG;ga/=DEG;const cp=(Math.cos(ga)-Math.cos(al)*Math.cos(be))/(Math.sin(al)*Math.sin(be)),sp=Math.sqrt(1-cp*cp);
+ return[[a*Math.sin(be),0,a*Math.cos(be)],[b*Math.sin(al)*cp,b*Math.sin(al)*sp,b*Math.cos(al)],[0,0,c]]};
+const recipOf=B=>{const V=dot(B[0],cross(B[1],B[2]));return[cross(B[1],B[2]),cross(B[2],B[0]),cross(B[0],B[1])].map(v=>v.map(x=>x/V))};
+const comb=(M,h,k,l)=>[0,1,2].map(i=>h*M[0][i]+k*M[1][i]+l*M[2][i]);
+const CEN={P:[[0,0,0]],I:[[0,0,0],[.5,.5,.5]],F:[[0,0,0],[.5,.5,0],[.5,0,.5],[0,.5,.5]],A:[[0,0,0],[0,.5,.5]],B:[[0,0,0],[.5,0,.5]],C:[[0,0,0],[.5,.5,0]]};
+const ev=x=>x%2===0;
+const RULE={P:()=>true,I:(h,k,l)=>ev(h+k+l),F:(h,k,l)=>ev(h+k)&&ev(k+l),A:(h,k,l)=>ev(k+l),B:(h,k,l)=>ev(h+l),C:(h,k,l)=>ev(h+k),
+ dia:(h,k,l)=>ev(h+k)&&ev(k+l)&&(!ev(h)||(h+k+l)%4===0),hcp:(h,k,l)=>ev(l)||(h+2*k)%3!==0};
+// every reciprocal lattice point with q0 <= |g| <= q1. |h| can never exceed |g||a|, so no spot is missed however long the cell
+const refl=(cell,rule,q0,q1)=>{const B=basisOf(cell),R=recipOf(B),n=B.map(v=>Math.floor(q1*len(v)+1e-9)),o=[];
+ for(let h=-n[0];h<=n[0];h++)for(let k=-n[1];k<=n[1];k++)for(let l=-n[2];l<=n[2];l++){if(!(h||k||l)||!RULE[rule](h,k,l))continue;const v=comb(R,h,k,l),q=len(v);if(q>=q0&&q<=q1)o.push({i:[h,k,l],v,q})}return o};
+const zoneOf=(a,b)=>{const u=cross(a,b),g=u.reduce(gcd,0);return g?u.map(e=>e/g||0):null};
+const flip=z=>{const f=z.find(e=>e);return f<0?z.map(e=>-e||0):z};
+const nice=t=>t[0]*3+t[1]*2+t[2]+(t.every(e=>e>=0)?50:0);
+// ---- the corrected spot-pair indexer: either order, any angle, full precision
+function indexPair(cell,rule,d1,d2,ang,tol,atol){const sh=d=>refl(cell,rule,1/(d*(1+tol/100)),1/(d*(1-tol/100))).filter(r=>Math.abs(d*r.q-1)<=1),A=sh(d1),C=sh(d2),z=new Map();
+ for(const a of A)for(const b of C){const e=angle(a.v,b.v)-ang;if(Math.abs(e)>atol+1e-9)continue;const u=zoneOf(a.i,b.i);if(!u)continue;
+  const f=flip(u),key=f.join(),e1=(1/a.q/d1-1)*100,e2=(1/b.q/d2-1)*100,s=Math.hypot(e1,e2)+Math.abs(e),old=z.get(key);
+  if(!old||s<old.s-1e-6||s<old.s+1e-6&&nice(a.i)+nice(b.i)>nice(old.a)+nice(old.b))z.set(key,{a:a.i,b:b.i,z:f,e1,e2,e,s})}
+ return[...z.values()].sort((x,y)=>Math.abs(x.s-y.s)>1e-6?x.s-y.s:nice(y.z)-nice(x.z))}
+// ---- suspects: lattice and reflection rule
+const cub=a=>[a,a,a,90,90,90],hex=(a,c)=>[a,a,c,90,90,120];
+const SUS=[['Aluminum','fcc',4.0495],['Gold','fcc',4.0782],['Silver','fcc',4.0853],['Copper','fcc',3.6149],['Nickel','fcc',3.524],['Palladium','fcc',3.8907],['Platinum','fcc',3.9242],['Lead','fcc',4.9508],['Iron','bcc',2.8665],['Tungsten','bcc',3.1652],['Molybdenum','bcc',3.147],['Sodium','bcc',4.2906],['Silicon','dia',5.431],['Germanium','dia',5.6579],['Diamond','dia',3.5668],['Gallium arsenide','F',5.6533],['Silicon carbide (cubic)','F',4.3596],['Rock salt','F',5.6402],['Magnesium oxide','F',4.2117],['Chromite','F',8.39],['Magnetite','F',8.396],['Magnesium','hcp',3.2094,5.2108],['Titanium','hcp',2.9506,4.6835],['Zinc','hcp',2.6649,4.9468],['Zirconium','hcp',3.232,5.147],['Graphite','hcp',2.4612,6.7079]].map(([n,t,a,c])=>({n,t,a,cell:c?hex(a,c):cub(a),rule:{fcc:'F',bcc:'I'}[t]||t}));
+const LN={fcc:'face-centered cubic',bcc:'body-centered cubic',dia:'diamond cubic',hcp:'hexagonal',F:'cubic, face-centered cell'};
+// pairs: [{d1,d2,ang,v:[v1,v2]|null}] with v in the crystal frame, so the tilt between pairs is used too
+function fit(s,pairs,tol,atol){let best=null,steps=0;const xt=Math.max(5,atol);
+ const L=pairs.map(p=>{const f=d=>refl(s.cell,s.rule,1/(d*(1+tol/100)),1/(d*(1-tol/100))),A=f(p.d1),C=f(p.d2),o=[];for(const a of A)for(const b of C)if(Math.abs(angle(a.v,b.v)-p.ang)<=atol&&zoneOf(a.i,b.i))o.push({a,b,e:(p.d1*a.q-1)**2+(p.d2*b.q-1)**2});return o.sort((x,y)=>x.e-y.e||nice(y.a.i)+nice(y.b.i)-nice(x.a.i)-nice(x.b.i))});
+ if(L.some(l=>!l.length))return null;
+ const go=(n,as,e)=>{if(steps++>2e5||best&&e>=best.e-1e-12)return;if(n===L.length){best={as:as.slice(),e};return}
+  for(const c of L[n]){let ok=true;for(let j=0;j<n&&ok;j++){const p=pairs[j],q=pairs[n];if(!p.v||!q.v)continue;const G=[as[j].a.v,as[j].b.v],H=[c.a.v,c.b.v];
+    for(let x=0;x<2&&ok;x++)for(let y=0;y<2&&ok;y++)ok=Math.abs(angle(G[x],H[y])-angle(p.v[x],q.v[y]))<=xt;}
+   if(ok){as.push(c);go(n+1,as,e+c.e);as.pop()}}};
+ go(0,[],0);return best&&{s,z:best.as.map(o=>flip(zoneOf(o.a.i,o.b.i))),e:Math.sqrt(best.e/(2*pairs.length))*100}}
+// ---- specimens
+const Zn={Au:79,W:74,Mg:12,Si:14,C:6,Fe:26,Cr:24,O:8,X:47};
+const uniq=l=>{const s=new Set();return l.filter(p=>{const k=p.slice(1).map(x=>Math.round((((x%1)+1)%1)*1e4)%1e4).join();return s.has(k)?0:s.add(k)})};
+const spin=(e,x)=>[[x,x,x],[.75-x,.25-x,x+.5],[.25-x,x+.5,.75-x],[x+.5,.75-x,.25-x],[x+.75,x+.25,.5-x],[-x,-x,-x],[x+.25,.5-x,x+.75],[.5-x,x+.75,x+.25]].map(p=>[e,...p]);
+const cen=(l,c)=>uniq(CEN[c].flatMap(t=>l.map(([e,x,y,z])=>[e,x+t[0],y+t[1],z+t[2]])));
+const SPEC={
+ q:{n:'Challenge #1: unknown',cell:[2.884,2.884,2.884,60,60,60],at:[['X',0,0,0]],mystery:true},
+ au:{n:'Gold',cell:cub(4.0782),at:cen([['Au',0,0,0]],'F')},
+ w:{n:'Tungsten',cell:cub(3.1652),at:cen([['W',0,0,0]],'I')},
+ mg:{n:'Magnesium',cell:hex(3.2094,5.2108),at:[['Mg',1/3,2/3,.25],['Mg',2/3,1/3,.75]]},
+ si:{n:'Silicon',cell:cub(5.431),at:cen([['Si',0,0,0],['Si',.25,.25,.25]],'F')},
+ c:{n:'Graphite',cell:hex(2.4612,6.7079),at:[['C',0,0,0],['C',0,0,.5],['C',1/3,2/3,0],['C',2/3,1/3,.5]]},
+ cr:{n:'Chromite (FeCr₂O₄)',cell:cub(8.39),at:cen([...spin('Fe',.125),...spin('Cr',.5),...spin('O',.2627)],'F')},
+ me:{n:'Your cell',cell:cub(4),at:[['X',0,0,0]],mine:true}};
+// screened-Coulomb (Wentzel) electron scattering, with a typical thermal damping
+const fe=(Z,q)=>{const k=1/(.4685*Z**(-1/3));return Z/((TAU*q)**2+k*k)*Math.exp(-.15*q*q)};
+// ---- state
+const S={sp:'q',tilt:0,rot:0,D:30,res:1.4,kv:300,show:'c',solved:false},kept=[];let G=[],Fmax=1,atoms=null,B0=null,R0=null,ex=[],pk=[],moved=false;
+const spec=()=>SPEC[S.sp],secret=()=>spec().mystery&&!S.solved;let names=false;
+// the unknown is held in its primitive cell; once solved, spots and zones are named in the usual cubic cell
+const hkl=([h,k,l])=>spec().mystery?[l-h-k,k-h-l,h-k-l].map(x=>x||0):[h,k,l],uvw=([u,v,w])=>{if(!spec().mystery)return[u,v,w];const c=[-u-v,-u-w,-v-w],g=c.reduce(gcd,0);return c.map(x=>x/g||0)};
+const rotM=(t,r)=>{t/=DEG;r/=DEG;const c=Math.cos(r),s=Math.sin(r),C=Math.cos(t),N=Math.sin(t);return[[c,-s,0],[C*s,C*c,-N],[N*s,N*c,C]]};// tilt about x, after rotation about z
+const app=(M,v)=>[dot(M[0],v),dot(M[1],v),dot(M[2],v)],inv=(M,v)=>[0,1,2].map(i=>M[0][i]*v[0]+M[1][i]*v[1]+M[2][i]*v[2]);
+function loadG(){const s=spec();B0=basisOf(s.cell);R0=recipOf(B0);G=refl(s.cell,'P',0,QMAX*1.45);Fmax=0;
+ for(const g of G){let a=0,b=0;for(const[e,x,y,z]of s.at){const p=TAU*(g.i[0]*x+g.i[1]*y+g.i[2]*z),f=fe(Zn[e],g.q);a+=f*Math.cos(p);b+=f*Math.sin(p)}g.F2=a*a+b*b;Fmax=Math.max(Fmax,g.F2)}
+ G=G.filter(g=>g.F2>Fmax*1e-5)}
+function loadAtoms(){const s=spec(),R=S.D/2,n=R0.map(v=>Math.ceil(R*len(v))+1),o=[];
+ for(let i=-n[0];i<=n[0];i++)for(let j=-n[1];j<=n[1];j++)for(let k=-n[2];k<=n[2];k++)for(const[e,x,y,z]of s.at){const p=comb(B0,i+x,j+y,k+z);if(len(p)<=R)o.push([...p,e])}atoms=o}
+// ---- diffraction: structure factor times the transform of a sphere, sampled on the Ewald sphere
+const N=512,I=new Float32Array(N*N),pc=$('pat').getContext('2d'),pd=pc.createImageData(N,N),PX=N/(2*QMAX);
+const PHI=new Float32Array(2001);for(let i=0;i<=2000;i++){const u=i*.01;PHI[i]=u<.02?1:(3*(Math.sin(u)-u*Math.cos(u))/u**3)**2}
+const TONE=new Uint8Array(4097);for(let i=0;i<=4096;i++)TONE[i]=Math.min(255,275*(i/4096)**.4);
+function drawPat(){const M=rotM(S.tilt,S.rot),lam=lambda(S.kv),R=S.D/2,cut=2.4/S.D;I.fill(0);ex=[];
+ const splat=(p,w)=>{const x0=N/2+p[0]*PX,y0=N/2-p[1]*PX,r=cut*PX;for(let y=Math.max(0,Math.ceil(y0-r));y<=Math.min(N-1,y0+r);y++)for(let x=Math.max(0,Math.ceil(x0-r));x<=Math.min(N-1,x0+r);x++){const kx=(x-N/2)/PX,ky=(N/2-y)/PX,dz=lam*(kx*kx+ky*ky)/2-p[2],q=Math.sqrt((kx-p[0])**2+(ky-p[1])**2+dz*dz);if(q<cut)I[y*N+x]+=w*PHI[TAU*q*R*100|0]}};
+ splat([0,0,0],6);
+ for(const g of G){const p=app(M,g.v),z=lam*(p[0]*p[0]+p[1]*p[1])/2-p[2];if(Math.abs(z)>cut||Math.hypot(p[0],p[1])>QMAX*1.42)continue;const w=g.F2/Fmax;splat(p,w);const s=w*PHI[Math.min(2000,TAU*Math.abs(z)*R*100|0)];if(s>.004)ex.push({g,p,s})}
+ const d=pd.data;for(let i=0;i<N*N;i++){const t=TONE[Math.min(4096,I[i]*4096|0)];d[4*i]=4+t*.86;d[4*i+1]=12+t*.95;d[4*i+2]=16+t*.8;d[4*i+3]=255}
+ pc.putImageData(pd,0,0);
+ const k=N/($('pat').clientWidth||N);pc.lineWidth=2*k;pc.font=`700 ${16*k}px "Atkinson Hyperlegible",sans-serif`;
+ pk.forEach((o,i)=>{const p=app(M,o.g.v),x=N/2+p[0]*PX,y=N/2-p[1]*PX,on=ex.some(e=>e.g===o.g),r=11*k;pc.strokeStyle=pc.fillStyle=i?'#ff9a86':'#ffd447';pc.globalAlpha=on?1:Math.max(.15,.7-Math.abs(p[2])*4);pc.setLineDash(on?[]:[4*k,4*k]);pc.beginPath();pc.arc(x,y,r,0,7);pc.stroke();pc.fillText(secret()?i+1:trip(hkl(o.g.i),'(',')'),Math.min(x+r+2*k,N-40*k),Math.max(18*k,y-r*.5));pc.globalAlpha=1;pc.setLineDash([])})}
+// ---- image: atom columns blurred to the chosen resolution (contrast e^-2 at that spacing)
+const NI=400,IM=new Float32Array(NI*NI),ic=$('img').getContext('2d'),id=ic.createImageData(NI,NI);
+function drawImg(){const M=rotM(S.tilt,S.rot),W=Math.max(20,S.D*1.2),px=NI/W,s=S.res/Math.PI*px,r=Math.ceil(3*s),k2=1/(2*s*s);IM.fill(0);
+ for(const a of atoms){const x0=NI/2+dot(M[0],a)*px,y0=NI/2-dot(M[1],a)*px,w=Zn[a[3]];const X0=Math.max(0,Math.ceil(x0-r)),X1=Math.min(NI-1,x0+r);for(let y=Math.max(0,Math.ceil(y0-r));y<=Math.min(NI-1,y0+r);y++){const wy=w*Math.exp(-((y-y0)**2)*k2);for(let x=X0;x<=X1;x++)IM[y*NI+x]+=wy*Math.exp(-((x-x0)**2)*k2)}}
+ let m=0;for(const v of IM)if(v>m)m=v;const d=id.data;for(let i=0;i<NI*NI;i++){const t=IM[i]/m;d[4*i]=5+225*t;d[4*i+1]=16+230*t;d[4*i+2]=20+225*t;d[4*i+3]=255}ic.putImageData(id,0,0);
+ const k=NI/($('img').clientWidth||NI);pk.forEach((o,i)=>{const p=app(M,o.g.v),q=Math.hypot(p[0],p[1]);if(q<.15)return;const f=Math.max(0,1-Math.abs(p[2])/q*4);if(!f)return;const ux=p[0]/q,uy=-p[1]/q,sp=px/q,h=Math.min(NI,S.D*px)*.5;
+  ic.strokeStyle=i?'#ff9a86':'#ffd447';ic.lineWidth=1.3*k;ic.globalAlpha=.75*f;ic.beginPath();for(let n=-Math.floor(h/sp);n<=h/sp;n++){const c=Math.sqrt(Math.max(0,h*h-n*n*sp*sp));const cx=NI/2+ux*n*sp,cy=NI/2+uy*n*sp;ic.moveTo(cx-uy*c,cy+ux*c);ic.lineTo(cx+uy*c,cy-ux*c)}ic.stroke();ic.globalAlpha=1});
+ const bar=W>40?10:5;ic.fillStyle='#fff';ic.fillRect(14*k,NI-16*k,bar*px,4*k);$('cImg').textContent=`bar ${bar} Å`}
+// ---- the stage in 3D. World unit: 25 Å; reciprocal lattice: 1/Å is 1.05 units
+let T=null,view={az:-62,el:20,r:6.3};
+function init3(){if(!window.THREE)return;let rn;try{rn=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){return}
+ $('nogl').remove();const el=rn.domElement;$('stage').append(el);el.tabIndex=0;el.setAttribute('role','img');el.setAttribute('aria-label','3D goniometer. Drag to walk around it, plus and minus to zoom.');rn.setPixelRatio(Math.min(2,devicePixelRatio||1));rn.outputEncoding=THREE.sRGBEncoding;
+ const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(34,1,.1,50);cam.up.set(0,0,1);
+ sc.add(new THREE.HemisphereLight(0xe8f6ff,0x24404c,.85));const L=new THREE.DirectionalLight(0xffffff,.8);L.position.set(-3,-4,6);sc.add(L);
+ const metal=new THREE.MeshStandardMaterial({color:0x9fb6bf,roughness:.45,metalness:.35}),dark=new THREE.MeshStandardMaterial({color:0x47707f,roughness:.6}),mesh=(g,m,p)=>{const o=new THREE.Mesh(g,m);if(p)o.position.set(...p);return o};
+ const tiltG=new THREE.Group(),rotG=new THREE.Group();sc.add(tiltG);tiltG.add(rotG);
+ tiltG.add(mesh(new THREE.TorusGeometry(1.62,.05,10,90),metal));for(const s of[-1,1]){const a=mesh(new THREE.CylinderGeometry(.055,.055,.55,16),metal,[s*1.92,0,0]);a.rotation.z=Math.PI/2;tiltG.add(a);const b=mesh(new THREE.BoxGeometry(.2,.36,.36),dark,[s*2.25,0,0]);sc.add(b);sc.add(mesh(new THREE.CylinderGeometry(.06,.09,1.9,14).rotateX(Math.PI/2),dark,[s*2.25,0,-1.05]))}
+ rotG.add(mesh(new THREE.TorusGeometry(1.47,.03,8,90),dark));for(let i=0;i<12;i++){const a=i*Math.PI/6,t=mesh(new THREE.BoxGeometry(i?.1:.2,.025,.03),metal,[1.41*Math.cos(a),1.41*Math.sin(a),0]);t.rotation.z=a;rotG.add(t)}
+ const base=mesh(new THREE.BoxGeometry(4.9,3,.08),dark,[0,0,-2.05]);sc.add(base);
+ const tex=new THREE.CanvasTexture($('pat'));tex.encoding=THREE.sRGBEncoding;sc.add(mesh(new THREE.PlaneGeometry(2.7,2.7),new THREE.MeshBasicMaterial({map:tex}),[0,0,-2]));
+ sc.add(mesh(new THREE.CylinderGeometry(.05,.05,2.6,16,1,true).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xdffbe6,transparent:true,opacity:.35,depthWrite:false}),[0,0,1.5]));
+ const rays=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.55,depthWrite:false}));rays.frustumCulled=false;sc.add(rays);
+ const ew=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0x8fdcf0,transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false}));sc.add(ew);
+ T={rn,sc,cam,tiltG,rotG,tex,rays,ew,cry:new THREE.Group(),rec:new THREE.Group(),pl:new THREE.Group(),el};rotG.add(T.cry,T.rec,T.pl);
+ let g=null;el.addEventListener('pointerdown',e=>{g=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId);el.style.cursor='grabbing'});el.addEventListener('pointermove',e=>{if(!g)return;view.az-=(e.clientX-g[0])*.4;view.el=Math.max(-20,Math.min(89.9,view.el+(e.clientY-g[1])*.4));g=[e.clientX,e.clientY];need('v')});
+ const up=()=>{g=null;el.style.cursor=''};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ const zoom=f=>{view.r=Math.max(2.4,Math.min(11,view.r*f));need('v')};el.addEventListener('wheel',e=>{if(document.activeElement!==el)return;e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+ el.addEventListener('keydown',e=>{const k=e.key;if(k==='+'||k==='=')zoom(.9);else if(k==='-')zoom(1.1);else if(k==='ArrowLeft')view.az-=5;else if(k==='ArrowRight')view.az+=5;else if(k==='ArrowUp')view.el=Math.min(89.9,view.el+5);else if(k==='ArrowDown')view.el=Math.max(-20,view.el-5);else return;e.preventDefault();need('v')});
+ el.addEventListener('webglcontextlost',e=>e.preventDefault());const rs=new ResizeObserver(()=>need('v'));rs.observe($('stage'))}
+const clear=g=>{while(g.children.length){const c=g.children.pop();c.parent=null;c.geometry&&c.geometry!==ball&&c.geometry.dispose();c.material&&c.material.dispose()}};
+const ball=window.THREE&&new THREE.SphereGeometry(1,14,10),RC=1.05,COL={X:0xd9dfe2,Au:0xe8b93c,W:0xa9b8c6,Mg:0xb9d7b2,Si:0x8fb3d9,C:0x9aa4a8,Fe:0xd9804a,Cr:0x7fc1b5,O:0xe05c50},RAD={O:.45,C:.5,Cr:.5,Fe:.55};
+const inst=(g,mat,pts)=>{const m=new THREE.InstancedMesh(ball,mat,pts.length),o=new THREE.Matrix4();pts.forEach((p,i)=>{o.makeScale(p[3],p[3],p[3]);o.setPosition(p[0],p[1],p[2]);m.setMatrixAt(i,o)});m.frustumCulled=false;g.add(m);return m};
+function build3(){if(!T)return;clear(T.cry);clear(T.rec);T.cry.visible=S.show!=='r';T.rec.visible=T.ew.visible=S.show!=='c';const rr=spec().mystery||spec().mine?.85:null;
+ for(const e of new Set(atoms.map(a=>a[3])))inst(T.cry,new THREE.MeshStandardMaterial({color:COL[e],roughness:.45}),atoms.filter(a=>a[3]===e).map(a=>[a[0]/25,a[1]/25,a[2]/25,(rr||RAD[e]||.85)/25]));
+ if(S.show!=='c'){const g=G.filter(g=>g.q<=QMAX);T.recG=g;T.recM=inst(T.rec,new THREE.MeshBasicMaterial({color:0xffffff}),g.map(g=>[...g.v.map(x=>x*RC),.012+.024*Math.sqrt(g.F2/Fmax)]));inst(T.rec,new THREE.MeshBasicMaterial({color:0xffffff}),[[0,0,0,.04]]);
+  const lam=lambda(S.kv),v=[],ix=[];for(let i=0;i<=10;i++)for(let j=0;j<=48;j++){const r=QMAX*i/10,a=j*TAU/48;v.push(r*Math.cos(a)*RC,r*Math.sin(a)*RC,lam*r*r/2*RC);if(i<10&&j<48){const p=i*49+j;ix.push(p,p+1,p+49,p+1,p+50,p+49)}}T.ew.geometry.dispose();T.ew.geometry=new THREE.BufferGeometry();T.ew.geometry.setAttribute('position',new THREE.Float32BufferAttribute(v,3));T.ew.geometry.setIndex(ix)}}
+function planes3(){if(!T)return;clear(T.pl);const R=S.D/2;pk.forEach((o,i)=>{const d=1/o.g.q,n=new THREE.Vector3(...o.g.v).normalize(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n);for(let k=-Math.floor(R/d);k<=R/d;k++){const r=Math.sqrt(R*R-(k*d)**2)+1.5,m=new THREE.Mesh(new THREE.CircleGeometry(r/25,40),new THREE.MeshBasicMaterial({color:i?0xff9a86:0xffd447,transparent:true,opacity:pk.length>1?.2:.3,side:THREE.DoubleSide,depthWrite:false}));m.position.copy(n).multiplyScalar(k*d/25);m.quaternion.copy(q);T.pl.add(m)}});T.pl.visible=S.show!=='r'}
+function draw3(){if(!T)return;T.tiltG.rotation.x=S.tilt/DEG;T.rotG.rotation.z=S.rot/DEG;T.tex.needsUpdate=true;
+ const v=[],c=[];for(const e of ex){const j=pk.findIndex(o=>o.g===e.g),w=j<0?Math.min(1,.12+e.s**.5):1,k=j<0?[.75*w,.95*w,.8*w]:j?[1,.6,.52]:[1,.83,.28];if(Math.max(Math.abs(e.p[0]),Math.abs(e.p[1]))>QMAX)continue;v.push(0,0,0,e.p[0]*1.35/QMAX,e.p[1]*1.35/QMAX,-1.995);c.push(...k,...k)}v.push(0,0,0,0,0,-1.995);c.push(1,1,1,1,1,1);
+ T.rays.geometry.dispose();T.rays.geometry=new THREE.BufferGeometry();T.rays.geometry.setAttribute('position',new THREE.Float32BufferAttribute(v,3));T.rays.geometry.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+ if(S.show!=='c'&&T.recM){const lit=new Map(ex.map(e=>[e.g,e.s])),q=new THREE.Color();T.recG.forEach((g,i)=>{const j=pk.findIndex(o=>o.g===g);j>=0?q.set(j?0xff9a86:0xffd447):lit.has(g)?q.setRGB(.75,1,.8):q.setRGB(.2,.36,.42);T.recM.setColorAt(i,q)});T.recM.instanceColor.needsUpdate=true}}
+function render3(){if(!T)return;const b=$('stage'),w=b.clientWidth,h=b.clientHeight;if(!w)return;if(T.w!==w||T.h!==h){T.rn.setSize(w,h,false);T.w=w;T.h=h;T.cam.aspect=w/h}T.cam.fov=w/h<1.25?40:34;T.cam.updateProjectionMatrix();const a=view.az/DEG,e=view.el/DEG;T.cam.position.set(view.r*Math.cos(e)*Math.cos(a),view.r*Math.cos(e)*Math.sin(a),view.r*Math.sin(e)-.35);T.cam.lookAt(0,0,-.35);T.rn.render(T.sc,T.cam)}
+// ---- frame loop: work only when something changed
+const dirty=new Set();let raf=0,rock=false,anim=null,last=0;
+function need(...k){k.forEach(x=>dirty.add(x));if(!raf)raf=requestAnimationFrame(tick)}
+function flush(){const h=k=>dirty.has(k);if(h('spec'))loadG();if(h('spec')||h('size'))loadAtoms();const s=h('spec')||h('size')||h('stage')||h('pick')||h('beam');if(s)drawPat();if(s||h('img'))drawImg();if(h('spec')||h('size')||h('beam')||h('show'))build3();if(h('spec')||h('size')||h('pick')||h('show'))planes3();if(s||h('show'))draw3();if(s)labels();dirty.clear();render3()}
+function tick(t){raf=0;const dt=Math.min(.05,(t-last)/1e3||0);last=t;
+ if(anim){anim.u=Math.min(1,anim.u+dt/1.6);const e=anim.u*anim.u*(3-2*anim.u);S.tilt=anim.a[0]+(anim.b[0]-anim.a[0])*e;S.rot=anim.a[1]+(anim.b[1]-anim.a[1])*e;dirty.add('stage');if(anim.u>=1){const f=anim.f;anim=null;S.rot=wrap(S.rot);f&&f()}}
+ else if(rock){rock.t+=dt;S.tilt=rock.c+12*Math.sin(rock.t*.7);if(Math.abs(S.tilt)>90)S.tilt=Math.sign(S.tilt)*90;dirty.add('stage')}
+ flush();if(anim||rock)need()}
+const wrap=r=>((r+180)%360+360)%360-180;
+function labels(){$('tilt').value=S.tilt;$('rot').value=S.rot;$('oTilt').textContent=mi(+S.tilt.toFixed(1))+'°';$('oRot').textContent=mi(+S.rot.toFixed(1))+'°';$('oSize').textContent=(S.D/10).toFixed(1)+' nm, '+atoms.length+' atoms';$('oRes').textContent=S.res.toFixed(1)+' Å';$('cPat').textContent=`${2*QMAX} /Å wide`;
+ $('hidden').hidden=!secret();$('mats').hidden=secret();$('prim').hidden=!spec().mystery;if(!secret()){const M=rotM(S.tilt,S.rot),f=(B,n)=>{const c=B.map(v=>app(M,v));return['x','y','z'].map((a,i)=>a+'  '+c.map(v=>v[i].toFixed(n).replace(/^-(0\.0+)$/,'$1').padStart(9)).join('')).join('\n')};$('m1').textContent='          a        b        c\n'+f(B0,3);$('m2').textContent='         a*       b*       c*\n'+f(R0,4)}}
+const say=t=>$('msg').textContent=t;
+// ---- picking and measuring
+function measure(p){const r=Math.max(3,.75/S.D*PX),x0=N/2+p[0]*PX,y0=N/2-p[1]*PX;let s=0,a=0,b=0;for(let y=Math.max(0,Math.ceil(y0-r));y<=Math.min(N-1,y0+r);y++)for(let x=Math.max(0,Math.ceil(x0-r));x<=Math.min(N-1,x0+r);x++)if(Math.hypot(x-x0,y-y0)<=r){const w=I[y*N+x];s+=w;a+=w*x;b+=w*y}return s?[(a/s-N/2)/PX,(N/2-b/s)/PX]:null}
+function pick(e){const v=measure(e.p);if(!v)return;const M=rotM(S.tilt,S.rot),q=Math.hypot(...v);if(pk.length===2)pk=[];if(pk[0]&&pk[0].g===e.g)return say('That spot is already picked. Choose a different one.');
+ pk.push({g:e.g,m:v,d:1/q,c:inv(M,[v[0],v[1],lambda(S.kv)*q*q/2]),st:[S.tilt,S.rot]});
+ if(pk.length===2&&(pk[0].st[0]!==S.tilt||pk[0].st[1]!==S.rot))pk=[pk[1]];
+ fields();need('pick');say(pk.length===1?`Spot 1 is ${pk[0].d.toFixed(2)} Å. Yellow planes in the crystal and image made it. Now click a second spot.`:`Spot 2 is ${pk[1].d.toFixed(2)} Å, at ${pang().toFixed(1)}° from spot 1.`)}
+const pang=()=>{const[a,b]=pk.map(o=>o.m);return acosd((a[0]*b[0]+a[1]*b[1])/(Math.hypot(...a)*Math.hypot(...b)))};
+let typed=false;
+function fields(){typed=false;$('d1').value=pk[0]?pk[0].d.toFixed(3):'';$('d2').value=pk[1]?pk[1].d.toFixed(3):'';$('ang').value=pk[1]?pang().toFixed(1):'';suspects()}
+$('pat').addEventListener('click',e=>{stop();const b=$('pat').getBoundingClientRect(),x=((e.clientX-b.left)/b.width*2-1)*QMAX,y=(1-(e.clientY-b.top)/b.height*2)*QMAX;flush();let best=null,bd=Math.max(.07,16/b.width*2*QMAX);for(const o of ex){if(o.s<.01)continue;const d=Math.hypot(o.p[0]-x,o.p[1]-y);if(d<bd){bd=d;best=o}}
+ if(best&&Math.hypot(x,y)>.08)pick(best);else say(Math.hypot(x,y)<=.08?'That is the undiffracted beam. Click a spot away from the center.':'No spot there. Click one of the bright spots.')});
+$('pat').addEventListener('keydown',e=>{const d={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,1],ArrowRight:[0,-1]}[e.key];if(!d)return;e.preventDefault();stop();S.tilt=Math.max(-90,Math.min(90,S.tilt+d[0]));S.rot=wrap(S.rot+d[1]);need('stage')});
+function two(){stop();flush();const l=ex.filter(e=>e.s>.05&&Math.hypot(e.p[0],e.p[1])<QMAX*.95).sort((a,b)=>a.g.q-b.g.q||b.s-a.s||b.p[0]-a.p[0]);let r=null;for(const a of l){const b=l.find(b=>{const t=angle([a.p[0],a.p[1],0],[b.p[0],b.p[1],0]);return b!==a&&t>25&&t<=90.5});if(b){r=[a,b];break}}
+ if(!r)return say('Too few spots here. Tilt, or press Snap to nearest zone.');pk=[];pick(r[0]);pick(r[1])}
+// ---- stage moves
+function stop(){if(rock){rock=false;$('bRock').setAttribute('aria-pressed',false)}anim=null}
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function go(b,f){stop();let dr=wrap(b[1]-S.rot);if(calm.matches){S.tilt=b[0];S.rot=wrap(b[1]);need('stage');f&&f();return}anim={u:0,a:[S.tilt,S.rot],b:[b[0],S.rot+dr],f};last=performance.now();need('stage')}
+const dirs=()=>{const m=Math.max(7.5,1.8*Math.max(...spec().cell.slice(0,3))),o=[],n=B0.map(v=>Math.min(5,Math.ceil(m/len(v))+1));for(let u=-n[0];u<=n[0];u++)for(let v=-n[1];v<=n[1];v++)for(let w=-n[2];w<=n[2];w++){if([u,v,w].reduce(gcd,0)!==1)continue;const t=comb(B0,u,v,w),l=len(t);if(l<=m)o.push({t,l,i:[u,v,w]})}return o};
+// stage settings that bring crystal direction t to the beam, choosing the least movement
+const aim=t=>{const o=[];for(const s of[0,180]){const g=Math.atan2(t[0],t[1])*DEG+s,r=g/DEG,y=t[0]*Math.sin(r)+t[1]*Math.cos(r),p=Math.atan2(y,t[2])*DEG;if(Math.abs(p)<=90.0001)o.push([p,wrap(g)])}if(Math.hypot(t[0],t[1])<1e-6*len(t))return t[2]>0?[0,S.rot]:null;return o.sort((a,b)=>Math.abs(a[0]-S.tilt)+Math.abs(wrap(a[1]-S.rot))*.3-Math.abs(b[0]-S.tilt)-Math.abs(wrap(b[1]-S.rot))*.3)[0]||null};
+const zname=i=>secret()?'':' '+trip(uvw(i),'[',']');
+function snap(){stop();const z=inv(rotM(S.tilt,S.rot),[0,0,1]);let b=null;for(const o of dirs()){const a=angle(z,o.t);if(!b||a<b.a-1e-6||Math.abs(a-b.a)<1e-6&&o.l<b.o.l)b={a,o}}if(!b||b.a>10)return say('No major zone within 10°. Keep tilting until rows of spots start to line up.');const p=aim(b.o.t);if(!p)return;say(b.a<.05?`Already looking straight down a zone${zname(b.o.i)}.`:`Zone${zname(b.o.i)} was ${b.a.toFixed(1)}° away. The spots now form a regular grid.`);go(p)}
+function next(){stop();const z=inv(rotM(S.tilt,S.rot),[0,0,1]);const l=dirs().map(o=>({...o,a:angle(z,o.t)})).filter(o=>o.a>18&&o.a<62);const been=kept.filter(k=>k.v).map(k=>cross(...k.v));l.sort((a,b)=>a.l-b.l>.01?1:b.l-a.l>.01?-1:a.a-b.a);
+ const o=l.find(o=>aim(o.t)&&o.l>Math.min(...l.map(x=>x.l))*(been.length===1?1.05:1)&&!been.some(b=>{const t=angle(b,o.t);return t<8||t>172}))||l[0];if(!o)return say('No other major zone within reach.');say(`Tilting ${o.a.toFixed(1)}° to another zone${zname(o.i)}. Watch spots fade as they leave the Ewald sphere.`);go(aim(o.t),()=>say(`The beam now runs down another zone${zname(o.i)}, ${o.a.toFixed(1)}° from the last. Pick two spots here.`))}
+// ---- the case
+const num=(id,min=0)=>{const t=$(id).value.trim(),v=t===''?NaN:+t,ok=v>min;$(id).setAttribute('aria-invalid',t!==''&&!ok);return ok?v:NaN};
+const current=()=>{const d1=num('d1'),d2=num('d2'),ang=num('ang');return d1&&d2&&ang<180?{d1,d2,ang,v:!typed&&pk[1]?pk.map(o=>o.c):null,st:!typed&&pk[1]?pk[1].st:null}:null};
+const td=(r,...c)=>{const t=document.createElement('tr');for(const x of c){const d=document.createElement('td');d.textContent=x;t.append(d)}r.append(t)};
+function suspects(){const cur=current(),p=kept.length?kept:cur?[cur]:[],tol=num('tol'),at=num('atol');$('bKeep').disabled=!cur||kept.length>=4;$('sb').textContent='';$('st').hidden=true;$('bNames').hidden=true;const hide=secret()&&!names;
+ $('kept').innerHTML=kept.map((k,i)=>`<li>${k.d1.toFixed(2)} Å and ${k.d2.toFixed(2)} Å at ${k.ang.toFixed(1)}°${k.st?`, tilt ${mi(+k.st[0].toFixed(1))}°, rotation ${mi(+k.st[1].toFixed(1))}°`:', typed in'} <button data-i="${i}" aria-label="Remove pair ${i+1}">Remove</button></li>`).join('');
+ if(!p.length||!(tol<=20)||!(at<=20))return void($('sn').textContent=!p.length?`All ${SUS.length} crystals on file fit until you measure something. Pick a second spot, or type a pair.`:'Use tolerances between 0 and 20.');
+ const f=SUS.map(s=>fit(s,p,tol,at)).filter(Boolean).sort((a,b)=>a.e-b.e);$('st').hidden=!f.length||hide;$('bNames').hidden=!secret()||!f.length;$('bNames').textContent=names?'Hide their names':'Show their names';
+ for(const o of f)td($('sb'),o.s.n,LN[o.s.t],o.s.a.toFixed(3),o.z.map(z=>trip(z,'[',']')).join(', then '),o.e.toFixed(1)+'%');
+ $('sn').textContent=(f.length?`${SUS.length-f.length} of ${SUS.length} crystals on file are ruled out, leaving ${f.length}, by ${kept.length?(kept.length>1?`${kept.length} kept pairs and the tilt between them`:'the kept pair'):'this pair'}.`:`None of the ${SUS.length} crystals on file fits. Widen the tolerance, or check the pairs.`)+(f.length>1&&p.length<2?' Keep it, then test it with a second zone.':'');return f}
+$('bKeep').onclick=()=>{const c=current();if(!c)return;kept.push(c);suspects();say(kept.length===1?'Pair kept. Now press Tilt to another zone, or find one yourself with the sliders.':'Pair kept. See which suspects are left.')};
+$('kept').onclick=e=>{const b=e.target.closest('button');if(b){kept.splice(+b.dataset.i,1);suspects()}};
+$('bNames').onclick=()=>{names=!names;suspects()};
+$('bCheck').onclick=()=>{const l=$('gLat').value,a=num('gA'),v=$('verdict'),t=2.884*Math.SQRT2,d=Math.abs(a/t-1);if(!l||!a){v.className='';v.textContent='Choose a lattice type and type its a.';return}
+ if(l==='fcc'&&d<=.015){v.className='g';v.textContent=`Yes: face-centered cubic, a = ${t.toFixed(2)} Å. Gold (4.078) and silver (4.085) both match. Aluminum (4.050) is only 0.7% away, so ruling it out takes a careful calibration. Gold and silver differ by 0.2%, so spacings will not settle it. The X-rays each element gives off would.`;S.solved=true;suspects();need('pick','stage')}
+ else{v.className='r';v.textContent=l!=='fcc'?(d<=.015?(l==='sc'?'The size is right, but a simple cubic crystal would also show a spot at the full 4.08 Å. Look for one.':l==='hcp'?'Not hexagonal. Tilt until you find a square grid of spots.':'The size is right, but that lattice type forbids spots you can find here. Compare your spacings with the rules above.'):'Not that one. Measure a pair in a second zone and see which lattices survive.'):'The lattice type is right. Work out a again: for a cubic crystal, a = d × √(h² + k² + l²).'}};
+// ---- test a cell
+$('cellf').innerHTML=[['ca','a (Å)'],['cb','b (Å)'],['cc','c (Å)'],['cal','α (°)'],['cbe','β (°)'],['cga','γ (°)']].map(([i,l])=>`<label for="${i}">${l}<input id="${i}" inputmode="decimal"></label>`).join('')+`<label for="cen">Centering<select id="cen">${['P primitive','I body','F face','A','B','C'].map(x=>`<option value="${x[0]}">${x}</option>`).join('')}</select></label>`;
+const cellIn=()=>{const c=['ca','cb','cc','cal','cbe','cga'].map(i=>num(i)),[al,be,ga]=c.slice(3).map(x=>x/DEG),w=1-Math.cos(al)**2-Math.cos(be)**2-Math.cos(ga)**2+2*Math.cos(al)*Math.cos(be)*Math.cos(ga);return c.every(x=>x>0)&&c.slice(3).every(x=>x<180)&&al+be+ga<TAU&&w>1e-4?c:null};
+function test(){const c=cellIn(),v=['x1','x2','xa','xt','xb'].map(i=>num(i)),n=$('xn');$('xb2').textContent='';$('xT').hidden=true;$('bLoad').disabled=!c||Math.max(...c.slice(0,3))>40||Math.min(...c.slice(0,3))<1.5;if(!c)return void(n.textContent='Those lengths and angles do not close into a cell.');if(!v.every(x=>x>0)||v[2]>=180||v[3]>20||v[4]>20)return void(n.textContent='Fill in the measured pair, with tolerances up to 20.');
+ if(c[0]*c[1]*c[2]/(Math.min(v[0],v[1])**3)*v[3]>4e5)return void(n.textContent='Too many spots fall in that range. Use a smaller cell or a tighter tolerance.');
+ const f=indexPair(c,$('cen').value,...v);n.textContent=f.length?`${f.length} zone${f.length>1?'s':''} can explain this pair.`:'No way to index this pair with this cell at these tolerances.';$('xT').hidden=!f.length;const pc=x=>(x>0?'+':'')+x.toFixed(1).replace('-','−')+'%';
+ for(const o of f.slice(0,24))td($('xb2'),trip(o.a,'(',')'),trip(o.b,'(',')'),trip(o.z,'[',']'),pc(o.e1)+', '+pc(o.e2),(o.e>=.05?'+':'')+o.e.toFixed(1).replace('-0.0','0.0').replace('-','−')+'°');if(f.length>24)n.textContent+=' The best 24 are listed.';return f}
+for(const i of['ca','cb','cc','cal','cbe','cga','x1','x2','xa','xt','xb'])$(i).addEventListener('input',test);$('cen').onchange=test;
+$('bUse').onclick=()=>{const c=current()||kept[0];if(!c)return void($('xn').textContent='Pick two spots in the microscope first.');$('x1').value=c.d1;$('x2').value=c.d2;$('xa').value=c.ang;test()};
+$('bLoad').onclick=()=>{const c=cellIn();if(!c)return;SPEC.me.cell=c;SPEC.me.cn=$('cen').value;SPEC.me.at=CEN[SPEC.me.cn].map(t=>['X',...t]);change('me');scrollTo({top:0,behavior:calm.matches?'auto':'smooth'});say('Your cell is in the microscope, with one atom at each lattice point.')};
+// ---- wiring
+$('spec').innerHTML=Object.entries(SPEC).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
+function change(k){stop();S.sp=k;$('spec').value=k;S.tilt=S.rot=0;pk=[];kept.length=0;S.solved=false;names=false;$('verdict').textContent='';const s=spec();$('lead').textContent=s.mystery?'Someone left an unlabeled crystal in the microscope. Tilt it, measure it and find out what it is.':'Tilt the crystal and watch its diffraction pattern and image follow.';$('caseT').textContent=s.mystery?'Challenge #1: what is this stuff?':s.mine?'Index your own cell':'Index '+s.n.replace(/^[A-Z]/,c=>c.toLowerCase());$('nameit').hidden=!s.mystery;fields();dirty.add('spec').add('show');need('stage')}
+$('spec').onchange=e=>{change(e.target.value);say('')};
+for(const[i,k,d]of[['tilt','tilt','stage'],['rot','rot','stage'],['size','D','size'],['res','res','img']])$(i).addEventListener('input',e=>{if(d==='stage')stop();S[k]=+e.target.value;need(d);if(d==='img')$('oRes').textContent=S.res.toFixed(1)+' Å'});
+$('kv').querySelectorAll('option').forEach(o=>{o.value=o.textContent;o.textContent+=' kV beam'});$('kv').onchange=e=>{S.kv=+e.target.value;need('beam')};$('show').onchange=e=>{S.show=e.target.value;need('show')};
+$('bTwo').onclick=two;$('bSnap').onclick=snap;$('bNext').onclick=next;$('bTop').onclick=()=>{const top=view.el>85;view=top?{az:-62,el:20,r:6.3}:{az:-90,el:89.9,r:6.3};$('bTop').textContent=top?'Look down the beam':'Look from the side';need('v')};
+$('bRock').onclick=()=>{const on=!rock;stop();if(on){rock={c:S.tilt,t:0};$('bRock').setAttribute('aria-pressed',true);last=performance.now();need('stage')}};
+for(const i of['d1','d2','ang'])$(i).addEventListener('input',()=>{typed=true;suspects()});for(const i of['tol','atol'])$(i).addEventListener('input',suspects);
+const FI={tol:2,atol:2,ca:8.39,cb:8.39,cc:8.39,cal:90,cbe:90,cga:90,cen:'F',x1:2.9,x2:1.9,xa:90,xt:3,xb:2,gLat:'',gA:''};
+function start(d){d=d||{};for(const k in FI)$(k).value=d.f?.[k]??FI[k];if(d.me){SPEC.me.cell=d.me[0];SPEC.me.cn=d.me[1];SPEC.me.at=(CEN[d.me[1]]||CEN.P).map(t=>['X',...t])}
+ if(d.S){Object.assign(S,d.S)}const st=[S.tilt,S.rot,S.solved];change(SPEC[S.sp]?S.sp:'q');[S.tilt,S.rot,S.solved]=st;for(const k of['size','res','kv','show'])$(k).value=S[k==='size'?'D':k];
+ if(!T)init3();flush();
+ if(d.kept){kept.push(...d.kept);suspects()}
+ if(d.p){for(const i of d.p){const e=ex.find(e=>e.g.i.join()===i);e&&pick(e)}}else if(!d.S){const e=ex.filter(e=>e.s>.05).sort((a,b)=>a.g.q-b.g.q||b.p[1]-a.p[1])[0];if(e)pick(e)}
+ if(d.t){[$('d1').value,$('d2').value,$('ang').value]=d.t;typed=true;suspects()}
+ test();if(!T)$('nogl')&&($('nogl').textContent='This browser cannot show the 3D stage. The diffraction pattern and image still work.');need('v')}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S:{...S},kept:[...kept],p:pk.map(o=>o.g.i.join()),t:typed?['d1','d2','ang'].map(i=>$(i).value):null,f:Object.fromEntries(Object.keys(FI).map(k=>[k,$(k).value])),me:[SPEC.me.cell,SPEC.me.cn||'P']}));
+hot?.ready?hot.ready(start):start(hot?.data);
+const ro=new ResizeObserver(()=>need('pick'));ro.observe($('pat'));
+window.lab={S,G:()=>G,ex:()=>ex,pk:()=>pk,kept,I,indexPair,fit,SUS,refl,basisOf,recipOf,SPEC,rotM,app,lambda,fe,Zn,atoms:()=>atoms,flush,need,change,two,next,snap,suspects,test,PX,N,Fmax:()=>Fmax,view,anim:()=>anim,render3};
+}
+</script></body></html>
