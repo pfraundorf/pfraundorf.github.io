@@ -33,8 +33,8 @@ label{display:flex;gap:6px;align-items:center;min-height:44px;font-size:15px}inp
 <details id="src"><summary>What is known, what is guessed</summary><div>
 <h2>Measured</h2><ul><li>Ground heights and overall scale from USGS lidar; the lot is about 205 by 183 ft</li><li>Today's ground climbs about 2 ft over 20 ft just west of the house, and more gently to the north</li></ul>
 <h2>From your photos, maps and aerial</h2><ul><li>House shape, windows, porch, side-door hood, colors and siding pattern</li><li>Positions of house, garage, drive and walks; neighbors on the 1954 map</li><li>Farm pond, dam, farmyard buildings and lane from air photos of July and September 1955; the pond was about half an acre then, and nearly three times that by 1962</li></ul>
-<h2>From your sketch and notes</h2><ul><li>Garden rows, raised patches and mounds; drainage pipe and groove; poplars that flare at the top; strawberries; blackberry arcs; two apple trees; two poplars</li><li>One-and-a-half-car garage</li></ul>
-<h2>Guessed</h2><ul><li>Which crop is in which patch or mound, staking, tree sizes, and the kind of poplar</li><li>Where the drainage groove ends, and what the pipe looked like</li><li>West-half ground under the two 2009 houses, filled in smoothly from around them</li><li>The pond's water level and depth, and what each farm building was</li><li>The well's position and hand pump; ripe wheat; gravel on Williams</li><li>Neighbors' and farm buildings' looks, other trees and shrubs</li></ul>
+<h2>From your sketch and notes</h2><ul><li>Garden rows, raised patches and mounds; drainage pipe and groove; poplars that flare at the top; water pump and chopping stump; planks at the pond; strawberries; blackberry arcs; two apple trees; two poplars</li><li>One-and-a-half-car garage</li></ul>
+<h2>Guessed</h2><ul><li>Which crop is in which patch or mound, staking, tree sizes, and the kind of poplar</li><li>Where the drainage groove ends, and what the pipe looked like</li><li>West-half ground under the two 2009 houses, filled in smoothly from around them</li><li>The pond's water level and depth, and what each farm building was</li><li>The pump's exact spot and style; the size of the planks; ripe wheat; gravel on Williams</li><li>Neighbors' and farm buildings' looks, other trees and shrubs</li></ul>
 <h2>In VR</h2><ul><li>Left stick walks, grip runs, right stick turns. Push the right stick up or down to make yourself taller or shorter</li><li>A goes to the next place, B changes the siding</li></ul></div></details>
 <div id="bar">
 <div id="hint"></div>
@@ -133,7 +133,8 @@ function slab(a,b,c,d,top,p=house,th=.45){ // a,b eave; c,d ridge, as [x,y,N]
  let s=[...tri(Q[2],Q[1],Q[0],Q[3],Q[2],Q[0])];for(let i=0;i<4;i++){const j=(i+1)%4;s.push(...tri(Q[i],Q[j],P[j],Q[i],P[j],P[i]))}
  mk(s,new Array(s.length/3*2).fill(0),mWhiteD)}
 const mCane=L({color:0x7a4a3c});
-const mYoung=L({color:0x6f9a4a}),mPipe=L({color:0x7d8280}),mMud=L({color:0x5b4a35}),mMound=L({map:mSoil.map,color:0xffe2c4}),mWet=new T.MeshStandardMaterial({color:0x56656a,roughness:.15,metalness:.2});
+const mYoung=L({color:0x6f9a4a}),mPlank=L({map:tex(256,64,(g,w,h)=>{g.fillStyle='#8f8577';g.fillRect(0,0,w,h);for(let i=0;i<260;i++){g.fillStyle=R()<.5?'#776d60':'#a59b8c';g.globalAlpha=.35;g.fillRect(R()*w,R()*h,rr(20,120),1)}g.globalAlpha=1},1)}),mBark=L({map:tex(128,64,speck('#5e4c3b',['#4a3a2c','#725e49'],500,2,9),1)}),
+ mCut=L({map:tex(128,128,(g,w,h)=>{g.fillStyle='#c2a67c';g.fillRect(0,0,w,h);for(let i=3;i<66;i+=4.5){g.strokeStyle='#94774f';g.globalAlpha=rr(.35,.8);g.lineWidth=1.3;g.beginPath();g.arc(64+rr(-.6,.6),64,i,0,7);g.stroke()}g.globalAlpha=.7;g.strokeStyle='#5d4730';g.lineWidth=1.5;for(let i=0;i<7;i++){const a=rr(0,3.1),d=rr(-25,25);g.beginPath();g.moveTo(64+Math.cos(a)*24-Math.sin(a)*d,64+Math.sin(a)*24+Math.cos(a)*d);g.lineTo(64-Math.cos(a)*14-Math.sin(a)*d,64-Math.sin(a)*14+Math.cos(a)*d);g.stroke()}g.globalAlpha=1},1)}),mPipe=L({color:0x7d8280}),mMud=L({color:0x5b4a35}),mMound=L({map:mSoil.map,color:0xffe2c4}),mWet=new T.MeshStandardMaterial({color:0x56656a,roughness:.15,metalness:.2});
 const mWhiteD=L({color:0xf0eee6,side:T.DoubleSide});
 function onWall(f,at,u,y0,y1,w,out0,out1,m,p){const a=u-w/2,b=u+w/2;return f=='S'?box(a,b,y0,y1,at-out1,at-out0,m,p):f=='N'?box(a,b,y0,y1,at+out0,at+out1,m,p):f=='E'?box(at+out0,at+out1,y0,y1,a,b,m,p):box(at-out1,at-out0,y0,y1,a,b,m,p)}
 function win(f,at,u,y0,y1,w,p=house){onWall(f,at,u,y0-.35,y1+.35,w+.7,-.1,.12,mWhite,p);onWall(f,at,u,y0,y1,w,0,.16,mGlass,p);onWall(f,at,u,(y0+y1)/2,y1,w*.94,0,.17,mCurtain,p);
@@ -212,8 +213,8 @@ rect(175.4,192,43,46.3,mConc,.14);rect(177,192,65.4,68.6,mConc,.14);rect(174,178
  slab([b+.8,8.5,s-.8],[b+.8,8.5,t+.8],[m,13.5,t+.8],[m,13.5,s-.8],mRoof,p);slab([a-.8,8.5,t+.8],[a-.8,8.5,s-.8],[m,13.5,s-.8],[m,13.5,t+.8],mRoof,p);
  {const u=196.6;onWall('S',s,u,-.3,7.2,10,0,.15,mWhite,p);for(let i=1;i<4;i++)onWall('S',s,u,i*1.8-.05,i*1.8+.05,10,0,.2,mPost,p);for(let i=-1.5;i<2;i++)onWall('S',s,u+i*2.3,5.6,6.7,1.6,0,.2,mGlass,p)}
  door('S',s,182.5,.1,p);win('W',a,147,4.4,7.3,2.4,p);col(a,b,s,t)}
-{const p=new T.Group();p.position.y=H(159*K,99*K);guess.add(p);
- box(156.5,161.5,-.5,.5,96.5,101.5,mConc,p);pipe([[159,.5,99],[159,3.6,99]],.28,mIron,p);pipe([[159,3,99],[159,2.9,97.8]],.14,mIron,p);pipe([[159,3.7,99],[159,4.3,99.5],[159,2.2,101.3]],.09,mIron,p);col(158,160,98,100,5,p)}
+{const p=new T.Group();p.position.y=H(159*K,99*K);old.add(p);
+ box(156.5,161.5,-1.6,.5,96.5,101.5,mConc,p);pipe([[159,.5,99],[159,3.6,99]],.28,mIron,p);pipe([[159,3,99],[159,2.9,97.8]],.14,mIron,p);pipe([[159,3.7,99],[159,4.3,99.5],[159,2.2,101.3]],.09,mIron,p);col(158,160,98,100,5,p)}
 // neighbors on the 1954 map; farmyard from the 1955 air photos
 function nb(x,n,w,d,c,ew=true,rf=mRoof2,hh=9){const p=new T.Group();p.position.y=H(x*K,n*K);guess.add(p);const m=L({color:c}),q=ew?n:x,hw=(ew?d:w)/2,rg=hh+hw*.5,x0=x-w/2,x1=x+w/2,n0=n-d/2,n1=n+d/2;
  const R1=[[x0,-5],[x1,-5],[x1,hh],[x0,hh]],R2=[[n0,-5],[n1,-5],[n1,hh],[n0,hh]],g1=[[x0,-5],[x1,-5],[x1,hh],[x,rg],[x0,hh]],g2=[[n0,-5],[n1,-5],[n1,hh],[n,rg],[n0,hh]];
@@ -253,8 +254,16 @@ for(let i=0;i<170;i++){const a=i/170*6.283,d=rr(1800,2200),h=rr(35,60);leaves(10
 for(const c of COL)for(const k of['x0','x1','n0','n1'])c[k]*=K;for(const f of FLOOR)for(let i=0;i<4;i++)f[i]*=K;
 kk=1;par=scene;
 // farm pond
-{const g=new T.ShapeGeometry(new T.Shape(PD.map(a=>new T.Vector2(...a))));g.rotateX(-Math.PI/2);const o=add(g,new T.MeshStandardMaterial({color:0x5c7f86,roughness:.08,metalness:.35,emissive:0x2c4650,emissiveIntensity:.6}),scene,false);o.position.y=PW-.15;
+{const g=new T.ShapeGeometry(new T.Shape(PD.map(a=>new T.Vector2(...a))));g.rotateX(-Math.PI/2);const o=add(g,new T.ShaderMaterial({vertexShader:'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+ fragmentShader:`varying vec3 w;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+ void main(){vec3 v=cameraPosition-w;float l=length(v);v/=l;float k=1./(1.+l*.012);vec2 q=w.xz;vec2 g=vec2(n(q*vec2(.5,1.3))+.5*n(q*vec2(1.7,3.9))-.75,n(q*vec2(1.1,.6)+9.)+.5*n(q*vec2(3.1,2.3)+4.)-.75)*.16*k;
+ vec3 m=normalize(vec3(g.x,1.,g.y));float f=.04+.96*pow(1.-max(dot(m,v),0.),4.);vec3 r=reflect(-v,m);vec3 sky=mix(vec3(.74,.83,.88),vec3(.3,.5,.75),pow(clamp(r.y,0.,1.),.55));vec3 c=mix(vec3(.25,.3,.2)+.05*n(q*.06),sky,clamp(f+.12,0.,1.));gl_FragColor=vec4(c,1.);}`}),scene,false);o.position.y=PW-.15;
  road(DAM[0],DAM[1],5,mStraw,.05,4);for(let i=0;i<420;i++){const a=i%PD.length,t=R(),p=PD[a],q=PD[(a+1)%PD.length],x=p[0]+(q[0]-p[0])*t+rr(-1,4)*(a<6?1:-1),n=p[1]+(q[1]-p[1])*t;if(a!=6&&!inPond(x,n))tuft(x,n,1.6,rr(1.5,4),0x7f9a4e,2)}}
+// weathered planks at the middle of the west bank
+{const y=PW+.75,n=-829,a=-591,b=-571;for(let i=0;i<4;i++){const o=box(a+rr(-.8,.3),b+rr(-.5,1),y-.16,y+rr(-.02,.03),n-2+i*1.02,n-1.06+i*1.02,mPlank);o.rotation.y=rr(-.012,.012)}
+ for(const x of[-572.5,-580])for(const q of[-1.9,1.9])box(x-.2,x+.2,PW-4,y-.16,n+q-.2,n+q+.2,mPost);for(const x of[-572.5,-580])box(x-.15,x+.15,y-.5,y-.16,n-2.2,n+2.2,mPlank);FLOOR.push([a,b,n-2,n+2,y])}
+// chopping stump a few feet southeast of the water pump
+{const x=151.6,n=88.6,y=H(x,n),o=add(new T.CylinderGeometry(.82,1.15,3.4,18),mBark);o.position.copy(V(x,y+.1,n));const t=add(new T.CircleGeometry(.81,24),mCut);t.rotation.x=-Math.PI/2;t.position.copy(V(x,y+1.805,n));col(x-.6,x+.6,n-.6,n+.6,2)}
 // ---------- west half, from the 2027 sketch: x = 96 * across, N = 183 * up ----------
 // garden plot x 12-79, N 16.5-82. Rows south to north:
 const GROWS=[['Tomatoes',20,['tomato']],['Corn',26.5,['corn']],['Peppers',33.5,['pepper']],['Peppers',38.5,['pepper']],['Green beans',44,['bean']],['Green beans',49,['bean']],['Peas',54.5,['pea']],['Peas',59.5,['pea']]];
@@ -300,11 +309,11 @@ for(const A of ARC){const cv=new T.CatmullRomCurve3(A.map(([x,n])=>new T.Vector3
  for(let c=0;c<3;c++){const a=R()*6.28,l=fruit?rr(1.2,2.1):.5,h=fruit?rr(3,3.8):rr(4.6,5.6);stick([x,0,n],[x+Math.cos(a)*.35,h,n+Math.sin(a)*.35],.045,fruit?'cane':'young');if(fruit)stick([x+Math.cos(a)*.35,h,n+Math.sin(a)*.35],[x+Math.cos(a)*l,h-.5,n+Math.sin(a)*l],.035,'cane')}
  if(fruit)for(let c=0;c<16;c++){const a=R()*6.28,d=rr(.9,1.3);dot(R()<.4?'black':R()<.65?'red':'green',x+Math.cos(a)*d,rr(1,3.8),n+Math.sin(a)*d,.07)}
  col(x-.55,x+.55,n-.55,n+.55,6)}}
-// two poplars by Williams Street: narrow, flaring outward toward the top (kind not known)
-for(const n of[124.5,112]){const x=5.9,h=34,G=new T.Group();G.position.y=H(x,n);scene.add(G);const g=add(new T.CylinderGeometry(.15,.65,h*.9,8),mWood,G);g.position.copy(V(x,h*.45-.5,n));
- const rad=t=>t<.8?1.6+2.6*Math.pow(t/.8,1.7):4.2*Math.sqrt(Math.max(.12,1-((t-.8)/.24)**2));
- for(let i=0;i<14;i++){const a=i*2.4,t0=.16+i*.042,t1=Math.min(.93,t0+.3),d=rad(t1)*.75;pipe([[x,h*t0,n],[x+Math.cos(a)*d*.35,h*(t0+t1)/2,n+Math.sin(a)*d*.35],[x+Math.cos(a)*d,h*t1,n+Math.sin(a)*d]],.1,mWood,G)}
- for(let i=0;i<15;i++){const t=.14+.83*i/14,k=rad(t);leaves(x,h*t,n,k,1.9,k,50+k*26|0,1.2,0x6f9a48,.35)}col(x-.7,x+.7,n-.7,n+.7)}
+// two poplars by Williams Street: about 12 ft from the road, flaring outward toward the top (kind not known)
+for(const n of[130,114]){const x=-5.5,h=36,G=new T.Group();G.position.y=H(x,n);scene.add(G);const g=add(new T.CylinderGeometry(.15,.65,h*.9,8),mWood,G);g.position.copy(V(x,h*.45-.5,n));
+ const rad=t=>t<.8?1.5+5.6*Math.pow(t/.8,1.5):7.1*Math.sqrt(Math.max(.12,1-((t-.8)/.24)**2));
+ for(let i=0;i<20;i++){const a=i*2.4,t0=.12+i*.026,t1=Math.min(.94,t0+.4),d=rad(t1)*.8;pipe([[x,h*t0,n],[x+Math.cos(a)*d*.35,h*(t0+t1)/2,n+Math.sin(a)*d*.35],[x+Math.cos(a)*d,h*t1,n+Math.sin(a)*d]],.12,mWood,G)}
+ for(let i=0;i<15;i++){const t=.14+.83*i/14,k=rad(t);leaves(x,h*t,n,k,1.9,k,45+k*k*5+k*14|0,1.25,0x6f9a48,.35)}col(x-.7,x+.7,n-.7,n+.7)}
 // grass in the open parts of the west half
 for(let i=0;i<2600;i++){const x=rr(1,97),n=rr(1,182);if(x>10&&x<81&&n>14.5&&n<84||x>15&&x<82&&n>93&&n<114||n>83&&n<91)continue;tuft(x,n,.9,rr(.18,.45),0x86a154,2)}
 for(const k in STK)scene.add(Object.assign(new T.Mesh(mergeGeometries(STK[k]),{post:mPost,cane:mCane,young:mYoung}[k]),{castShadow:true,receiveShadow:true}));
@@ -320,17 +329,17 @@ const labels=new T.Group();scene.add(labels);
 const cropL=new T.Group();scene.add(cropL);
 const label=(t,x,y,n,G)=>{const c=document.createElement('canvas'),g=c.getContext('2d'),f='600 44px Overpass,"Segoe UI",sans-serif';g.font=f;const w=c.width=Math.ceil(g.measureText(t).width)+36;c.height=66;g.font=f;g.fillStyle='#fffffff0';g.fillRect(0,0,w,66);g.fillStyle='#1d1a18';g.textBaseline='middle';g.fillText(t,18,36);
  const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;const s=new T.Sprite(new T.SpriteMaterial({map:m,sizeAttenuation:false,depthTest:false,fog:false,toneMapped:false}));s.userData.a=w/66;s.position.copy(V(x,y+H(x,n),n));s.renderOrder=9;s.userData.g=t.endsWith('?');G.add(s)};
-for(const a of[['House',140,25,62],['Garage',177,19,138],['Well?',148,5.5,92],['Vegetable garden',46,9,45],['Strawberries',62,3,103],['Apple trees',50,21,144],['Blackberries',76,7,158],['Poplars',6,44,118],['Drainage run',100,2,87],['West Main Street',70,6,-19],['Williams Street',-27,6,70],['Farm field',177,10,-140],['Farm lane',-41,8,-210],['Farm pond',-540,6,-850],['Farmhouse',-268,30,-552]])label(...a,labels);
+for(const a of[['House',140,25,62],['Garage',177,19,138],['Water pump',148,5.5,92],['Vegetable garden',46,9,45],['Strawberries',62,3,103],['Apple trees',50,21,144],['Blackberries',76,7,158],['Poplars',-5,43,122],['Drainage run',100,2,87],['West Main Street',70,6,-19],['Williams Street',-27,6,70],['Farm field',177,10,-140],['Farm lane',-41,8,-210],['Farm pond',-540,6,-850],['Farmhouse',-268,30,-552]])label(...a,labels);
 GROWS.forEach(([t,n],i)=>{if(GROWS[i-1]?.[0]!=t)label(t,62,t=='Corn'?6.5:t=='Tomatoes'?5.5:3.5,GROWS[i+1]?.[0]==t?n+2.5:n,cropL)});for(const[t,x]of BEDS)label(t,x,2,73.5,cropL);MOUNDS.forEach(([x,n],i)=>label(MC[i%4],x,3,n,cropL));
 
 // ---------- views and walking ----------
-const PL=[['Front walk',186,28,152,52,7],['The porch',156.4,41.5,177,-37,4],['Back of the house (1970 and 2006 photos)',194,99,160,48,7],['House front (1960 photo)',179,17,151,54,7],['The rise to the house (1954 photo)',104,38,160,31,6],['Garden, between the rows',77.5,30,40,30.5,3],['Raised patches',82,64,30,66,1],['Mounds on the west side',34,66,16,42,-1],['Pipe from the basement to the groove',97,93,122,77,0],['Along the drainage run',26,91,128,80,2],['Strawberries',48,92.8,50,140,2],['Between the blackberry arcs',50,163.7,64,162,3.5],['Under the apple trees',50,137,50,156,7],['Corner of West Main and Williams',-28,-11,84,56,6],['Across the road by the wheat',102,-34,140,56,7],['Down the farm lane',-3,-112,-180,-580,8],['On the pond dam',-566,-972,-525,-760,1],['By the barn, looking over the pond',-452,-742,-560,-880,1],['Out on Williams Street',-26,150,56,80,4]];
+const PL=[['Front walk',186,28,152,52,7],['The porch',156.4,41.5,177,-37,4],['Back of the house (1970 and 2006 photos)',194,99,160,48,7],['House front (1960 photo)',179,17,151,54,7],['The rise to the house (1954 photo)',104,38,160,31,6],['Water pump and stump',156,97,150.3,89.2,1],['Garden, between the rows',77.5,30,40,30.5,3],['Raised patches',82,64,30,66,1],['Mounds on the west side',34,66,16,42,-1],['Pipe from the basement to the groove',97,93,122,77,0],['Along the drainage run',26,91,128,80,2],['Strawberries',48,92.8,50,140,2],['Between the blackberry arcs',50,163.7,64,162,3.5],['Under the apple trees',50,137,50,156,7],['Corner of West Main and Williams',-28,-11,84,56,6],['Across the road by the wheat',102,-34,140,56,7],['Down the farm lane',-3,-112,-180,-580,8],['On the pond dam',-566,-972,-525,-760,1],['Planks at the pond',-599,-841,-566,-824,-1.5],['By the barn, looking over the pond',-452,-742,-560,-880,1],['Out on Williams Street',-26,150,56,80,4]];
 const AB=[['Whole lot from the southwest',-82,118,-140,86,-2,78],['Straight down',101,300,70,101,0,80],['House',198,25,4,151,5,58],['West half',-38,82,10,44,-3,90],['Garden close up',50,48,-14,46,-2,47],['North half: berries and apples',18,40,72,54,-2,134],['Field and farm lane',140,84,242,30,0,-90],['Farm pond (1955)',-385,48,-1075,-500,-22,-800],['The neighborhood',310,310,-390,37,0,56]];
 const oc=new OrbitControls(cam,ren.domElement);oc.enableDamping=true;oc.maxPolarAngle=1.53;oc.minDistance=12;oc.maxDistance=900;
 let mode='o',yaw=0,pitch=0;const pos=V(0,0,0),keys={},SC=3.28084,EYE=5.6;
 const cA=(c,x,n)=>x>c.x0-.75&&x<c.x1+.75&&n>c.n0-.75&&n<c.n1+.75;
 const floorAt=(x,n,y)=>{let f=H(x,n);for(const[a,b,c,d,h]of FLOOR)if(x>=a&&x<=b&&n>=c&&n<=d&&h<=y+1.15)f=Math.max(f,h);return f};
-const blocked=(x,n,y)=>inPond(x,n)||Math.abs(x)>1200||Math.abs(n)>1200||COL.some(c=>(!c.g||c.g.visible)&&cA(c,x,n))||FLOOR.some(([a,b,c,d,h])=>x>=a&&x<=b&&n>=c&&n<=d&&h>y+1.15)||(n<(FN-70)*K&&n>Fs*K&&x>(laneX(n/K)+10)*K&&x<900*K);
+const blocked=(x,n,y)=>inPond(x,n)&&!(x<-571.3&&Math.abs(n+829)<1.9)||Math.abs(x)>1200||Math.abs(n)>1200||COL.some(c=>(!c.g||c.g.visible)&&cA(c,x,n))||FLOOR.some(([a,b,c,d,h])=>x>=a&&x<=b&&n>=c&&n<=d&&h>y+1.15)||(n<(FN-70)*K&&n>Fs*K&&x>(laneX(n/K)+10)*K&&x<900*K);
 function step(dx,dn){const k=Math.max(1,Math.ceil(Math.hypot(dx,dn)/.5));for(let i=0;i<k;i++){const x=pos.x,n=-pos.z;if(!blocked(x+dx/k,n,pos.y))pos.x+=dx/k;if(!blocked(pos.x,n+dn/k,pos.y))pos.z-=dn/k;pos.y=floorAt(pos.x,-pos.z,pos.y)}}
 function go(i){const p=(mode=='o'?AB:PL)[i];$('place').value=i;if(mode=='o'){cam.position.copy(V(p[1],p[2],p[3]));oc.target.copy(V(p[4],p[5],p[6]));
   const a=innerWidth/innerHeight;if(a<1.25)cam.position.sub(oc.target).multiplyScalar(Math.min(2.5,1.25/a)).add(oc.target);oc.update()}
