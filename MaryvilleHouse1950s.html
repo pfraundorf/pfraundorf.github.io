@@ -29,19 +29,20 @@ label{display:flex;gap:6px;align-items:center;min-height:44px;font-size:15px}inp
 @media(max-width:600px){#top{right:0;max-width:none;padding:9px 12px 6px}#top p{display:none}h1{font-size:17px}#src{top:40px}#src summary{min-height:38px;font-size:14px}#bar{padding:6px 8px;gap:4px 6px}#bar button,#bar select{padding:4px 9px;font-size:14px}#bar select{max-width:none;flex:1;font-size:16px}label{font-size:14px;min-height:40px}}
 </style></head><body>
 <div id="wait">Planting the garden…</div>
-<div id="top"><h1>6402 West Main, Maryville</h1><p>The corner lot in the 1950s, on a late June afternoon</p></div>
+<div id="top"><h1>6402 West Main, Maryville</h1><p id="sub">The corner lot in the 1950s, on a late June afternoon</p></div>
 <details id="src"><summary>What is known, what is guessed</summary><div>
 <h2>Measured</h2><ul><li>Ground heights and overall scale from USGS lidar; the lot is about 205 by 183 ft</li><li>Today's ground climbs about 2 ft over 20 ft just west of the house, and more gently to the north</li></ul>
 <h2>From your photos, maps and aerial</h2><ul><li>House shape, windows, porch, side-door hood, colors and siding pattern</li><li>Positions of house, garage, drive and walks; neighbors on the 1954 map</li><li>Farm pond, dam, farmyard buildings and lane from air photos of July and September 1955; the pond was about half an acre then, and nearly three times that by 1962</li></ul>
-<h2>From your sketch and notes</h2><ul><li>Garden rows, raised patches and mounds; drainage pipe and groove; poplars that flare at the top; water pump and chopping stump; planks at the pond; strawberries; blackberry arcs; two apple trees; two poplars</li><li>One-and-a-half-car garage</li></ul>
-<h2>Guessed</h2><ul><li>Which crop is in which patch or mound, staking, tree sizes, and the kind of poplar</li><li>Where the drainage groove ends, and what the pipe looked like</li><li>West-half ground under the two 2009 houses, filled in smoothly from around them</li><li>The pond's water level and depth, and what each farm building was</li><li>The pump's exact spot and style; the size of the planks; ripe wheat; gravel on Williams</li><li>Neighbors' and farm buildings' looks, other trees and shrubs</li></ul>
-<h2>In VR</h2><ul><li>Left stick walks, grip runs, right stick turns. Push the right stick up or down to make yourself taller or shorter</li><li>A goes to the next place, B changes the siding</li></ul></div></details>
+<h2>From your sketch and notes</h2><ul><li>Garden rows, raised patches and mounds; drainage pipe and groove; poplars that flare at the top; water pump and chopping stump; a farm field that changed crops, full of pumpkins some years; planks at the pond; strawberries; blackberry arcs; two apple trees; two poplars</li><li>One-and-a-half-car garage</li></ul>
+<h2>Guessed</h2><ul><li>Which crop is in which patch or mound, staking, tree sizes, and the kind of poplar</li><li>Where the drainage groove ends, and what the pipe looked like</li><li>West-half ground under the two 2009 houses, filled in smoothly from around them</li><li>The pond's water level and depth, and what each farm building was</li><li>The pump's exact spot and style; the size of the planks; gravel on Williams</li><li>Neighbors' and farm buildings' looks, other trees and shrubs</li></ul>
+<h2>In VR</h2><ul><li>Left stick walks, grip runs, right stick turns. Push the right stick up or down to make yourself taller or shorter</li><li>A goes to the next place, B changes the siding, X changes the crop in the farm field</li></ul></div></details>
 <div id="bar">
 <div id="hint"></div>
 <div id="pad"><span></span><button data-k="KeyW" aria-label="Forward">▲</button><span></span><button data-k="KeyA" aria-label="Left">◀</button><button data-k="KeyS" aria-label="Back">▼</button><button data-k="KeyD" aria-label="Right">▶</button></div>
 <div class="g"><button id="mO" aria-pressed="true">From above</button><button id="mW" aria-pressed="false">Walk around</button></div>
 <select id="place" aria-label="Go to a place"></select>
 <div class="g"><button id="s50" aria-pressed="true">1950s red</button><button id="s70" aria-pressed="false">1970s white</button></div>
+<select id="crop" aria-label="Crop in the farm field"><option value="wheat">Field: wheat</option><option value="corn">Field: corn</option><option value="soybeans">Field: soybeans</option><option value="pumpkins">Field: pumpkins</option></select>
 <label><input type="checkbox" id="lab" checked>Labels</label>
 <label><input type="checkbox" id="gs" checked>Guessed buildings</label>
 <button id="vr" hidden>Enter VR</button>
@@ -69,7 +70,7 @@ const H=(x,n)=>{let y=x>-120&&x<330&&n>-90&&n<240?bil(GF,x,n):bil(GC,x,n);
   const m=segD(x,n,DAM[0],DAM[1]);if(!inPond(x,n))y=Math.max(y,PW+2.2-Math.max(0,m-4)*.45)}
  return y};
 const K=.931; let kk=K; // the first version's plan was 7% too large: lidar puts Williams and Giofre 402 ft apart
-let par,baseY=0,lift0=0;
+let par,gp,baseY=0,lift0=0; // gp: where ground patches go
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
 ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.toneMapping=T.NeutralToneMapping;ren.toneMappingExposure=1;
 ren.xr.enabled=true;document.body.prepend(ren.domElement);
@@ -110,8 +111,10 @@ const noFlip=m=>{m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace
 const mLeaf=noFlip(L({map:leafTex(['#fff','#dfe6d2','#c2cfae','#eef3e2'],62,12,6),alphaTest:.45,side:T.DoubleSide,vertexColors:true}));
 const mBlade=noFlip(L({map:tex(64,128,(g,w,h)=>{for(let i=0;i<26;i++){const x=rr(4,60);g.strokeStyle=['#fff','#dcdcc8','#c4c6aa'][R()*3|0];g.lineWidth=rr(2,3.4);g.beginPath();g.moveTo(x,h);g.quadraticCurveTo(x+rr(-5,5),60,Math.max(3,Math.min(61,x+rr(-15,15))),rr(4,45));g.stroke()}}),alphaTest:.4,side:T.DoubleSide,vertexColors:true}));
 
+// one corn leaf, pointed, with a pale midrib
+const mCorn=noFlip(L({map:tex(64,128,(g,w,h)=>{g.fillStyle='#e9eedc';g.beginPath();g.moveTo(26,h);g.bezierCurveTo(4,90,14,40,34,2);g.bezierCurveTo(50,40,60,90,38,h);g.fill();g.strokeStyle='#c3cda8';g.lineWidth=2;for(const d of[-12,-6,6,12]){g.beginPath();g.moveTo(32+d*.5,h);g.quadraticCurveTo(32+d*1.1,70,34,10);g.stroke()}g.strokeStyle='#ffffff';g.lineWidth=4;g.beginPath();g.moveTo(32,h);g.lineTo(34,10);g.stroke()}),alphaTest:.4,side:T.DoubleSide,vertexColors:true}));
 // ---------- builders ----------
-const COL=[],FLOOR=[],guess=new T.Group(),house=new T.Group(),old=new T.Group(),garage=new T.Group();par=old;for(const g of[house,guess,old,garage]){g.scale.set(K,1,K);scene.add(g)}
+const COL=[],FLOOR=[],guess=new T.Group(),house=new T.Group(),old=new T.Group(),garage=new T.Group();par=old;gp=scene;for(const g of[house,guess,old,garage]){g.scale.set(K,1,K);scene.add(g)}
 const add=(g,m,p=par,sh=true)=>{const o=new T.Mesh(g,m);o.castShadow=sh;o.receiveShadow=true;p.add(o);return o};
 const box=(x0,x1,y0,y1,n0,n1,m,p=par)=>{const o=add(new T.BoxGeometry(x1-x0,y1-y0,n1-n0),m,p);o.position.set((x0+x1)/2,(y0+y1)/2,-(n0+n1)/2);return o};
 const col=(x0,x1,n0,n1,y=20,g=null)=>COL.push({x0,x1,n0,n1,y,g});
@@ -120,7 +123,7 @@ const over=m=>{if(!m.polygonOffset){m.polygonOffset=true;m.polygonOffsetFactor=-
 const poly=(pts,m,y,step=5)=>{const P=pts.map(([x,n])=>[x*kk,n*kk]);let A=0;P.forEach((p,i)=>{const q=P[(i+1)%4];A+=p[0]*q[1]-q[0]*p[1]});if(A<0)P.reverse();const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),
  u=Math.max(1,Math.ceil(Math.max(d(P[0],P[1]),d(P[3],P[2]))/step)),v=Math.max(1,Math.ceil(Math.max(d(P[1],P[2]),d(P[0],P[3]))/step)),p=[],t=[],ix=[];
  for(let j=0;j<=v;j++)for(let i=0;i<=u;i++){const a=i/u,b=j/v,f=k=>(P[0][k]*(1-a)+P[1][k]*a)*(1-b)+(P[3][k]*(1-a)+P[2][k]*a)*b,x=f(0),n=f(1);p.push(x,H(x,n)+y+.05,-n);t.push(x,n);if(i<u&&j<v){const k=j*(u+1)+i;ix.push(k,k+1,k+u+2,k,k+u+2,k+u+1)}}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(t,2));g.setIndex(ix);g.computeVertexNormals();return add(g,over(m),scene,false)};
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(t,2));g.setIndex(ix);g.computeVertexNormals();return add(g,over(m),gp,false)};
 const rect=(x0,x1,n0,n1,m,y,st)=>poly([[x0,n0],[x1,n0],[x1,n1],[x0,n1]],m,y,st);
 const FACE={S:[0,1],N:[Math.PI,-1],E:[Math.PI/2,1],W:[-Math.PI/2,-1]};
 // wall: points are [feet along (x for S/N walls, N for E/W walls), height]; at = plane position
@@ -142,7 +145,7 @@ function win(f,at,u,y0,y1,w,p=house){onWall(f,at,u,y0-.35,y1+.35,w+.7,-.1,.12,mW
 function door(f,at,u,y0,p=house){onWall(f,at,u,y0,y0+7.1,3.5,-.1,.12,mWhite,p);onWall(f,at,u,y0+2.9,y0+4.2,2.1,0,.16,mDark,p);onWall(f,at,u,y0+4.4,y0+6.5,2.1,0,.16,mDark,p)}
 const pipe=(pts,r,m,p=house)=>{for(let i=1;i<pts.length;i++){const a=V(...pts[i-1]),b=V(...pts[i]),o=add(new T.CylinderGeometry(r,r,a.distanceTo(b),8),m,p);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize())}};
 const sumQ=[];// foliage quads collected per material
-const LEAF={m:mLeaf,p:[],n:[],u:[],c:[]},BLADE={m:mBlade,p:[],n:[],u:[],c:[]},C=new T.Color();
+const LEAF={m:mLeaf,p:[],n:[],u:[],c:[]},BLADE={m:mBlade,p:[],n:[],u:[],c:[]},CORN={m:mCorn,p:[],n:[],u:[],c:[]},C=new T.Color();
 function card(B,c,ax,ay,nr,color){const a=c.clone().sub(ax).sub(ay),b=c.clone().add(ax).sub(ay),d=c.clone().add(ax).add(ay),e=c.clone().sub(ax).add(ay);
  for(const[v,s,t]of[[a,0,0],[b,1,0],[d,1,1],[a,0,0],[d,1,1],[e,0,1]]){B.p.push(v.x*kk,v.y+baseY+lift0,v.z*kk);B.n.push(nr.x,nr.y,nr.z);B.u.push(s,t);B.c.push(color.r,color.g,color.b)}}
 const tint=(h,v=.13)=>C.set(h).clone().multiplyScalar(1+rr(-v,v));
@@ -170,11 +173,8 @@ for(const[a,b,c,d,h]of[[-1500,-330,120,900,'#8f9a4a'],[330,1500,420,1150,'#a58f5
 const wheatTop=L({map:tex(512,512,speck('#c49f52',['#b08c42','#d7b668','#a57f3a','#e2c67e','#94733a'],14000,1,6),11)});
 const mSoilEdge=L({color:0x8a6b38});
 const FN=-46,Fs=-640,laneX=n=>32+(n+31)*.398; 
-poly([[laneX(FN)+12,FN],[900,FN-10],[900,Fs],[laneX(Fs)+12,Fs]],wheatTop,2.5,12);
-const skirt=(a,b,h)=>{const p=[],ix=[],k=60;for(let i=0;i<=k;i++){const x=(a[0]+(b[0]-a[0])*i/k)*kk,n=(a[1]+(b[1]-a[1])*i/k)*kk,y=H(x,n);p.push(x,y-.3,-n,x,y+h,-n);if(i<k)ix.push(i*2,i*2+2,i*2+3,i*2,i*2+3,i*2+1)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();add(g,mSoilEdge,scene)};
-mSoilEdge.side=T.DoubleSide;skirt([laneX(FN)+12,FN],[900,FN-10],2.55);skirt([laneX(FN)+12,FN],[laneX(Fs)+12,Fs],2.55);
-for(let i=0;i<9000;i++){const x=rr(laneX(FN)+10,420),d=Math.pow(R(),1.8)*70,n=FN+1.2-10*(x-10)/890-d;if(x<laneX(n)+12)continue;tuft(x,n,1.7,rr(3.1,3.7),0xcfac5e,2)}
-for(let i=0;i<700;i++){const n=rr(-300,FN);tuft(laneX(n)+rr(11,15),n,1.7,3.4,0xcfac5e,2)}
+const skirt=(a,b,h)=>{const p=[],ix=[],k=60;for(let i=0;i<=k;i++){const x=(a[0]+(b[0]-a[0])*i/k)*kk,n=(a[1]+(b[1]-a[1])*i/k)*kk,y=H(x,n);p.push(x,y-.3,-n,x,y+h,-n);if(i<k)ix.push(i*2,i*2+2,i*2+3,i*2,i*2+3,i*2+1)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();add(g,mSoilEdge,gp)};
+mSoilEdge.side=T.DoubleSide;
 // roadside and lawn tufts
 for(let i=0;i<2600;i++){const x=rr(-200,420),s=R()<.5?rr(-4,2):rr(-44,-35);if(x>-46&&x<-10&&s>-10)continue;if(x>190&&x<207&&s>-10)continue;tuft(x,s,1.3,rr(.5,1.5),0x7d9148,2)}
 for(let i=0;i<3600;i++){const x=rr(97,220),n=rr(2,192);if(x>191&&x<206||x>136&&x<178&&n>40&&n<85||x>175&&n>118&&n<164)continue;tuft(x,n,.9,rr(.18,.4),0x7c9a4a,2)}
@@ -275,7 +275,7 @@ const stick=(a,b,r,k)=>{const p=V(...a),q=V(...b);p.y+=H(a[0],a[2]);q.y+=H(a[0],
 const bigLeaf=(x,y,n,s,hex)=>{baseY=H(x,n);const a=R()*6.28,t=rr(-.35,.35),u=rr(-.35,.35);card(LEAF,V(x,y,n),new T.Vector3(Math.cos(a),t,Math.sin(a)).multiplyScalar(s/2),new T.Vector3(-Math.sin(a),u,Math.cos(a)).multiplyScalar(s/2),new T.Vector3(t,1,u).normalize(),tint(hex))};
 const crop={
  tomato(x,n){stick([x,0,n],[x,4.8,n],.07,'post');leaves(x,1.9,n,1.05,1.8,1.05,30,.95,0x5a8740,.3);for(let q=0;q<6;q++)dot(R()<.25?'tom':'green',x+rr(-.9,.9),rr(.7,2.9),n+rr(-.9,.9),.12);return 3},
- corn(x,n){const h=rr(4.6,5.8);tuft(x,n,.35,h,0x86a052,1);baseY=H(x,n);for(let q=0;q<9;q++){const a=R()*6.28,y=h*(.1+.085*q),l=rr(1.2,1.9),d=new T.Vector3(Math.cos(a),rr(.5,1.5),Math.sin(a)).normalize(),s=new T.Vector3(-Math.sin(a),0,Math.cos(a));card(BLADE,V(x,y,n).addScaledVector(d,l/2),s.multiplyScalar(.28),d.multiplyScalar(l/2),new T.Vector3(0,1,0),tint(0x76a046))}return 1},
+ corn(x,n){const h=rr(4.6,5.8);tuft(x,n,.35,h,0x86a052,1);baseY=H(x,n);for(let q=0;q<9;q++){const a=R()*6.28,y=h*(.1+.085*q),l=rr(1.2,1.9),d=new T.Vector3(Math.cos(a),rr(.5,1.5),Math.sin(a)).normalize(),s=new T.Vector3(-Math.sin(a),0,Math.cos(a));card(CORN,V(x,y,n).addScaledVector(d,l/2),s.multiplyScalar(.2),d.multiplyScalar(l/2),new T.Vector3(0,1,0),tint(0x76a046))}return 1},
  pepper(x,n){leaves(x,.95,n,.8,.85,.8,18,.75,0x578c42,.3);if(R()<.6)dot('green',x+rr(-.5,.5),.8,n+rr(-.6,.6),.14);return 1.9},
  bean(x,n){leaves(x,.85,n,.85,.85,.7,13,.85,0x6da145,.3);return 1.1},
  pea(x,n){stick([x,0,n],[x+rr(-.3,.3),3.4,n+rr(-.3,.3)],.035,'post');leaves(x,1.6,n,.65,1.6,.5,16,.6,0x8db06a,.3);if(R()<.4)dot('white',x,rr(1.5,2.8),n+.4,.07);return .95}};
@@ -319,10 +319,36 @@ for(let i=0;i<2600;i++){const x=rr(1,97),n=rr(1,182);if(x>10&&x<81&&n>14.5&&n<84
 for(const k in STK)scene.add(Object.assign(new T.Mesh(mergeGeometries(STK[k]),{post:mPost,cane:mCane,young:mYoung}[k]),{castShadow:true,receiveShadow:true}));
 
 // ---------- bake foliage and dots ----------
-for(const B of[LEAF,BLADE]){const g=new T.BufferGeometry();for(const[k,a,s]of[['position',B.p,3],['normal',B.n,3],['uv',B.u,2],['color',B.c,3]])g.setAttribute(k,new T.Float32BufferAttribute(a,s));
- const o=add(g,B.m,scene);o.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:B.m.map,alphaTest:.45});B.p=B.n=B.u=B.c=null}
+const mDepth=new Map([LEAF,BLADE,CORN].map(B=>[B,new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:B.m.map,alphaTest:.45})]));
+const bake=to=>{for(const B of[LEAF,BLADE,CORN]){if(B.p.length){const g=new T.BufferGeometry();for(const[k,a,s]of[['position',B.p,3],['normal',B.n,3],['uv',B.u,2],['color',B.c,3]])g.setAttribute(k,new T.Float32BufferAttribute(a,s));add(g,B.m,to).customDepthMaterial=mDepth.get(B)}B.p=[];B.n=[];B.u=[];B.c=[]}};
+bake(scene);
 const DC={tom:0xc8322a,green:0x8fae58,white:0xffffff,cab:0xa9c6b0,zin:0xd6436b,zin2:0xe8762c,yel:0xf2c230,black:0x1b1424,red:0xa51f2c,apple:0xa6c24e,straw:0xd02226,yel2:0xe6b93a,melon:0xb5bd85};
 {const g=new T.IcosahedronGeometry(1,1),m=new T.Matrix4();for(const k in dots){const o=new T.InstancedMesh(g,L({color:DC[k]}),dots[k].length);const fl=/zin|yel|white/.test(k)?.4:1;dots[k].forEach(([x,y,n,s],i)=>o.setMatrixAt(i,m.makeScale(s,s*fl,s).setPosition(x,y,-n)));scene.add(o)}}
+
+// ---------- the farm field across West Main: a different crop each year ----------
+const striped=(soil,cols,fx)=>L({map:tex(256,256,(g,w,h)=>{speck(soil,['#5d4833','#7c6248','#544029'],2600,1,5)(g,w,h);for(let c=0;c<4;c++)for(let i=0;i<900;i++){g.fillStyle=cols[R()*cols.length|0];g.globalAlpha=rr(.5,1);g.fillRect((c+.5)*w/4+(R()+R()-1)*w*fx,R()*h,rr(2,6),rr(2,6))}g.globalAlpha=1},13.33)});
+const inField=(x,n)=>x>(laneX(n/K)+12)*K&&x<836&&n<-42.8-9.3*(x-35)/803&&n>Fs*K;
+const fieldPatch=(m,y,st=12)=>{kk=K;poly([[laneX(FN)+12,FN],[900,FN-10],[900,Fs],[laneX(Fs)+12,Fs]],m,y,st);kk=1};
+const ROW=3.33; // 40-inch rows, running away from the road
+const rows=(far,fn)=>{for(let i=-60;i<126;i++){const x=i*ROW;for(let n=-43;n>-far;){const d=Math.hypot(Math.max(0,x-170,10-x),n+20);if(inField(x,n))fn(x+rr(-.12,.12),n,d);n-=fn.step*(d<90?1:d<170?1.35:1.8)}}};
+const CROPS={
+ wheat(){kk=K;fieldPatch(wheatTop,2.5);kk=K;skirt([laneX(FN)+12,FN],[900,FN-10],2.55);skirt([laneX(FN)+12,FN],[laneX(Fs)+12,Fs],2.55);
+  for(let i=0;i<9000;i++){const x=rr(laneX(FN)+10,420),d=Math.pow(R(),1.8)*70,n=FN+1.2-10*(x-10)/890-d;if(x<laneX(n)+12)continue;tuft(x,n,1.7,rr(3.1,3.7),0xcfac5e,2)}
+  for(let i=0;i<700;i++){const n=rr(-300,FN);tuft(laneX(n)+rr(11,15),n,1.7,3.4,0xcfac5e,2)}kk=1;return(FN-70)*K},
+ corn(){fieldPatch(striped('#6b523b',['#5f8a38','#76a046','#4f7a30'],.11),0);
+  const f=(x,n,d)=>{const h=rr(3,3.9);baseY=H(x,n);const k=d<80?8:d<170?5:3;for(let q=0;q<k;q++){const a=R()*6.28,y=h*(.1+.42*q/k),l=rr(1.3,1.9),e=new T.Vector3(Math.cos(a),rr(.5,1.7),Math.sin(a)).normalize(),s=new T.Vector3(-Math.sin(a),0,Math.cos(a));card(CORN,V(x,y,n).addScaledVector(e,l/2),s.multiplyScalar(k>6?.2:k>4?.27:.36),e.multiplyScalar(l/2),new T.Vector3(0,1,0),tint(0x6f9d44))}};f.step=1.5;rows(300,f);return-1e9},
+ soybeans(){fieldPatch(striped('#6b523b',['#587f3a','#6c9446','#4b7032'],.13),0);
+  const f=(x,n,d)=>leaves(x,.55,n,.75,.5,.8,d<80?9:d<170?6:4,d<80?.7:1,0x648f42,.3);f.step=1.5;rows(260,f);return-1e9},
+ pumpkins(){fieldPatch(L({map:tex(512,512,(g,w,h)=>{speck('#72583f',['#604a35','#846a4e','#57432f'],9000,1,5)(g,w,h);const ct=Array.from({length:30},()=>[R()*w,R()*h,rr(25,62)]);for(let i=0;i<6500;i++){g.fillStyle=['#7f8a48','#93924f','#6b7a3c','#a59a5c'][R()*4|0];g.globalAlpha=rr(.35,.85);const a=R()*6.28,c=ct[i%30],r=R()*c[2];g.fillRect((c[0]+Math.cos(a)*r+w)%w,(c[1]+Math.sin(a)*r+h)%h,rr(3,9),rr(3,8))}g.globalAlpha=1},46)}),0);
+  const near=[],far=[];for(let i=0;i<15000;i++){const x=rr(-184,836),n=-45-Math.pow(R(),1.3)*548;if(!inField(x,n-1))continue;const d=Math.hypot(Math.max(0,x-200,20-x),n+20),q=[x,n,rr(.4,.78)];if(d<95&&near.length<1900)near.push(q);else if(far.length<6500)far.push(q)}
+  for(const[L0,a,b]of[[near,13,8],[far,6,4]]){const g=new T.SphereGeometry(1,a,b),p=g.attributes.position;if(a>9)for(let i=0;i<p.count;i++){const t=Math.atan2(p.getZ(i),p.getX(i)),y=p.getY(i),r=1-.09*Math.abs(Math.sin(t*4))*(1-y*y);p.setXYZ(i,p.getX(i)*r,y*.8-(y>.8?(y-.8)*.5:0),p.getZ(i)*r)}else g.scale(1,.8,1);g.computeVertexNormals();
+   const o=new T.InstancedMesh(g,L({color:0xffffff}),L0.length),st=a>9&&new T.InstancedMesh(new T.CylinderGeometry(.1,.17,.42,6),L({color:0x77803f}),L0.length),m=new T.Matrix4(),e=new T.Euler();
+   L0.forEach(([x,n,s],i)=>{const y=H(x,n)+.05;e.set(rr(-.25,.25),rr(0,6.28),rr(-.25,.25));m.makeRotationFromEuler(e).scale(new T.Vector3(s,s*rr(.85,1.1),s)).setPosition(x,y+s*.72,-n);o.setMatrixAt(i,m);o.setColorAt(i,C.set([0xe0761c,0xd9681a,0xe8892a,0xcf5f16][R()*4|0]));if(st){m.makeRotationFromEuler(e).scale(new T.Vector3(s,s,s)).setPosition(x,y+s*1.5,-n);st.setMatrixAt(i,m)}});
+   o.castShadow=a>9;o.receiveShadow=true;gp.add(o);if(st)gp.add(st)}
+  for(let i=0;i<3200;i++){const x=rr(-100,380),n=-45-Math.pow(R(),1.4)*210;if(!inField(x,n-1))continue;const c=[0x7f9148,0x93954f,0x6d8040,0xa89a5a][R()*4|0];for(let q=0;q<5;q++)bigLeaf(x+rr(-1.8,1.8),rr(.25,.75),n+rr(-1.8,1.8),rr(.8,1.35),c)}return-1e9}};
+let fieldG=null,fieldLim=0,fieldK='';
+function setField(k){if(k==fieldK)return;if(fieldG){scene.remove(fieldG);fieldG.traverse(o=>{if(o.geometry){o.geometry.dispose();if(o.isInstancedMesh)o.dispose()}})}
+ fieldK=k;fieldG=new T.Group();scene.add(fieldG);gp=fieldG;seed=1955;fieldLim=CROPS[k]();bake(fieldG);gp=scene;$('crop').value=k;$('sub').textContent=k=='pumpkins'?'The corner lot in the 1950s, with the farm field in October':'The corner lot in the 1950s, on a late June afternoon';ren.shadowMap.needsUpdate=true}
 
 // ---------- labels ----------
 const labels=new T.Group();scene.add(labels);
@@ -333,13 +359,13 @@ for(const a of[['House',140,25,62],['Garage',177,19,138],['Water pump',148,5.5,9
 GROWS.forEach(([t,n],i)=>{if(GROWS[i-1]?.[0]!=t)label(t,62,t=='Corn'?6.5:t=='Tomatoes'?5.5:3.5,GROWS[i+1]?.[0]==t?n+2.5:n,cropL)});for(const[t,x]of BEDS)label(t,x,2,73.5,cropL);MOUNDS.forEach(([x,n],i)=>label(MC[i%4],x,3,n,cropL));
 
 // ---------- views and walking ----------
-const PL=[['Front walk',186,28,152,52,7],['The porch',156.4,41.5,177,-37,4],['Back of the house (1970 and 2006 photos)',194,99,160,48,7],['House front (1960 photo)',179,17,151,54,7],['The rise to the house (1954 photo)',104,38,160,31,6],['Water pump and stump',156,97,150.3,89.2,1],['Garden, between the rows',77.5,30,40,30.5,3],['Raised patches',82,64,30,66,1],['Mounds on the west side',34,66,16,42,-1],['Pipe from the basement to the groove',97,93,122,77,0],['Along the drainage run',26,91,128,80,2],['Strawberries',48,92.8,50,140,2],['Between the blackberry arcs',50,163.7,64,162,3.5],['Under the apple trees',50,137,50,156,7],['Corner of West Main and Williams',-28,-11,84,56,6],['Across the road by the wheat',102,-34,140,56,7],['Down the farm lane',-3,-112,-180,-580,8],['On the pond dam',-566,-972,-525,-760,1],['Planks at the pond',-599,-841,-566,-824,-1.5],['By the barn, looking over the pond',-452,-742,-560,-880,1],['Out on Williams Street',-26,150,56,80,4]];
+const PL=[['Front walk',186,28,152,52,7],['The porch',156.4,41.5,177,-37,4],['Back of the house (1970 and 2006 photos)',194,99,160,48,7],['House front (1960 photo)',179,17,151,54,7],['The rise to the house (1954 photo)',104,38,160,31,6],['Water pump and stump',156,97,150.3,89.2,1],['Garden, between the rows',77.5,30,40,30.5,3],['Raised patches',82,64,30,66,1],['Mounds on the west side',34,66,16,42,-1],['Pipe from the basement to the groove',97,93,122,77,0],['Along the drainage run',26,91,128,80,2],['Strawberries',48,92.8,50,140,2],['Between the blackberry arcs',50,163.7,64,162,3.5],['Under the apple trees',50,137,50,156,7],['Corner of West Main and Williams',-28,-11,84,56,6],['In the farm field',112,-80,150,-190,1],['Across the road by the field',102,-34,140,56,7],['Down the farm lane',-3,-112,-180,-580,8],['On the pond dam',-566,-972,-525,-760,1],['Planks at the pond',-599,-841,-566,-824,-1.5],['By the barn, looking over the pond',-452,-742,-560,-880,1],['Out on Williams Street',-26,150,56,80,4]];
 const AB=[['Whole lot from the southwest',-82,118,-140,86,-2,78],['Straight down',101,300,70,101,0,80],['House',198,25,4,151,5,58],['West half',-38,82,10,44,-3,90],['Garden close up',50,48,-14,46,-2,47],['North half: berries and apples',18,40,72,54,-2,134],['Field and farm lane',140,84,242,30,0,-90],['Farm pond (1955)',-385,48,-1075,-500,-22,-800],['The neighborhood',310,310,-390,37,0,56]];
 const oc=new OrbitControls(cam,ren.domElement);oc.enableDamping=true;oc.maxPolarAngle=1.53;oc.minDistance=12;oc.maxDistance=900;
 let mode='o',yaw=0,pitch=0;const pos=V(0,0,0),keys={},SC=3.28084,EYE=5.6;
 const cA=(c,x,n)=>x>c.x0-.75&&x<c.x1+.75&&n>c.n0-.75&&n<c.n1+.75;
 const floorAt=(x,n,y)=>{let f=H(x,n);for(const[a,b,c,d,h]of FLOOR)if(x>=a&&x<=b&&n>=c&&n<=d&&h<=y+1.15)f=Math.max(f,h);return f};
-const blocked=(x,n,y)=>inPond(x,n)&&!(x<-571.3&&Math.abs(n+829)<1.9)||Math.abs(x)>1200||Math.abs(n)>1200||COL.some(c=>(!c.g||c.g.visible)&&cA(c,x,n))||FLOOR.some(([a,b,c,d,h])=>x>=a&&x<=b&&n>=c&&n<=d&&h>y+1.15)||(n<(FN-70)*K&&n>Fs*K&&x>(laneX(n/K)+10)*K&&x<900*K);
+const blocked=(x,n,y)=>inPond(x,n)&&!(x<-571.3&&Math.abs(n+829)<1.9)||Math.abs(x)>1200||Math.abs(n)>1200||COL.some(c=>(!c.g||c.g.visible)&&cA(c,x,n))||FLOOR.some(([a,b,c,d,h])=>x>=a&&x<=b&&n>=c&&n<=d&&h>y+1.15)||(n<fieldLim&&n>Fs*K&&x>(laneX(n/K)+10)*K&&x<900*K);
 function step(dx,dn){const k=Math.max(1,Math.ceil(Math.hypot(dx,dn)/.5));for(let i=0;i<k;i++){const x=pos.x,n=-pos.z;if(!blocked(x+dx/k,n,pos.y))pos.x+=dx/k;if(!blocked(pos.x,n+dn/k,pos.y))pos.z-=dn/k;pos.y=floorAt(pos.x,-pos.z,pos.y)}}
 function go(i){const p=(mode=='o'?AB:PL)[i];$('place').value=i;if(mode=='o'){cam.position.copy(V(p[1],p[2],p[3]));oc.target.copy(V(p[4],p[5],p[6]));
   const a=innerWidth/innerHeight;if(a<1.25)cam.position.sub(oc.target).multiplyScalar(Math.min(2.5,1.25/a)).add(oc.target);oc.update()}
@@ -349,7 +375,7 @@ function setMode(m,i=0){mode=m;oc.enabled=m=='o';rig.position.set(0,0,0);rig.rot
  $('hint').textContent=m=='o'?'Drag to turn, scroll or pinch to zoom, right-drag to slide':touch?'Drag to look, arrows to walk':'Drag to look, W A S D or arrows to walk, Shift to run, N for the next place';vis();go(i)}
 function setSide(w){mSide.map=w?sWhite:sRed;$('s50').ariaPressed=!w;$('s70').ariaPressed=!!w}
 function vis(){labels.visible=cropL.visible=mode=='o'&&$('lab').checked;guess.visible=$('gs').checked;for(const s of labels.children)if(s.userData.g)s.visible=guess.visible;ren.shadowMap.needsUpdate=true}
-$('mO').onclick=()=>setMode('o');$('mW').onclick=()=>setMode('w');$('place').onchange=e=>{go(+e.target.value);e.target.blur()};$('s50').onclick=()=>setSide(0);$('s70').onclick=()=>setSide(1);$('lab').onchange=$('gs').onchange=vis;
+$('mO').onclick=()=>setMode('o');$('mW').onclick=()=>setMode('w');$('place').onchange=e=>{go(+e.target.value);e.target.blur()};$('s50').onclick=()=>setSide(0);$('s70').onclick=()=>setSide(1);$('lab').onchange=$('gs').onchange=vis;$('crop').onchange=e=>{setField(e.target.value);e.target.blur()};const nextField=()=>{const k=Object.keys(CROPS);setField(k[(k.indexOf(fieldK)+1)%k.length])};
 const next=()=>go((+$('place').value+1)%(mode=='o'?AB:PL).length);
 addEventListener('keydown',e=>{if(e.target.matches('select'))return;keys[e.code]=1;if(e.code=='KeyN')next();if(mode=='w'&&e.code.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 for(const b of document.querySelectorAll('#pad button')){b.onpointerdown=e=>{keys[b.dataset.k]=1;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=()=>keys[b.dataset.k]=0}
@@ -360,7 +386,7 @@ const btn={};let turned=false,tall=+(()=>{try{return localStorage.getItem('tall'
 function vrPut(){hd.copy(cam.position).multiplyScalar(SC).applyAxisAngle(new T.Vector3(0,1,0),rig.rotation.y);rig.position.set(pos.x-hd.x,pos.y+(base?tall-base:0),pos.z-hd.z)}
 function vrFace(){const e=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ');rig.rotation.y=yaw-e.y;vrPut()}
 function vrStep(dt){const s=ren.xr.getSession();if(!s)return;let mx=0,my=0,tx=0,ty=0,run=0;const hit=(k,b)=>{const p=!!b?.pressed,r=p&&!btn[k];btn[k]=p;return r};
- for(const i of s.inputSources){const g=i.gamepad;if(!g)continue;const ax=g.axes[2]??0,ay=g.axes[3]??0;if(i.handedness=='left'){mx=ax;my=ay;run=g.buttons[1]?.pressed}else{tx=ax;ty=ay;if(hit('a',g.buttons[4]))next();if(hit('b',g.buttons[5]))setSide(mSide.map==sRed)}}
+ for(const i of s.inputSources){const g=i.gamepad;if(!g)continue;const ax=g.axes[2]??0,ay=g.axes[3]??0;if(i.handedness=='left'){mx=ax;my=ay;run=g.buttons[1]?.pressed;if(hit('x',g.buttons[4]))nextField()}else{tx=ax;ty=ay;if(hit('a',g.buttons[4]))next();if(hit('b',g.buttons[5]))setSide(mSide.map==sRed)}}
  if(Math.abs(ty)>.7&&Math.abs(tx)<.4){if(!bumped){tall=Math.max(3,Math.min(7.5,tall-Math.sign(ty)*.25));bumped=true;try{localStorage.setItem('tall',tall)}catch{}}}else if(Math.abs(ty)<.3)bumped=false;
  if(Math.abs(tx)>.6){if(!turned){rig.rotation.y-=Math.sign(tx)*Math.PI/6;turned=true}}else if(Math.abs(tx)<.3)turned=false;
  // real steps in the room move you too
@@ -371,11 +397,11 @@ $('vr').onclick=async()=>{try{const s=await navigator.xr.requestSession('immersi
 
 function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();const k=cam.aspect<1?.019:.027;for(const s of labels.children)s.scale.set(k*s.userData.a,k,1);for(const s of cropL.children)s.scale.set(k*.8*s.userData.a,k*.8,1)}
 addEventListener('resize',()=>{if(!ren.xr.isPresenting)size()});
-ren.shadowMap.autoUpdate=false;size();setMode('o');$('wait').remove();
+ren.shadowMap.autoUpdate=false;size();setField('wheat');setMode('o');$('wait').remove();
 let last=0;ren.setAnimationLoop(t=>{const dt=Math.min(.05,(t-last)/1000);last=t;
  if(ren.xr.isPresenting){if(vrIn){if(!--vrIn){base=cam.position.y*SC;vrFace();baseAt=t+1200}}else{if(baseAt&&t>baseAt){base=cam.position.y*SC;baseAt=0}vrStep(dt)}}
  else if(mode=='w'){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);if(f||s){const v=(keys.ShiftLeft||keys.ShiftRight?18:8)*dt/Math.hypot(f,s);step((-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,(Math.cos(yaw)*f+Math.sin(yaw)*s)*v)}
   cam.position.lerp(new T.Vector3(pos.x,pos.y+EYE,pos.z),1);cam.rotation.set(pitch,yaw,0,'YXZ')}
  else{oc.update();const near=oc.target.x<95&&cam.position.distanceTo(oc.target)<92;cropL.visible=near&&$('lab').checked;for(const s of labels.children)if(s.position.x==46)s.visible=!near}ren.render(scene,cam)});
-self.SIM={T,H,ARC,GARDEN,scene,cam,rig,pos,go,setMode,setSide,step,blocked,floorAt,keys,PL,AB,COL,FLOOR,ren,get yaw(){return yaw}};
+self.SIM={T,H,setField,nextField,ARC,GARDEN,scene,cam,rig,pos,go,setMode,setSide,step,blocked,floorAt,keys,PL,AB,COL,FLOOR,ren,get yaw(){return yaw}};
 </script></body></html>
